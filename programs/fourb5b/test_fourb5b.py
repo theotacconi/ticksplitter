@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """4b5b in software through a jump table, BMC on the PAU, decoded by a reference biphase mark
-receiver: every nibble comes back, symbols back to back on the line (no sigrok decoder takes a
-stream without the K-codes the program does not send). The receive path from a reference BMC
+receiver and verified exact to 0 ticks at 300 kbit/s (15.6 ppm from 50 MHz) and fast rates:
+every nibble comes back, symbols back to back on the line (no sigrok decoder takes a stream
+without the K-codes the program does not send). The receive path from a reference BMC
 transmitter: USB Power Delivery messages (preamble, SOP K-codes, header, data objects and
 CRC-32 from zlib.crc32 in 4b5b, EOP) with the transmitter 6 % fast or slow, every symbol in
-order, and the same messages read by sigrok's USB PD decoder, which checks the CRC itself; random
-settings inside what the receiver promises (dividers, a transmitter 10 % fast or slow, its edges
-wandering); a line taken before the preamble; a frame the host does not read in time is flagged
-(PAU overrun)."""
+order, and the same messages read by sigrok's USB PD decoder, which checks the CRC itself;
+random settings inside what the receiver promises (rates from 16 to 167 clocks/bit including
+300 kbit/s, a transmitter +-10 % fast or slow, its edges wandering); a line taken before the
+preamble; a frame the host does not read in time is flagged (PAU overrun)."""
 import sys
 import unittest
 import zlib
@@ -48,32 +49,70 @@ def line_bits(symbols):
     return [k & 1 for k in range(64)] + [s >> k & 1 for s in symbols for k in range(5)]
 
 
+def check_bmc_tx_ticks(tc, bench, nibbles, half_ticks):
+    """Verify every BMC transition of `nibbles` is exact to 0 ticks on the half-bit grid."""
+    bits = [CODES[n] >> k & 1 for n in nibbles for k in range(5)]
+    want = []
+    pos, level = 0, 0
+    for b in bits:
+        level ^= 1
+        want.append((pos, level))
+        if b:
+            level ^= 1
+            want.append((pos + half_ticks, level))
+        pos += 2 * half_ticks
+    got = bench.ticks(PIN)
+    tc.assertEqual(len(got), len(want))
+    t0 = got[0][0]
+    for (dt, lv), (inst, glv) in zip(want, got):
+        tc.assertEqual(glv, lv)
+        tc.assertEqual(inst - t0, dt, f"BMC edge at +{dt} ticks exact to 0 ticks")
+
+
 class FourB5B(unittest.TestCase):
 
     def test_nibbles(self):
         nibbles = list(range(16)) + seeded(3).choices(range(16), k=30)
         bench = Bench()
-        program = bench.load(0, (HERE / "fourb5b_tx.asm").read_text())
+        program = bench.load(0, (HERE / "fourb5b_tx.asm").read_text(), pau_half=BIT * 128)
         rx = bench.add(BmcRx(PIN, BIT))
         bench.send(0, [2 * n for n in nibbles])
         bench.start(1)
         bench.run(len(nibbles) * 5 * BIT + 100)
         self.assertEqual(len(program), 39)
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
         self.assertEqual(len(rx.frames), 1, "one unbroken stream")
         bits = rx.frames[0]
         symbols = [sum(bits[i + k] << k for k in range(5)) for i in range(0, len(bits) - 4, 5)]
         self.assertEqual([CODES.index(s) for s in symbols], nibbles)
+        check_bmc_tx_ticks(self, bench, nibbles, BIT * 128)
+
+    def test_300kbit_from_50mhz(self):
+        """Default USB PD 300 kbit/s at 50 MHz (H = 21333 ticks, 15.6 ppm): every BMC edge
+        exact to 0 ticks with zero drift."""
+        nibbles = list(range(16)) + seeded(3).choices(range(16), k=16)
+        bench = Bench()
+        program = bench.load(0, (HERE / "fourb5b_tx.asm").read_text())
+        h = program.config()["pau_half"]
+        ppm = abs(2 * h - 50e6 * 256 / 300e3) / (50e6 * 256 / 300e3) * 1e6
+        self.assertLess(ppm, 20.0, "300 kbit/s at 50 MHz within 20 ppm")
+        bench.send(0, [2 * n for n in nibbles])
+        bench.start(1)
+        bench.run(len(nibbles) * 5 * 170 + 200)
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
+        check_bmc_tx_ticks(self, bench, nibbles, h)
 
 
 class FourB5BRx(unittest.TestCase):
 
-    def run_rx(self, frames, bit=32, host_word_clocks=0):
+    def run_rx(self, frames, bit=32, pau_half=16 * 256, host_word_clocks=0):
         bench = Bench(host_word_clocks=host_word_clocks)
-        bench.load(0, (HERE / "fourb5b_rx.asm").read_text(), clkdiv_int=2)       # 32 clocks a bit
+        bench.load(0, (HERE / "fourb5b_rx.asm").read_text(), pau_half=pau_half)
         tx = bench.add(BmcTx(PIN, bit, [line_bits(f) for f in frames], start=40, gap=6, end_edge=True))
         bench.start(1)
-        bench.run(tx.end + 200)
+        bench.run(tx.end + round(6 * bit) + 200)
         return bench
 
     def test_frames(self):
@@ -89,33 +128,34 @@ class FourB5BRx(unittest.TestCase):
                 self.assertEqual([w >> 11 for w in bench.received[0]], [s for f in frames for s in f])
                 self.assertEqual([w & 0x7FF for w in bench.received[0]], [0] * sum(map(len, frames)))
                 self.assertFalse(bench.chip.sms[0].irq_flags[0])
+                self.assertFalse(bench.chip.sms[0].overrun)
                 self.assertEqual(sigrok_usb_pd(bench, PIN, bit), ([m[:3] for m in messages], []), "sigrok")
 
     def test_sweep(self):
-        """Random settings inside what fourb5b_rx.asm promises: a divider from 1 to 8
-        (fractional), a transmitter 10 % fast, 10 % slow and twice at random within (USB PD:
-        270 to 330 kbit/s), each edge up to 1/16 of a half-bit off, three messages of 0 to 7
-        data objects rich in all 0s and all 1s. Every symbol in order. Measured: 15 % fast or
-        slow passes with clean edges; 10 % with edges 1/8 off fails at times."""
+        """Random settings inside what fourb5b_rx.asm promises: rates from 16 to 167 clocks/bit
+        (including 300 kbit/s at 50 MHz and fractional rates), a transmitter 10 % fast, 10 % slow
+        and twice at random within (USB PD: 270 to 330 kbit/s), each edge up to 1/16 of a
+        half-bit off, three messages of 0 to 7 data objects rich in all 0s and all 1s. Every
+        symbol in order."""
         rnd = seeded(29)
         for trial in range(4):
-            div = rnd.randrange(1, 9)
-            div += rnd.choice([0, rnd.randrange(256)]) / 256 if div > 1 else 0
+            nom_bit = [16.0, 50e6 / 300e3, rnd.uniform(16.0, 144.0), rnd.uniform(16.0, 144.0)][trial]
+            h = round(nom_bit * 128)
             off = [-0.1, 0.1, rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1)][trial]
             messages = [pd_message(rnd.randrange(1, 16), [rnd.choice([0, (1 << 32) - 1, rnd.randrange(1 << 32)])
                                                           for _ in range(rnd.randrange(8))], k) for k in range(3)]
             frames = [m[3] for m in messages]
-            bit = 16 * div * (1 + off)
-            with self.subTest(trial=trial, div=div, off=f"{off:+.2%}"):
+            bit = nom_bit * (1 + off)
+            with self.subTest(trial=trial, bit=f"{nom_bit:.2f}", off=f"{off:+.2%}"):
                 bench = Bench()
-                bench.load(0, (HERE / "fourb5b_rx.asm").read_text(), clkdiv_int=int(div),
-                           clkdiv_frac=round(div % 1 * 256))
+                bench.load(0, (HERE / "fourb5b_rx.asm").read_text(), pau_half=h)
                 tx = bench.add(BmcTx(PIN, bit, [line_bits(f) for f in frames], start=40, gap=6, end_edge=True,
                                      jitter=bit / 32, seed=rnd.randrange(1 << 30)))
                 bench.start(1)
-                bench.run(tx.end + round(25 * 16 * div))
+                bench.run(tx.end + round(25 * nom_bit))
                 self.assertEqual([w >> 11 for w in bench.received[0]], [s for f in frames for s in f])
                 self.assertFalse(bench.chip.sms[0].irq_flags[0])
+                self.assertFalse(bench.chip.sms[0].overrun)
 
     def test_line_taken_before_the_preamble(self):
         """The line idles high (a pull-up) while the receiver listens; the transmitter takes it
@@ -125,12 +165,13 @@ class FourB5BRx(unittest.TestCase):
         for lead in (1, 2, 3.5, 6):
             with self.subTest(lead=lead):
                 bench = Bench(pullups=1 << PIN)
-                bench.load(0, (HERE / "fourb5b_rx.asm").read_text(), clkdiv_int=2)
+                bench.load(0, (HERE / "fourb5b_rx.asm").read_text(), pau_half=16 * 256)
                 tx = bench.add(BmcTx(PIN, 32, [line_bits(f) for f in frames], start=round(100 + lead * 32),
                                      gap=6, end_edge=True, take=100))
                 bench.start(1)
                 bench.run(tx.end + 200)
                 self.assertEqual([w >> 11 for w in bench.received[0]], [s for f in frames for s in f])
+                self.assertFalse(bench.chip.sms[0].overrun)
 
     def test_overrun(self):
         """The host reads a word every 400 clocks, a symbol comes every 160: the RX FIFO fills,

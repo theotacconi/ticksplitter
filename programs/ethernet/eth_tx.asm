@@ -1,19 +1,20 @@
 .program eth_tx
-; 10BASE-T transmitter: TD+ = out_base = set_base, TD- = TD+ + 1 (set_count 2), Manchester with
-; the PAU (2 strobes a half-bit: 10 Mbit/s with the chip clocked at 40 MHz, CLKDIV 1). The program
-; sends preamble and SFD, the PAU the frame bits and the FCS (CRC-32); TP_IDL ends the frame.
-; At 60 MHz, PAU_BAUD 3 (the host's PAU_CFG): 3 strobes a half-bit, 10 Mbit/s as well.
+; 10BASE-T transmitter: TD+ = out_base = set_base (0), TD- = TD+ + 1 (1), both timed outputs
+; (set_count 2). Manchester via the PAU at 10 Mbit/s from 50 MHz (H = 640 ticks = 2.5 clocks =
+; 50 ns, 0 ppm; override pau_half for other clock rates, e.g. 512 at 40 MHz, 768 at 60 MHz).
+; Every Manchester half-bit edge and TP_IDL (250 ns = 3200 ticks at 50 MHz) is exact to 0 ticks.
 ; TX FIFO: N = number of 16-bit words after the SFD, then those words (destination address to
-; payload, LSB first, even byte count). The host sets flag 0 once a frame is in the FIFO (it has
-; 253 words: frames up to 504 bytes; a longer one starts with the FIFO full and the host keeps
-; up while it is sent: at 60 MHz the line takes a word every 96 clocks, an SPI host at SCLK
-; clock / 6 gives one every 97.5, so 1518 bytes need 15 words fewer than the FIFO holds), the
-; program clears it, sends the frame, sets flag 1.
-.fifo_split 31           ; TX ring 248 words, RX ring 8
-.out_pins 0              ; TD+
-.set_pins 0 2            ; TD+, TD-
-.y 0x5555                ; the preamble pattern
-.pau code=manchester pin2=complement baud=2
+; payload, LSB first, even byte count). The host sets IRQ 0 once a frame is loaded (253-word TX
+; FIFO with FIFO_SPLIT 31: up to 504 bytes fit before start; longer frames up to 1518 bytes
+; stream from an SPI host at SCLK = clk / 6 while transmitting), the program clears IRQ 0,
+; sends the frame with preamble, SFD and CRC-32 FCS, drives TP_IDL, and sets IRQ 1.
+.unit 7                     ; 128 ticks = 10 ns at 50 MHz
+.fifo_split 31              ; TX ring 248 words, RX ring 8
+.out_pins 0                 ; TD+
+.set_pins 0 2               ; TD+, TD-
+.timed_out 0, 1
+.y 0x5555                   ; the preamble pattern
+.pau code=manchester pin2=complement baud=10000000
 .crc width=32 poly=0x04C11DB7 init=ones xorout=1
 
     set pindirs, 3
@@ -22,8 +23,8 @@
     irq clear 0
     pull block
     mov x, osr              ; N
-    set pau_ctl, tx
     mov osr, y              ; preamble and SFD: 63 bits 1, 0, 1, ... then a 1
+    set pau_ctl, tx
     out pins, 16
     mov osr, y
     out pins, 16
@@ -43,8 +44,10 @@ next:
     jmp x--, word
     pau crc_append          ; FCS (appended bits never feed the CRC)
     set pins, 1             ; TP_IDL: TD+ high, waiting under the PAU
-    set pau_ctl, 0          ; drain
-    wait 1 pau tx_idle [7]  ; TP_IDL for 2 bit times
-    set pins, 0             ; idle
+    set pau_ctl, 0          ; drain: TP_IDL starts at the exact tick the last FCS bit ends
+    wait 1 pau tx_idle      ; wakes at release clock; next clock is +20 ns
+    time now + 230ns        ; TP_IDL = 250 ns (3200 ticks = 2.5 bit times at 50 MHz)
+    set pins, 0 @t          ; idle
+    wait until t
     irq 1                   ; frame sent
 .wrap

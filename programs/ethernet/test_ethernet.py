@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""10BASE-T. Transmitter judged by a reference Manchester receiver: preamble and SFD, frame bits,
-FCS against zlib.crc32, half-bit timing, TD- the complement of TD+, TP_IDL; at 40 MHz a 500-byte
-frame loaded by an SPI-speed host into the 253-word TX FIFO (FIFO_SPLIT 31) before it starts,
-at 60 MHz a 1518-byte frame streamed by that host while it is sent. Receiver at 60 MHz fed by a
-reference Manchester transmitter: frames of 64 to 1518 bytes with their FCS verdicts, a
-corrupted frame, a 1518-byte frame drained by an SPI-speed host through the 253-word RX FIFO
-(FIFO_SPLIT 1), a transmitter 100 ppm fast or slow with its edges jittered by +-0.45 clock (an
-unsynchronized source), random settings inside that (rate, jitter, frame lengths), a glitch or
-a link pulse before each frame, and the chip receiving its own transmitter."""
+"""10BASE-T at 50 MHz (H = 640 ticks = 2.5 clocks, 0 ppm) and reference clock rates. Transmitter
+judged by tick-exact Manchester checks (every half-bit edge and 250 ns TP_IDL exact to 0 ticks,
+TD- the exact complement of TD+) and by a reference Manchester receiver: preamble and SFD, frame
+bits, FCS against zlib.crc32; 500-byte frame preloaded in the 253-word TX FIFO (FIFO_SPLIT 31)
+and 1518-byte frame streamed by an SPI-speed host at 50 MHz and 60 MHz. Receiver at 50 MHz
+(EdgeScript sub-clock edges) and 60 MHz (reference ManchesterTx): frames of 64 to 1518 bytes with
+FCS verdicts, a corrupted frame, a 1518-byte frame drained by an SPI-speed host through the
+253-word RX FIFO (FIFO_SPLIT 1), +-100 ppm rate error with +-0.45 clock jitter, random sweep,
+a glitch or link pulse before each frame, and the chip receiving its own transmitter at 50 MHz."""
 import sys
 import unittest
 import zlib
@@ -16,13 +16,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
 sys.path.insert(0, str(HERE.parents[1] / "sim" / "model"))
-from bench import Bench                                  # noqa: E402
-from chip import IRQ, IRQ_MASK                           # noqa: E402
+from bench import Bench, EdgeScript                          # noqa: E402
+from chip import IRQ, IRQ_MASK                               # noqa: E402
 from devices import ManchesterRx, ManchesterTx, bits_to_bytes  # noqa: E402
-from seeds import seeded                                 # noqa: E402
+from seeds import seeded                                     # noqa: E402
 
 TDP, TDN, RDP = 0, 1, 0
 SPI_WORD = 98             # clocks a host word takes: SCLK = clock / 6, bursts of 64 (97.5)
+HALF_50 = 640             # 10BASE-T half-bit at 50 MHz: 50 ns = 2.5 clocks = 640 ticks (0 ppm)
 
 
 def frame_words(f):
@@ -39,25 +40,117 @@ def frames(rng, sizes):
     return [bytes(rng.randrange(256) for _ in range(n)) for n in sizes]
 
 
+def manchester_edge_script(pin, bit_ticks, bit_lists, start_ticks=5120, gap_bits=12,
+                           tp_idl_bits=2, jitter_ticks=0.0, seed=0, pulse=None):
+    """Exact tick-level IEEE 802.3 Manchester waveform (EdgeScript) with optional sub-clock
+    jitter and pre-frame glitch/link pulse."""
+    rng = seeded(seed) if isinstance(seed, int) else seed
+    steps = [(0, {pin: 0})]
+    t, level = float(start_ticks), 0
+
+    def put(at, lv):
+        nonlocal level
+        if lv != level:
+            j = rng.uniform(-jitter_ticks, jitter_ticks) if jitter_ticks else 0.0
+            steps.append((round(at + j), {pin: lv}))
+            level = lv
+
+    for bits in bit_lists:
+        if pulse is not None:
+            width, lead = pulse
+            put(t - lead * bit_ticks, 1)
+            put(t - (lead - width) * bit_ticks, 0)
+        for b in bits:
+            put(t, 1 - b)
+            put(t + bit_ticks / 2, b)
+            t += bit_ticks
+        put(t, 1)
+        t += tp_idl_bits * bit_ticks
+        put(t, 0)
+        t += gap_bits * bit_ticks
+    end_clocks = round(t / 256)
+    return EdgeScript(steps), end_clocks
+
+
+def check_tx_ticks(tc, bench, fs, half_ticks=HALF_50, tp_idl_ticks=3200):
+    """Verify every TD+/TD- transition of every frame falls on the exact half-bit tick grid
+    (0 ticks error), TD- is the exact complement of TD+ during transmission, and TP_IDL lasts
+    exactly `tp_idl_ticks` ticks."""
+    p_edges = bench.ticks(TDP)
+    n_edges = bench.ticks(TDN)
+    # Build combined timeline of (instant, tdp, tdn)
+    events = {}
+    for t, lv in p_edges:
+        events.setdefault(t, {})[TDP] = lv
+    for t, lv in n_edges:
+        events.setdefault(t, {})[TDN] = lv
+    p, n = 0, 0
+    changes = []
+    for t in sorted(events):
+        p = events[t].get(TDP, p)
+        n = events[t].get(TDN, n)
+        tc.assertTrue(n != p or p == 0, f"t={t}: TD- not complement of TD+ (p={p}, n={n})")
+        changes.append((t, p, n))
+
+    # Segment into frames by idle (0, 0)
+    segs, cur = [], []
+    for item in changes:
+        if item[1] == 0 and item[2] == 0:
+            if cur:
+                cur.append(item)
+                segs.append(cur)
+                cur = []
+        else:
+            cur.append(item)
+    tc.assertEqual(len(segs), len(fs))
+    for f, seg in zip(fs, segs):
+        bits = line_bits(f)
+        # Expected half-bit levels on TD+: bit b -> (1-b, b), then TP_IDL (1), then idle (0)
+        halves = [x for b in bits for x in (1 - b, b)]
+        # Build expected transitions on (tdp, tdn) from initial (0, 0)
+        # Frame starts at first bit's first half (1 - bits[0] = 0 -> (0, 1) at t0!)
+        want = []
+        prev = (0, 0)
+        for k, lv in enumerate(halves):
+            st = (lv, 1 - lv)
+            if st != prev:
+                want.append((k * half_ticks, st))
+                prev = st
+        # TP_IDL starts at len(halves) * half_ticks with (1, 0)
+        tp_start = len(halves) * half_ticks
+        if prev != (1, 0):
+            want.append((tp_start, (1, 0)))
+        # Idle (0, 0) at tp_start + tp_idl_ticks
+        want.append((tp_start + tp_idl_ticks, (0, 0)))
+        tc.assertEqual(len(seg), len(want))
+        # seg[0] is TX enable (0, 1) one clock (256 ticks) before bit 0 starts;
+        # seg[1] is the first rising edge of TD+ (mid-bit 0 at t0 + half_ticks).
+        t0 = seg[1][0] - half_ticks
+        tc.assertEqual(seg[0], (t0 - 256, 0, 1))
+        for (dt, st), (inst, gp, gn) in zip(want[1:], seg[1:]):
+            tc.assertEqual((gp, gn), st)
+            tc.assertEqual(inst - t0, dt, f"edge at +{dt} ticks exact to 0 ticks")
+
+
 # ---------------------------------------------------------------------------------- transmitter
 
-def tx_setup(baud=2, host_word_clocks=0):
+def tx_setup(pau_half=HALF_50, host_word_clocks=0, with_rx=False):
     bench = Bench(host_word_clocks=host_word_clocks)
-    bench.load(0, (HERE / "eth_tx.asm").read_text(), pau_cfg=baud)
+    prog = bench.load(0, (HERE / "eth_tx.asm").read_text(), pau_half=pau_half)
     bench.write(0, IRQ_MASK, 1 << 1)              # HOST_IRQ only for "frame sent"
-    rx = bench.add(ManchesterRx(TDP, 2 * baud))
+    rx = bench.add(ManchesterRx(TDP, pau_half // 128)) if with_rx else None
     bench.start(1)
-    return bench, rx
+    return bench, rx, prog
 
 
-def send(bench, f, baud=2):
+def send(bench, f, bit_clocks=5):
     """Host: load the frame (as much as the TX FIFO holds), set flag 0, wait for flag 1; the
     rest of the frame follows while it is sent."""
     sm = bench.chip.sms[0]
     bench.send(0, frame_words(f))
     bench.run(200 * len(f), until=lambda: not bench.to_send[0] or sm.tx_level == sm.tx_capacity)
     bench.write(0, IRQ, 1 << 8)
-    bench.run((len(f) + 20) * 8 * 2 * baud, until=lambda: bench.chip.host_irq)
+    bench.run((len(f) + 20) * 8 * bit_clocks + 200, until=lambda: bench.chip.host_irq)
     bench.write(0, IRQ, 1 << 1)
 
 
@@ -69,38 +162,63 @@ class EthernetTx(unittest.TestCase):
         self.assertEqual(bytes(data[8:-4]), f)
         self.assertEqual(bytes(data[-4:]), zlib.crc32(f).to_bytes(4, "little"), "FCS")
 
-    def test_frames(self):
+    def test_frames_50mhz_exact(self):
+        """Default 50 MHz 10BASE-T (H = 640 ticks, 0 ppm): every edge and TP_IDL exact to 0 ticks."""
         fs = frames(seeded(4), (60, 64, 100))
-        bench, rx = tx_setup()
+        bench, _, prog = tx_setup()
+        self.assertEqual(prog.config()["pau_half"], HALF_50, "10 Mbit/s at 50 MHz is 0 ppm")
         for f in fs:
-            send(bench, f)
+            send(bench, f, bit_clocks=5)
         bench.run(50)
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
+        check_tx_ticks(self, bench, fs, half_ticks=HALF_50, tp_idl_ticks=3200)
+
+    def test_frames_ref_rx(self):
+        """40 MHz equivalent (H = 512 ticks, 4 clocks/bit): judged by reference ManchesterRx."""
+        fs = frames(seeded(4), (60, 64, 100))
+        bench, rx, _ = tx_setup(pau_half=512, with_rx=True)
+        for f in fs:
+            send(bench, f, bit_clocks=4)
+        bench.run(50)
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
         self.assertEqual(len(rx.frames), len(fs))
         for f, bits in zip(fs, rx.frames):
             self.check(f, bits)
         tdp, tdn = bench.wave(TDP), bench.wave(TDN)
         self.assertTrue(all(n != p or p == "0" for p, n in zip(tdp, tdn)), "TD- = not TD+, or idle")
-        self.assertIn("1" * 8 + "0", tdp, "TP_IDL: high for 2 bit times, then idle")
+        self.assertIn("1" * 8 + "0", tdp, "TP_IDL: high for >= 2 bit times, then idle")
 
     def test_frame_from_a_slow_host(self):
         """An SPI host gives a word every ~98 clocks, the line at 40 MHz takes one every 64: a
         500-byte frame waits in the 253-word TX FIFO until the host sets flag 0."""
         f = frames(seeded(5), (500,))[0]
-        bench, rx = tx_setup(host_word_clocks=SPI_WORD)
-        send(bench, f)
+        bench, rx, _ = tx_setup(pau_half=512, host_word_clocks=SPI_WORD, with_rx=True)
+        send(bench, f, bit_clocks=4)
         self.assertFalse(bench.to_send[0], "the whole frame was in the FIFO")
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
         self.check(f, rx.frames[0])
 
-    def test_longest_frame_streamed_at_60_mhz(self):
-        """At 60 MHz (3 strobes a half-bit) the line takes a word every 96 clocks, about as
-        fast as the SPI host gives one: a 1518-byte frame starts with the FIFO full and the
-        rest streams in while it is sent."""
+    def test_longest_frame_streamed_at_50_mhz(self):
+        """At 50 MHz (H = 640, 80 clocks/word) a 1518-byte frame starts with the 253-word FIFO
+        full and the rest streams from the SPI host (98 clocks/word) while transmitting."""
         f = frames(seeded(6), (1518,))[0]
-        bench, rx = tx_setup(baud=3, host_word_clocks=SPI_WORD)
-        send(bench, f, baud=3)
+        bench, _, _ = tx_setup(pau_half=HALF_50, host_word_clocks=SPI_WORD)
+        send(bench, f, bit_clocks=5)
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
+        check_tx_ticks(self, bench, [f], half_ticks=HALF_50, tp_idl_ticks=3200)
+
+    def test_longest_frame_streamed_at_60_mhz(self):
+        """At 60 MHz (H = 768, 96 clocks/word) a 1518-byte frame streams from the SPI host,
+        judged by reference ManchesterRx."""
+        f = frames(seeded(6), (1518,))[0]
+        bench, rx, _ = tx_setup(pau_half=768, host_word_clocks=SPI_WORD, with_rx=True)
+        send(bench, f, bit_clocks=6)
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
         self.check(f, rx.frames[0])
 
 
@@ -126,30 +244,41 @@ def rx_frames(words):
 
 class EthernetRx(unittest.TestCase):
 
-    def receive(self, fs, bit=6, jitter=0, host_word_clocks=0, seed=0, bad=(), pulse=None):
-        """The frames fs sent by a reference transmitter (frames in `bad` with one data bit
-        flipped after the FCS was computed), received by eth_rx at 60 MHz. pulse = (width,
-        lead): a high pulse `width` bit times long, `lead` bit times before each frame."""
+    def receive(self, fs, bit=5.0, pau_half=HALF_50, jitter=0.0, host_word_clocks=0,
+                seed=0, bad=(), pulse=None, use_ref_tx=False):
+        """Receive `fs` with eth_rx at `pau_half`. Frames in `bad` have one data bit flipped
+        after the FCS. Uses EdgeScript (exact sub-clock ticks) at 50 MHz or reference
+        ManchesterTx at integer-half-bit rates."""
         bench = Bench(host_word_clocks=host_word_clocks)
-        bench.load(0, (HERE / "eth_rx.asm").read_text())
+        bench.load(0, (HERE / "eth_rx.asm").read_text(), pau_half=pau_half)
         sent = []
         for i, f in enumerate(fs):
             bits = line_bits(f)
             if i in bad:
                 bits[64 + 8 * (len(f) // 2) + 3] ^= 1
             sent.append(bits)
-        start = 20 if pulse is None else 20 + 12 * bit
-        tx = bench.add(ManchesterTx(RDP, bit, sent, start=start, jitter=jitter, seed=seed))
-        if pulse is not None:
-            width, lead = pulse
-            for bits in sent:
-                tx.schedule += [(round(start - lead * bit), 1), (round(start - (lead - width) * bit), 0)]
-                start += (len(bits) + 2 + 12) * bit           # TP_IDL, the gap
-            tx.schedule.sort()
+        if use_ref_tx:
+            start = 20 if pulse is None else 20 + 12 * bit
+            tx = bench.add(ManchesterTx(RDP, bit, sent, start=start, jitter=jitter, seed=seed))
+            if pulse is not None:
+                width, lead = pulse
+                for bits in sent:
+                    tx.schedule += [(round(start - lead * bit), 1), (round(start - (lead - width) * bit), 0)]
+                    start += (len(bits) + 2 + 12) * bit
+                tx.schedule.sort()
+            end_clocks = tx.end
+        else:
+            start_ticks = round((20 if pulse is None else 20 + 12 * bit) * 256)
+            dev, end_clocks = manchester_edge_script(
+                RDP, bit * 256, sent, start_ticks=start_ticks,
+                jitter_ticks=jitter * 256, seed=seed, pulse=pulse)
+            bench.add(dev)
         bench.start(1)
-        bench.run(tx.end + 2000 + 100 * len(fs[-1]),
+        drain = 260 * max(host_word_clocks, 1)
+        bench.run(end_clocks + 2000 + drain,
                   until=lambda: len(rx_frames(bench.received[0])) == len(fs))
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].overrun)
         got = rx_frames(bench.received[0])
         self.assertEqual(len(got), len(fs))
         for i, (f, (bits, verdict)) in enumerate(zip(fs, got)):
@@ -163,13 +292,14 @@ class EthernetRx(unittest.TestCase):
 
     def test_frames(self):
         self.receive(frames(seeded(7), (64, 100, 64, 333, 64)))
+        self.receive(frames(seeded(7), (64, 100, 64)), bit=6, pau_half=768, use_ref_tx=True)
 
     def test_corrupted_frame(self):
         self.receive(frames(seeded(8), (64, 200, 64)), bad=(1,))
 
     def test_longest_frame_to_a_slow_host(self):
-        """The line gives a word every 90 clocks, the SPI host takes one every 98: a 1518-byte
-        frame (812 words) leaves about 70 in the 253-word RX FIFO."""
+        """At 50 MHz the line gives a word every 75 clocks, the SPI host takes one every 98: a
+        1518-byte frame (812 words) leaves ~191 in the 253-word RX FIFO."""
         self.receive(frames(seeded(9), (1518, 64)), host_word_clocks=SPI_WORD)
 
     def test_pulse_before_each_frame(self):
@@ -185,38 +315,39 @@ class EthernetRx(unittest.TestCase):
         for ppm, seed in ((100, 1), (-100, 2)):
             with self.subTest(ppm=ppm):
                 self.receive(frames(seeded(10 + seed), (64, 1518, 64)),
-                             bit=6 * (1 + ppm * 1e-6), jitter=0.45, seed=seed)
+                             bit=5.0 * (1 + ppm * 1e-6), jitter=0.45, seed=seed)
 
     def test_sweep(self):
-        """Random settings inside what eth_rx.asm promises at 60 MHz: a transmitter up to 100 ppm
-        fast or slow (10BASE-T allows 100 ppm), every edge off by up to 0.45 clock, three frames
-        of 64 to 1518 bytes back to back. Measured: 1000 ppm passes too; edges off by 0.6 clock
-        (10 ns) fail, the limit of 3 clocks a half-bit."""
+        """Random settings inside what eth_rx.asm promises at 50 MHz: a transmitter up to
+        100 ppm fast or slow (10BASE-T allows 100 ppm), every edge off by up to 0.45 clock
+        (9 ns), three frames of 64 to 1518 bytes back to back."""
         rnd = seeded(15)
         for trial in range(2):
             ppm = rnd.uniform(-100, 100)
             jitter = rnd.uniform(0, 0.45)
             sizes = [rnd.choice([64, rnd.randrange(64, 1519)]) for _ in range(3)]
             with self.subTest(trial=trial, ppm=round(ppm), jitter=round(jitter, 2), sizes=sizes):
-                self.receive(frames(rnd, sizes), bit=6 * (1 + ppm * 1e-6), jitter=jitter,
+                self.receive(frames(rnd, sizes), bit=5.0 * (1 + ppm * 1e-6), jitter=jitter,
                              seed=rnd.randrange(1 << 30))
 
     def test_own_transmitter(self):
-        """eth_tx on SM 1 at 60 MHz drives pin 0, eth_rx on SM 0 receives it."""
+        """eth_tx on SM 1 at 50 MHz (10 Mbit/s, H = 640) drives pin 0, eth_rx on SM 0 receives it."""
         fs = frames(seeded(11), (64, 300))
         bench = Bench()
         bench.load(0, (HERE / "eth_rx.asm").read_text())
-        bench.load(1, (HERE / "eth_tx.asm").read_text(), pau_cfg=3)
+        bench.load(1, (HERE / "eth_tx.asm").read_text())
         bench.write(1, IRQ_MASK, 1 << 1)
         bench.start(3)
         for f in fs:
             bench.send(1, frame_words(f))
             bench.run(200 * len(f), until=lambda: not bench.to_send[1])
             bench.write(1, IRQ, 1 << 8)
-            bench.run((len(f) + 20) * 8 * 12, until=lambda: bench.chip.host_irq)
+            bench.run((len(f) + 20) * 8 * 10, until=lambda: bench.chip.host_irq)
             bench.write(1, IRQ, 1 << 1)
         bench.run(500)
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[1].late)
+        self.assertFalse(bench.chip.sms[0].overrun)
         got = rx_frames(bench.received[0])
         self.assertEqual([bytes(bits_to_bytes(b))[:len(f)] for (b, _), f in zip(got, fs)], fs)
         self.assertEqual([v for _, v in got], [1] * len(fs))
