@@ -416,7 +416,7 @@ each placer (`pin0` with enable, `pin1` with enable; reset off).
 - Each timed output is one launch flip-flop followed by a tapped delay line: the flip-flop takes
   the new level at rising edge `T & ~255`, and the line delays it by `n` taps chosen from
   `f = T[7:0]` with the reference factor of the edge's polarity (the taps a half clock holds,
-  Timed inputs): `n = (f * ((REF + 384) >> 4) + 2^10) >> 11`. Every edge is glitch-free (one flip-flop
+  Timed inputs): `n = min((f * ((REF + 384) >> 4) + 2^10) >> 11, 511)`. Every edge is glitch-free (one flip-flop
   drives the pin) and a timed output changes at most once per clock. The model places the edge at
   `T`; silicon adds the same fixed latency (flip-flop, line entry, pad) to every edge, and tap
   mismatch.
@@ -477,10 +477,11 @@ line fed by the system clock. Each SM's `TICK_PINS` register selects the pin wat
     tap mismatch, which the raw mode exposes.
   - The **reference line** takes the clock's own edges: every clock it measures a rising edge
     and a falling edge exactly `128` ticks old, codes `kr_rise`, `kr_fall`. Each sums 256 clocks;
-    at the end of every 256-clock window (`now mod 2^16 == 0xFF00` at the clock's start) the sums
+    at the end of every 256-clock window (of the clock starting at `now mod 2^16 == 0xFF00`) the sums
     become `REF_RISE`, `REF_FALL` (Q8.8 codes, `HOST.md`; chip reset `0x9100`, 145 taps). From
     32 clocks after a window ends, each polarity uses the factor
-    `R = floor(2^26 / (REF + 384))` of its new `REF` (`384` is 1.5 in Q8.8); before the first
+    `R = min(floor(2^26 / (REF + 384)), 4095)` of its new `REF` (`384` is 1.5 in Q8.8; the
+    clamp only bites below 16000, a line far too fast to calibrate); before the first
     window ends, the factors of the reset `REF`.
   - An event is converted when delivered (clock `c(e)`), with the factor of its level (`1`:
     rising, `REF_RISE`; `0`: falling, `REF_FALL`):
@@ -773,7 +774,8 @@ match it clock for clock and instant for instant):
       - For a channel the PAU uses (Timed inputs), edges go to the PAU.
       - Otherwise, edges enter the channel's 4-deep event queue (dropping new edges and setting
         sticky `overrun` if full).
-      - The reference line updates `REF_RISE` / `REF_FALL` from the clock's own edges.
+      - The reference line measures the clock's own edges (`REF_RISE` / `REF_FALL` change at the
+        end of a window's last clock).
    3. A host access (an SPI word, `HOST.md`) takes one clock in parallel with the SMs: reads take
       the state at the start of the clock (before step 2); `RX_POP` pops before the SMs and step 4;
       host writes land at the end of the clock, after the SMs' writes (host wins) and after step 4.

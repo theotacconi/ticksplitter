@@ -45,14 +45,14 @@ TT_PADS = (0xFCFF, 0xF8FF, 0x00FF)      # pins with an output pad, with an input
 
 
 def _cal_factor(ref: int) -> int:
-    """Calibration factor R = floor(2^26 / (REF + 384)) (ISA.md, Timed inputs)."""
-    return (1 << 26) // (ref + 384)
+    """Calibration factor R = min(floor(2^26 / (REF + 384)), 4095) (ISA.md, Timed inputs)."""
+    return min((1 << 26) // (ref + 384), 4095)
 
 
 def placer_taps(f: int, ref: int) -> int:
     """Taps an edge placer delays an edge f = T[7:0] ticks into its clock (ISA.md, Timed
-    outputs): n = (f * ((REF + 384) >> 4) + 2^10) >> 11."""
-    return (f * ((ref + 384) >> 4) + (1 << 10)) >> 11
+    outputs): n = min((f * ((REF + 384) >> 4) + 2^10) >> 11, 511)."""
+    return min((f * ((ref + 384) >> 4) + (1 << 10)) >> 11, 511)
 
 
 def sm_register(sm: StateMachine, addr: int, irq_mask: int) -> int:
@@ -145,6 +145,8 @@ class Chip:
 
         self.pin_in = 0                 # levels at the input pads at `now`, bit = pin
         self.edges_in: list[tuple[float | int, int, int]] = []  # (instant, pin, level) in (now-256, now]
+        self.launches: dict[int, tuple[int, int | None]] = {}
+        self.delivered: list = []
         self.edges_out: list[tuple[int, int, int, int]] = []    # (instant, pin, value, oe) in [now, now+256)
         self._prev_pin_in = 0
         self._pad_level = [0] * PIN_BITS
@@ -230,7 +232,8 @@ class Chip:
                 self._pipe.setdefault(deliv0, []).append((0, pin, close0, k, ev_lvl))
 
     def _deliver_inputs(self, active: int) -> None:
-        """Step 1.2: deliver captured events due at `now` and advance the reference line."""
+        """Step 1.2: deliver captured events due at `now` (chip.delivered: what the front ends
+        handed over, read-only)."""
         if self._r_pending is not None and self.now == self._r_pending[0]:
             _, self._r_rise, self._r_fall = self._r_pending
             self._r_pending = None
@@ -248,6 +251,7 @@ class Chip:
 
         raw_mode = bool(self.tick_cfg & 1)
         events = self._pipe.pop(self.now, ())
+        self.delivered = events
         # Bank 0 (low half of clock n-2) before Bank 1 (high half of clock n-2)
         events_sorted = sorted(events, key=lambda e: e[0])
         for bank, pin, close, k, level in events_sorted:
@@ -266,8 +270,10 @@ class Chip:
                 if (sm.tick_pins >> 12 & 1) and (sm.tick_pins >> 8 & 0xF) == pin:
                     sm.deliver_event(1, instant, level)
 
-        # Reference line: measures a rising and a falling edge 128 ticks old every clock
-        kr = max(0, min(255, int(math.floor(128.0 / self.tap)) - 1))
+    def _advance_reference(self) -> None:
+        """End of the clock: the reference line measures a rising and a falling edge 128 ticks
+        old; after a window's last clock the sums become REF and the factors follow."""
+        kr = self.ref_code
         self._ref_rise_sum += kr
         self._ref_fall_sum += kr
         if (self.now & 0xFFFF) == 0xFF00:
@@ -275,8 +281,13 @@ class Chip:
             self.ref_fall = self._ref_fall_sum & 0xFFFF
             self._ref_rise_sum = 0
             self._ref_fall_sum = 0
-            activate = (self.now + 33 * CLK_TICKS) & TICK_MASK   # 32 clocks after window end (now + 256)
+            activate = (self.now + 33 * CLK_TICKS) & TICK_MASK   # 32 clocks after the window ends
             self._r_pending = (activate, _cal_factor(self.ref_rise), _cal_factor(self.ref_fall))
+
+    @property
+    def ref_code(self) -> int:
+        """The reference line's code for an edge 128 ticks old (both polarities)."""
+        return max(0, min(255, int(math.floor(128.0 / self.tap)) - 1))
 
     def _update_timed_masks(self) -> None:
         """If multiple SMs target the same pin in OUT_TIMED, the highest-numbered SM wins."""
@@ -305,7 +316,11 @@ class Chip:
         self._timed_pre_mask = 0
         self._timed_pre_val = 0
         delays: set[int] = set()
-        for sm in self.sms:
+        self.launches = {}                       # pin -> (delay, level) of its edge this clock,
+        for sm in self.sms:                      # a placed one (read-only; level None: released)
+            for p, (d, v) in [*sm._timed_edges.items(), *sm._pau_edges.items()]:
+                if d:
+                    self.launches[p] = (d, v)
             for p, (d, v) in sm._timed_edges.items():
                 if d == 0:
                     self.bus.apply(0, 1 << p, v << p)
@@ -366,39 +381,47 @@ class Chip:
     def step(self, cycles: int = 1) -> None:
         """Advance `cycles` clocks (ISA.md, Timing within a clock)."""
         for _ in range(cycles):
-            # Step 1.1: 2-FF input synchronizer
-            gpio_in = self._sync[0]
-            self._sync = [self._sync[1], self.pin_in & self.pads_in]
-            # Capture pad edges in (now - 256, now] and deliver events due at `now` (Step 1.2)
-            self._capture_inputs()
-            active = self.en | self.stepping
-            self._deliver_inputs(active)
-            self._update_timed_masks()
+            self._run_clock()
+            self._deliver_inputs(self.en | self.stepping)
 
-            # Snapshot clock-start inputs and peer IRQ flags
-            for sm in self.sms:
-                sm.now = self.now
-                sm.gpio_in = gpio_in
-                sm.peer_irq_flags = list(sm.peer.irq_flags)
+    def _run_clock(self) -> None:
+        """A clock up to the advance of time; the events due at the next clock (its step 1.2) are
+        delivered after it, once the host's writes of this clock have landed: the same state at
+        the next clock's step 2 and host reads, and the RTL's order (it queues them at this
+        clock's end)."""
+        # Step 1.1: 2-FF input synchronizer
+        gpio_in = self._sync[0]
+        self._sync = [self._sync[1], self.pin_in & self.pads_in]
+        # Capture pad edges in (now - 256, now]
+        self._capture_inputs()
+        active = self.en | self.stepping
+        self._update_timed_masks()
 
-            # Step 2: each enabled (or stepping) SM in parallel
-            for sm in self.sms:
-                if active >> sm.index & 1:
-                    sm.step()
-                    self.stepping &= ~(1 << sm.index)
-            for sm in self.sms:
-                sm.end_clock()
+        # Snapshot clock-start inputs and peer IRQ flags
+        for sm in self.sms:
+            sm.now = self.now
+            sm.gpio_in = gpio_in
+            sm.peer_irq_flags = list(sm.peer.irq_flags)
 
-            # Step 3: pin latches and timed outputs at now + 256 (and edges in [now + 256, now + 512))
-            self._commit_outputs()
+        # Step 2: each enabled (or stepping) SM in parallel
+        for sm in self.sms:
+            if active >> sm.index & 1:
+                sm.step()
+                self.stepping &= ~(1 << sm.index)
+        for sm in self.sms:
+            sm.end_clock()
 
-            # Step 4: FIFO SRAM data paths (every SM, enabled or not)
-            for sm in self.sms:
-                sm.buffer_clock()
+        # Step 3: pin latches and timed outputs at now + 256 (and edges in [now + 256, now + 512))
+        self._commit_outputs()
 
-            # Step 5: advance chip time
-            self.now = (self.now + CLK_TICKS) & TICK_MASK
-            self.cycle += 1
+        # Step 4: FIFO SRAM data paths (every SM, enabled or not)
+        for sm in self.sms:
+            sm.buffer_clock()
+        self._advance_reference()
+
+        # Step 5: advance chip time
+        self.now = (self.now + CLK_TICKS) & TICK_MASK
+        self.cycle += 1
 
     @property
     def pins(self) -> tuple[int, int]:
@@ -518,8 +541,12 @@ class Chip:
             return self.en
         if addr == GPIO:
             return self.bus.od_mask
-        if addr in (PINS, PINS_OE):
-            return self.pins[addr - PINS]
+        if addr in (PINS, PINS_OE):                      # a timed output's after its edge
+            out = self.bus.out
+            for sm in self.sms:
+                out = sm.apply_pau_override(out)
+            return pad_outputs(out, self.bus.dirs, self.bus.od_mask, self.pads_out,
+                               self.pads_bidir, self.bus.inv_mask)[addr - PINS]
         if addr == PINS_IN:
             return self.gpio_in
         if addr == IRQ_SUM:
@@ -600,13 +627,14 @@ class Chip:
             value = self.rx_pop(n)
         elif op == OP_TX_PUSH:
             where = sm.tx_where()
-        self.step()
+        self._run_clock()
         if op == OP_REG_WR:
             self.reg_write(n, addr, word)
         elif op == OP_IMEM_WR:
             self.imem_write(n, addr, word)
         elif where is not None:
             sm.tx_place(word, where)
+        self._deliver_inputs(self.en | self.stepping)
         return value
 
     def spi(self, hdr: int, words: Sequence[int] = ()) -> list[int]:

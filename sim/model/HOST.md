@@ -105,7 +105,7 @@ Bits outside the fields above read 0.
 |---|---|---|---|---|
 | `0x20` | `CTRL` | RW | `0x0000` | `[3:0]` `EN`: SM `i` runs while bit `i` is 1. Write only: `[7:4]` `RESET`, `[11:8]` `STEP`, one bit per SM (bits above the number of SMs are ignored) |
 | `0x21` | `GPIO` | RW | `0x0000` | open-drain mask, bit = pin; effective on bidirectional pads only |
-| `0x22` | `PINS` | R | `0x0000` | values at the output pads, bit = pin |
+| `0x22` | `PINS` | R | `0x0000` | values at the output pads, bit = pin (a timed output's after this clock's edge) |
 | `0x23` | `PINS_OE` | R | `0xFC00` | output enables of the output pads (`1` on output-only pads, `0` on bidirectional at reset) |
 | `0x24` | `PINS_IN` | R | - | `gpio_in`, bit = pin (reflects synchronized pad levels) |
 | `0x25` | `IRQ_SUM` | R | `0x0000` | bit `i`: SM `i` requests `HOST_IRQ` (its `IRQ_MASK`) |

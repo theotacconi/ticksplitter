@@ -1039,6 +1039,8 @@ class StateMachine:
         self._timed_pre_mask = 0
         self._timed_pre_val = 0
         delays: set[int] = set()
+        self.launches = {p: (d, v) for p, (d, v) in [*self._timed_edges.items(),
+                         *self._pau_edges.items()] if d}   # pin -> (delay, level): placed edges
         for p, (d, v) in self._timed_edges.items():
             if d == 0:
                 self.bus.apply(0, 1 << p, v << p)
