@@ -186,6 +186,21 @@ class TimeOps(unittest.TestCase):
         run(sm, 1)
         self.assertEqual((sm.T, sm.passed), ((now_at_4 + 256) & 0xFFFFFFFF, False))
 
+    def test_time_step(self):
+        sm = sm_of("""
+            .unit 4
+                time step 100
+                time step x
+                time step y
+                time step osr
+                time step null
+        """ + HALT)
+        sm.x, sm.y, sm.osr = 0x1234, 0xABCD, 0x5678
+        self.assertEqual((sm.S, sm.passed), (0, True))
+        for expected in (100, 0x1234, 0xABCD, 0x5678, 0):
+            run(sm, 1)
+            self.assertEqual((sm.S, sm.passed), (expected, True), "time step keeps passed")
+
 
 class In(unittest.TestCase):
 
@@ -723,6 +738,131 @@ class TimedWrites(unittest.TestCase):
         run(sm, 6)
         self.assertEqual((len(sm.tw_queue), sm.late, sm.gpio_out & 1), (0, True, 0))
 
+    def test_at_t_plus_cadence_timed_and_plain(self):
+        """`out pins, 1 @t+` places edges exactly S << U apart on a timed output and rounded up
+        on a plain pin; `set ... @t+` (including late) advances T and clears passed."""
+        # Alternating 6-bit stream on timed output pin 0: step = 50 << 4 = 800 ticks (3.125 clocks)
+        chip = chip_of("""
+            .timed_out 0
+            .out_pins 0
+            .set_pins 0 1
+            .unit 4
+                set pindirs, 1
+                time step 50
+                set y, 5
+                time now + 60      ; T0 = now + 960 (3.75 clocks -> 2.75 clocks lead at bit 0)
+            bit:
+                out pins, 1 @t+
+                jmp y--, bit
+            end:
+                jmp end
+        """)
+        chip.sms[0].osr, chip.sms[0].osr_count = 0b010101, 0
+        edges = []
+        t0 = None
+        for _ in range(35):
+            chip.step()
+            if t0 is None and chip.sms[0].pc == 4:
+                t0 = chip.sms[0].T
+            for inst, pin, val, oe in chip.edges_out:
+                if pin == 0 and oe == 1:
+                    edges.append((inst, val))
+        sm = chip.sms[0]
+        self.assertFalse(sm.late)
+        self.assertEqual(sm.T, (t0 + 6 * 800) & 0xFFFFFFFF)
+        # First edge is pindirs 0->1 (val=0); subsequent 6 edges are bit 0..5 alternating 1,0,1,0,1,0
+        bit_edges = edges[1:]
+        self.assertEqual(bit_edges, [((t0 + k * 800) & 0xFFFFFFFF, (k + 1) & 1) for k in range(6)])
+
+        # Same stream on plain pin 1 (not in .timed_out): every edge rounded up to ceil_clk(T0 + k*800)
+        chip = chip_of("""
+            .out_pins 1
+            .set_pins 1 1
+            .unit 4
+                set pindirs, 1
+                time step 50
+                set y, 5
+                time now + 60
+            bit:
+                out pins, 1 @t+
+                jmp y--, bit
+            end:
+                jmp end
+        """)
+        chip.sms[0].osr, chip.sms[0].osr_count = 0b010101, 0
+        edges = []
+        t0 = None
+        for _ in range(35):
+            chip.step()
+            if t0 is None and chip.sms[0].pc == 4:
+                t0 = chip.sms[0].T
+            for inst, pin, val, oe in chip.edges_out:
+                if pin == 1 and oe == 1:
+                    edges.append((inst, val))
+        self.assertFalse(chip.sms[0].late)
+        self.assertEqual(edges[1:], [(ceil_clk(t0 + k * 800), (k + 1) & 1) for k in range(6)])
+
+        # set pins/pindirs/pau_ctl @t+ and late @t+ write advance T and clear passed
+        sm = sm_of("""
+            .unit 4
+            .set_pins 0 1
+                time step 40       ; 640 ticks
+                time now + 10      ; 160 ticks (< 512 -> late)
+                set pins, 1 @t+    ; late write, still advances T by 640 and clears passed
+                set pindirs, 1 @t+ ; T = 800 -> on time at now=512? wait: now=512, 800-512=288 < 512
+                set pau_ctl, 0 @t+
+        """ + HALT)
+        run(sm, 2)                                                   # T = 160 + 256 = 416
+        t_start = sm.T
+        run(sm, 1)                                                   # set pins @t+
+        self.assertEqual((sm.late, sm.T, sm.passed), (True, (t_start + 640) & 0xFFFFFFFF, False))
+        run(sm, 1)                                                   # set pindirs @t+
+        self.assertEqual((sm.T, sm.passed), ((t_start + 1280) & 0xFFFFFFFF, False))
+        run(sm, 1)                                                   # set pau_ctl @t+
+        self.assertEqual((sm.T, sm.passed), ((t_start + 1920) & 0xFFFFFFFF, False))
+
+    def test_at_t_plus_stall_does_not_advance_t_twice(self):
+        """Queue-full and autopull stalls do not advance T until the write actually issues."""
+        # Queue-full stall: 6 writes back-to-back into 4-entry queue with step = 512 (2 clocks)
+        sm = sm_of("""
+            .timed_out 0
+            .out_pins 0
+            .set_pins 0 1
+            .unit 8
+                set pindirs, 1
+                time step 2
+                time now + 10      ; T0 = 512 + 2560 = 3072
+                out pins, 1 @t+
+                out pins, 1 @t+
+                out pins, 1 @t+
+                out pins, 1 @t+    ; fills 4th slot
+                out pins, 1 @t+    ; stalls until queue frees a slot
+                out pins, 1 @t+
+        """ + HALT)
+        sm.osr, sm.osr_count = 0b010101, 0
+        run(sm, 8)                                                   # stalled on 5th out
+        self.assertEqual((sm.stalled, len(sm.tw_queue), sm.osr_count, sm.T),
+                         (True, 4, 4, 3072 + 4 * 512))
+        run(sm, 3)                                                   # still stalled: T must not change
+        self.assertEqual((sm.stalled, sm.T), (True, 3072 + 4 * 512))
+        edges = []
+        for _ in range(25):
+            sm.step()
+            edges.extend((t, v) for t, p, v, oe in sm.edges_out if p == 0 and oe == 1)
+        self.assertEqual((sm.late, sm.osr_count, sm.T), (False, 6, 3072 + 6 * 512))
+        self.assertEqual(edges, [(3072 + k * 512, (k + 1) & 1) for k in range(6)])
+
+        # Autopull stall on out pins, 1 auto @t+
+        sm = sm_of(".unit 8\ntime step 3\ntime now + 20\nout pins, 1 auto @t+" + HALT)
+        run(sm, 5)                                                   # stalled waiting for TX FIFO
+        t_before = sm.T
+        self.assertEqual((sm.stalled, t_before), (True, 256 + 20 * 256))
+        run(sm, 3)
+        self.assertEqual((sm.stalled, sm.T), (True, t_before))
+        sm.tx_fifo.append(1)
+        run(sm, 2)                                                   # clock 1 loads OSR, clock 2 issues
+        self.assertEqual((sm.stalled, sm.late, sm.T), (False, False, t_before + 3 * 256))
+
 
 class SamplingAtT(unittest.TestCase):
 
@@ -764,6 +904,47 @@ class SamplingAtT(unittest.TestCase):
         run(sm, 1)
         self.assertTrue(sm.late)
         self.assertEqual(sm.rx_fifo[-1], 0x8000)
+
+    def test_in_at_t_plus_cadence_and_stall(self):
+        """`in pins, 1 @t+` samples on a cadence without advancing T while waiting or stalled."""
+        chip = chip_of("""
+            .in_pins 0
+            .shift_in left
+            .unit 4
+                time step 50       ; 800 ticks (3.125 clocks)
+                time now + 70      ; T0 = now + 1120
+                set y, 3
+            sample:
+                in pins, 1 @t+
+                jmp y--, sample
+            end:
+                jmp end
+        """)
+        chip.step(2)                                                 # time step, time now + 70
+        t0 = chip.sms[0].T
+        pattern = [1, 0, 1, 1]
+        sample_clks = {ceil_clk(t0 + k * 800): pattern[k] for k in range(4)}
+        while chip.now <= max(sample_clks) + 1024:
+            chip.pin_in = sample_clks.get(chip.now, 0)
+            chip.step()
+        sm = chip.sms[0]
+        self.assertFalse(sm.late)
+        self.assertEqual((sm.isr, sm.isr_count, sm.T),
+                         (0b1011, 4, (t0 + 4 * 800) & 0xFFFFFFFF))
+
+        # Autopush stall with full RX FIFO must not advance T until the sample is taken
+        sm = sm_of(".push_thresh 1\n.unit 8\ntime step 5\ntime now + 1\nin pins, 1 auto @t+" + HALT)
+        sm.rx_fifo.extend([1, 2, 3, 4])
+        run(sm, 5)
+        t_before = sm.T
+        self.assertTrue(sm.stalled)
+        run(sm, 3)
+        self.assertEqual((sm.stalled, sm.T), (True, t_before))
+        sm.rx_fifo.popleft()
+        sm.gpio_in = 1
+        run(sm, 1)
+        self.assertEqual((sm.stalled, sm.late, sm.T, sm.passed),
+                         (False, True, (t_before + 5 * 256) & 0xFFFFFFFF, False))
 
 
 class Events(unittest.TestCase):
@@ -939,11 +1120,15 @@ class Reserved(unittest.TestCase):
         words = [
             0x0100,                      # JMP non-zero [9:8]
             0x0405,                      # JMP cond=001
-            0x3C00,                      # TIME op=111
+            0x3C00,                      # TIME op=111, I=0, src=PINS (reserved)
             0x2000,                      # TIME op=0, I=0, src=PINS (reserved)
             0x3900,                      # TIME measure ref=10 (reserved)
+            0x4801,                      # IN pins, 1 with +=1, @t=0
             0x5041,                      # IN X @t (@t invalid on X)
+            0x5841,                      # IN X @t+
+            0x6801,                      # OUT pins, 1 with +=1, @t=0
             0x7041,                      # OUT X @t (@t invalid on X)
+            0x7841,                      # OUT X @t+
             0x8100,                      # ALU non-zero [9:8]
             0xAC00,                      # WAIT kind=11
             0xB480,                      # WAIT event with U=1 and After=1
@@ -952,16 +1137,17 @@ class Reserved(unittest.TestCase):
             0xC041,                      # CTRL FIFO non-zero [2:0]
             0xC090,                      # CTRL FLUSH non-zero [5:3]
             0xF201,                      # SET X @t
-            0xE800,                      # SET bit 11 set
+            0xFA01,                      # SET X @t+
+            0xE800,                      # SET +=1, @t=0
             0xE500,                      # SET dest=5
         ]
         for word in words:
             with self.subTest(word=hex(word)):
                 sm = sm_of(f".word {word:#x}" + HALT)
-                sm.x, sm.isr, sm.osr, sm.T = 1, 2, 3, 100
+                sm.x, sm.isr, sm.osr, sm.T, sm.S = 1, 2, 3, 100, 7
                 run(sm, 1)
-                self.assertEqual((sm.pc, sm.x, sm.isr, sm.osr, sm.T, sm.stalled),
-                                 (1, 1, 2, 3, 100, False))
+                self.assertEqual((sm.pc, sm.x, sm.isr, sm.osr, sm.T, sm.S, sm.stalled),
+                                 (1, 1, 2, 3, 100, 7, False))
                 self.assertEqual((list(sm.rx_fifo), any(sm.irq_flags)), ([], False))
 
 
@@ -969,11 +1155,11 @@ class Reset(unittest.TestCase):
 
     def test_reset_state(self):
         sm = StateMachine(assemble(".unit 3\n.pau half=640\nnop"))
-        sm.T, sm.E, sm.passed, sm.late, sm.overrun = 123, 456, False, True, True
+        sm.T, sm.S, sm.E, sm.passed, sm.late, sm.overrun = 123, 789, 456, False, True, True
         sm.now = 4096
         sm.reset()
-        self.assertEqual((sm.pc, sm.isr_count, sm.osr_count, sm.T, sm.E, sm.H),
-                         (0, 0, 16, 0, 0, 640))
+        self.assertEqual((sm.pc, sm.isr_count, sm.osr_count, sm.T, sm.S, sm.E, sm.H),
+                         (0, 0, 16, 0, 0, 0, 640))
         self.assertEqual((sm.passed, sm.late, sm.overrun, sm.now), (True, False, False, 4096))
         self.assertEqual((sm.cond, sm.pau_ctl, sm.unit), ([0x60, 0x61, 0x00, 0xE4], 0, 3))
 

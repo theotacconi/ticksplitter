@@ -12,7 +12,7 @@ from typing import Sequence
 
 from asm import CONFIG_RESET, Program
 from chip import (COND_CFG, CTRL, FIFO_LEVEL, GPIO, IRQ, OP_IMEM_WR, OP_REG_RD, OP_REG_WR, OP_RX_POP,
-                  OP_TX_PUSH, PADS_BIDIR, PAU_CODE, PAU_MODE, PC, PINBASE, WRAP, Chip, header)
+                  OP_TX_PUSH, PADS_BIDIR, PAU_CODE, PAU_MODE, PC, PIN_INV, PINBASE, WRAP, Chip, header)
 
 
 class Host:
@@ -32,8 +32,9 @@ class Host:
     def load(self, n: int, program: Program, **over) -> None:
         """Stop SM n, write its IMEM from 0 and every configuration register from the program
         (keyword arguments override its fields; jmp_pin moves the `pin` condition), RESET it and
-        preset PC, X and Y. The SM is left stopped; the program's open-drain pins are added to
-        GPIO. Open drain on a pin without a bidirectional pad is refused (PADS_BIDIR)."""
+        preset PC, X and Y. The SM is left stopped; the program's open-drain and inverted pins are
+        added to GPIO and PIN_INV. Open drain on a pin without a bidirectional pad is refused
+        (PADS_BIDIR)."""
         unknown = set(over) - set(CONFIG_RESET) - {"jmp_pin"}
         if unknown:
             raise TypeError(f"unknown configuration fields: {sorted(unknown)}")
@@ -60,6 +61,8 @@ class Host:
                    c["tick_pins"], c["out_timed"], c["pau_half"] & 0xFFFF, c["pau_half"] >> 16)
         if c["open_drain_mask"]:
             self.write(0, GPIO, self.read(0, GPIO)[0] | c["open_drain_mask"])
+        if c["pin_inv"]:
+            self.write(0, PIN_INV, self.read(0, PIN_INV)[0] | c["pin_inv"])
         self.write(0, CTRL, en | 1 << (4 + n))                   # RESET
         self.write(n, PC, c["start"], c["x"], c["y"])            # PC, X, Y
 

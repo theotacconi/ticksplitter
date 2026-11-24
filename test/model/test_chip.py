@@ -15,7 +15,7 @@ from chip import (                                                   # noqa: E40
     COND_CFG01, COND_CFG23, CRC_HI, CTRL, E_HI, E_LO, FIFO_LEVEL, FIFO_SPLIT,
     GPIO, ID, IRQ, IRQ_MASK, IRQ_SUM, NOW_HI, NOW_LO, OP_IMEM_RD, OP_IMEM_WR,
     OP_REG_RD, OP_RX_POP, OP_TX_PUSH, OUT_TIMED, PADS_BIDIR, PADS_IN, PADS_OUT,
-    PAU_CFG, PAU_CODE, PAU_HALF_HI, PAU_HALF_LO, PC, PIN_MASK, PINS, PINS_IN,
+    PAU_CFG, PAU_CODE, PAU_HALF_HI, PAU_HALF_LO, PC, PIN_INV, PIN_MASK, PINS, PINS_IN,
     PINS_OE, REF_FALL, REF_RISE, SM_STATUS, STATUS, T_HI, T_LO, TICK_CFG,
     TICK_PINS, UNIT, WRAP, X, Chip, TAP_TYP, header,
 )
@@ -46,6 +46,7 @@ class HostInterface(unittest.TestCase):
         self.assertEqual(chip.reg_read(0, TICK_CFG), 0x0000)
         self.assertEqual(chip.reg_read(0, REF_RISE), 0x9100)
         self.assertEqual(chip.reg_read(0, REF_FALL), 0x9100)
+        self.assertEqual(chip.reg_read(0, PIN_INV), 0x0000)
         self.assertEqual(chip.reg_read(0, ID), 0x1254)
 
     def test_new_v1_registers_and_now_snapshot(self):
@@ -534,6 +535,101 @@ class MultiSm(unittest.TestCase):
                     val = (val & ~(1 << pin)) | (v << pin)
                     oe = (oe & ~(1 << pin)) | (e << pin)
         self.assertEqual((val, oe), chip._end_pins)
+
+    def test_pin_inv_latch_timed_open_drain_and_pau(self):
+        """PIN_INV (0x2F) inverts outputs before open drain for latches, timed outputs and PAU,
+        does not invert inputs, and Host.load ORs .pin_inv into PIN_INV."""
+        # 1. Host.load ORs .pin_inv across SMs (including output-only pins); untimed latch & inputs
+        chip = Chip(2)
+        load(chip, 0, assemble(".pin_inv 0, 10\n.set_pins 0 2\nset pindirs, 3\nset pins, 1\nend: jmp end"))
+        load(chip, 1, assemble(".pin_inv 1\nend: jmp end"))
+        self.assertEqual(chip.reg_read(0, PIN_INV), (1 << 0) | (1 << 1) | (1 << 10))
+        chip.reg_write(0, CTRL, 1)
+        edges = []
+        for _ in range(4):
+            chip.step()
+            edges.extend(chip.edges_out)
+        # Latch: pin 0 = 1 (inverted -> 0), pin 1 = 0 (inverted -> 1), pin 10 = 0 (inverted -> 1)
+        out, oe = chip.pins
+        self.assertEqual((out & 3, oe & 3, out >> 10 & 1), (0b10, 0b11, 1))
+        self.assertEqual(chip.reg_read(0, PINS), out)
+        self.assertIn((chip.now - 256 * 2, 0, 0, 1), edges, "pin 0 latch 0->1 drove 1->0 edge")
+        # Inputs are not inverted
+        chip.pin_in = 0b01
+        chip.step(2)
+        self.assertEqual(chip.reg_read(0, PINS_IN) & 3, 0b01)
+
+        # 2. Timed output edges with PIN_INV
+        chip = Chip(2)
+        load(chip, 0, assemble("""
+            .timed_out 0
+            .pin_inv 0
+            .set_pins 0 1
+            .unit 4
+                set pindirs, 1
+                time now + 60      ; T = now + 960 (sub-clock offset)
+                set pins, 1 @t     ; logical 0->1 becomes pad 1->0 at exact T
+            end:
+                jmp end
+        """))
+        chip.reg_write(0, CTRL, 1)
+        edges = []
+        for _ in range(10):
+            chip.step()
+            edges.extend((t, v, oe) for t, p, v, oe in chip.edges_out if p == 0)
+        t_edge = chip.sms[0].T
+        self.assertIn((t_edge, 0, 1), edges, "timed edge inverted at exact T")
+        self.assertEqual(chip.pins[0] & 1, 0)
+        self.assertEqual(chip.reg_read(0, PINS) & 1, 0)
+
+        # 3. PIN_INV before open drain (untimed and timed): logical 0 -> inv 1 -> floats; logical 1 -> inv 0 -> pulls low
+        chip = Chip(2)
+        load(chip, 0, assemble("""
+            .timed_out 0
+            .open_drain 0, 1
+            .pin_inv 0, 1
+            .set_pins 0 2
+            .unit 4
+                set pindirs, 3     ; logical pins=0 -> inv=1 -> both float (oe=0)
+                set pins, 0b10     ; pin 1 logical 1 -> inv 0 -> pulls low (oe=1)
+                time now + 60
+                set pins, 0b11 @t  ; pin 0 logical 1 -> inv 0 -> pulls low at exact T (oe 0->1)
+            end:
+                jmp end
+        """))
+        chip.reg_write(0, CTRL, 1)
+        edges = []
+        for _ in range(12):
+            chip.step()
+            edges.extend(chip.edges_out)
+        t_pull = chip.sms[0].T
+        self.assertIn((t_pull, 0, 0, 1), edges, "open-drain pull-low placed at exact T via PIN_INV")
+        out, oe = chip.pins
+        self.assertEqual((out & 3, oe & 3), (0, 0b11))
+
+        # 4. PAU TX with PIN_INV on a timed output
+        chip = Chip(2)
+        load(chip, 0, assemble("""
+            .timed_out 0
+            .pin_inv 0
+            .out_pins 0
+            .set_pins 0 1
+            .pau code=nrz half=300
+                set pindirs, 1
+                set pau_ctl, tx
+                out pins, 4
+            end:
+                jmp end
+        """))
+        chip.sms[0].osr, chip.sms[0].osr_count = 0b0101, 0
+        chip.reg_write(0, CTRL, 1)
+        edges = []
+        for _ in range(25):
+            chip.step()
+            edges.extend((t, v) for t, p, v, oe in chip.edges_out if p == 0 and oe == 1)
+        # Logical bits 1, 0, 1, 0 (LSB first) after idle 0 -> inverted pad levels: idle 1, then 0, 1, 0, 1
+        self.assertEqual([v for _, v in edges[1:]], [0, 1, 0, 1])
+        self.assertEqual([edges[i + 1][0] - edges[i][0] for i in range(1, 4)], [600, 600, 600])
 
 
 if __name__ == "__main__":

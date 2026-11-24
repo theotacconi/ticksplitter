@@ -110,6 +110,7 @@ class PinBus:
         self.out = 0
         self.dirs = 0
         self.od_mask = 0
+        self.inv_mask = 0
 
     def apply(self, latch: int, mask: int, value: int) -> None:
         mask &= PIN_ALL
@@ -120,9 +121,11 @@ class PinBus:
 
 
 def pad_outputs(out: int, dirs: int, od: int, pads_out: int = PIN_ALL,
-                pads_bidir: int = PIN_ALL) -> tuple[int, int]:
-    """(values, output enables) at the output pads, bit = pin. Bidirectional pads apply direction
-    and open drain; output-only pads always drive."""
+                pads_bidir: int = PIN_ALL, inv: int = 0) -> tuple[int, int]:
+    """(values, output enables) at the output pads, bit = pin. PIN_INV inverts the driven
+    value before open drain; bidirectional pads apply direction and open drain; output-only
+    pads always drive."""
+    out ^= inv
     only = pads_out & ~pads_bidir
     bidir_out, bidir_oe = out & ~od, dirs & ~(out & od)
     return ((bidir_out & pads_bidir | out & only) & PIN_ALL,
@@ -140,6 +143,7 @@ class StateMachine:
         wrap_bottom: int = 0,
         wrap_top: int | None = None,
         open_drain_mask: int = 0,
+        pin_inv: int = 0,
         in_base: int = 0,
         out_base: int = 0,
         set_base: int = 0,
@@ -175,6 +179,8 @@ class StateMachine:
         self.wrap_top = wrap_top if wrap_top is not None else IMEM_WORDS - 1
         if open_drain_mask:
             self.bus.od_mask = open_drain_mask & PIN_ALL
+        if pin_inv:
+            self.bus.inv_mask = pin_inv & PIN_ALL
         self.in_base, self.out_base, self.set_base = in_base, out_base, set_base
         self.set_count = set_count
         self.shift_in_right = True
@@ -243,6 +249,14 @@ class StateMachine:
         self.bus.od_mask = val & PIN_ALL
 
     @property
+    def pin_inv(self) -> int:
+        return self.bus.inv_mask
+
+    @pin_inv.setter
+    def pin_inv(self, val: int) -> None:
+        self.bus.inv_mask = val & PIN_ALL
+
+    @property
     def pau_half(self) -> int:
         return self.H
 
@@ -284,10 +298,10 @@ class StateMachine:
 
     @property
     def pins(self) -> int:
-        """Pin values driven at `now` (standalone SM): latch, PAU TX, open drain."""
+        """Pin values driven at `now` (standalone SM): latch, PAU TX, PIN_INV, open drain."""
         out = (self.bus.out & ~self._timed_pre_mask) | (self._timed_pre_val & self._timed_pre_mask)
         out = self.apply_pau_override(out, at_now=True)
-        return pad_outputs(out, self.bus.dirs, self.bus.od_mask)[0]
+        return pad_outputs(out, self.bus.dirs, self.bus.od_mask, inv=self.bus.inv_mask)[0]
 
     def load_program(self, program: Sequence[int]) -> None:
         """Load instruction words from address 0 and the configuration an asm.Program sets
@@ -311,6 +325,7 @@ class StateMachine:
         self.osr_count = 16                             # OSR empty: autopull loads first
         self.pc = pc % IMEM_WORDS
         self.T = 0
+        self.S = 0
         self.E = 0
         self.passed = True
         self.late = False
@@ -997,6 +1012,11 @@ class StateMachine:
         mask &= self.pin_mask
         self._latch_now.append((latch, mask, val & mask))
 
+    def _advance_t(self) -> None:
+        """@t+: advance T by S << U and clear passed (ISA.md, @t+)."""
+        self.T = (self.T + (self.S << self.unit)) & TICK_MASK
+        self.passed = False
+
     # ------------------------------------------------------------------ execution
 
     def step(self) -> None:
@@ -1037,7 +1057,7 @@ class StateMachine:
                 delays.add(d)
         self._pau_at_now = dict(self._pau_pin_val)
         out0 = self.apply_pau_override(self.bus.out)
-        val0, oe0 = pad_outputs(out0, self.bus.dirs, self.bus.od_mask)
+        val0, oe0 = pad_outputs(out0, self.bus.dirs, self.bus.od_mask, inv=self.bus.inv_mask)
         for p in range(PIN_BITS):
             if ((val0 >> p & 1), (oe0 >> p & 1)) != ((prev_val >> p & 1), (prev_oe >> p & 1)):
                 self.edges_out.append((t_next, p, val0 >> p & 1, oe0 >> p & 1))
@@ -1053,7 +1073,7 @@ class StateMachine:
                     else:
                         self._pau_pin_val[p] = v
             out_d = self.apply_pau_override(self.bus.out)
-            val_d, oe_d = pad_outputs(out_d, self.bus.dirs, self.bus.od_mask)
+            val_d, oe_d = pad_outputs(out_d, self.bus.dirs, self.bus.od_mask, inv=self.bus.inv_mask)
             t_d = (t_next + d) & TICK_MASK
             for p in range(PIN_BITS):
                 if ((val_d >> p & 1), (oe_d >> p & 1)) != ((cur_val >> p & 1), (cur_oe >> p & 1)):
@@ -1188,8 +1208,6 @@ class StateMachine:
 
     def _time(self, word: int, next_pc: int) -> int | None:
         op = (word >> 10) & 7
-        if op == 7:
-            return next_pc
         if op == 6:                                     # measure
             if word & 0x0277:
                 return next_pc
@@ -1240,12 +1258,16 @@ class StateMachine:
                 self.passed = False
         elif op == 5:                                   # time half d
             self.H = delta
+        elif op == 7:                                   # time step d
+            self.S = d & 0xFFFF
         return next_pc
 
     def _in(self, word: int, next_pc: int) -> int | None:
-        if word & 0x0F00:
+        if word & 0x0700:
             return next_pc
-        at_t = (word >> 12) & 1
+        at_t, plus = (word >> 12) & 1, (word >> 11) & 1
+        if plus and not at_t:
+            return next_pc
         src, auto = (word >> 5) & 7, (word >> 4) & 1
         count = (word & 0xF) or 16
         mask = (1 << count) - 1
@@ -1270,6 +1292,8 @@ class StateMachine:
             if not (self.passed and self.now == target):
                 self.late = True
             val = (self.gpio_in >> (self.in_base & 15)) & mask
+            if plus:
+                self._advance_t()
         elif src == R_PINS:
             val = (self.gpio_in >> (self.in_base & 15)) & mask
         elif src == R_PINDIRS:                          # reserved: reads 0
@@ -1289,9 +1313,11 @@ class StateMachine:
         return next_pc
 
     def _out(self, word: int, next_pc: int) -> int | None:
-        if word & 0x0F00:
+        if word & 0x0700:
             return next_pc
-        at_t = (word >> 12) & 1
+        at_t, plus = (word >> 12) & 1, (word >> 11) & 1
+        if plus and not at_t:
+            return next_pc
         dest, auto = (word >> 5) & 7, (word >> 4) & 1
         count = (word & 0xF) or 16
         mask = (1 << count) - 1
@@ -1332,6 +1358,8 @@ class StateMachine:
             m, v = _group(mask, self.out_base), _group(val, self.out_base)
             if at_t:
                 self._issue_timed_write(latch, m, v)
+                if plus:
+                    self._advance_t()
             else:
                 self._issue_untimed_write(latch, m, v)
         elif dest == R_X:
@@ -1496,10 +1524,8 @@ class StateMachine:
         return next_pc
 
     def _set(self, word: int, next_pc: int) -> int | None:
-        if word & 0x0800:
-            return next_pc
-        at_t, dest, val = (word >> 12) & 1, (word >> 8) & 7, word & 0xFF
-        if dest > 4 or (at_t and dest in (2, 3)):       # reserved -> NOP
+        at_t, plus, dest, val = (word >> 12) & 1, (word >> 11) & 1, (word >> 8) & 7, word & 0xFF
+        if (plus and not at_t) or dest > 4 or (at_t and dest in (2, 3)):  # reserved -> NOP
             return next_pc
         if dest in (0, 1):
             if at_t:
@@ -1511,6 +1537,8 @@ class StateMachine:
             v = _group(val, self.set_base)
             if at_t:
                 self._issue_timed_write(dest, m, v)
+                if plus:
+                    self._advance_t()
             else:
                 self._issue_untimed_write(dest, m, v)
         elif dest == 2:
@@ -1519,6 +1547,8 @@ class StateMachine:
             self.y = val
         else:
             self._set_pau_ctl(val, at_t=bool(at_t))
+            if plus:
+                self._advance_t()
         return next_pc
 
     OPCODES = {

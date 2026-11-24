@@ -30,7 +30,7 @@ class RoundTrip(unittest.TestCase):
             if encoded != word:
                 self.fail(f"0x{word:04x}: {text!r} -> 0x{encoded:04x} ({disassemble(encoded)!r})")
             self.assertEqual(disassemble(encoded), text)
-        self.assertEqual(valid, 8120)
+        self.assertEqual(valid, 9500)
 
     def test_isa_examples(self):
         """All four complete examples from ISA.md Section 6 assemble cleanly."""
@@ -164,6 +164,14 @@ class Encodings(unittest.TestCase):
         self.check("time at least now + x", 0x3002)
         self.check("time half 511", 0x37FF)
         self.check("time half osr", 0x3405)
+        # Op 7 (step)
+        self.check("time step 0", 0x3E00)
+        self.check("time step 511", 0x3FFF)
+        self.check("time step x", 0x3C02)
+        self.check("time step y", 0x3C03)
+        self.check("time step osr", 0x3C05)
+        self.check("time step null", 0x3C06)
+        self.assertEqual(assemble(".unit 4\ntime step 16ticks")[0], 0x3E01)
         # Op 6 (measure)
         self.check("time x", 0x3800)
         self.check("time y", 0x3808)
@@ -176,10 +184,14 @@ class Encodings(unittest.TestCase):
         self.check("in pins, 8 auto", 0x4018)
         self.check("in pins, 1 @t", 0x5001)
         self.check("in pins, 8 auto @t", 0x5018)
+        self.check("in pins, 1 @t+", 0x5801)
+        self.check("in pins, 8 auto @t+", 0x5818)
         self.check("in status, 16", 0x40E0)
         self.check("out pins, 1", 0x6001)
         self.check("out pins, 1 @t", 0x7001)
+        self.check("out pins, 1 @t+", 0x7801)
         self.check("out pindirs, 4 auto @t", 0x7034)
+        self.check("out pindirs, 4 auto @t+", 0x7834)
         self.check("out pc, 8", 0x60E8)
 
     def test_alu(self):
@@ -231,10 +243,13 @@ class Encodings(unittest.TestCase):
     def test_set(self):
         self.check("set pins, 0", 0xE000)
         self.check("set pins, 255 @t", 0xF0FF)
+        self.check("set pins, 255 @t+", 0xF8FF)
         self.check("set pindirs, 0x5A @t", 0xF15A)
+        self.check("set pindirs, 0x5A @t+", 0xF95A)
         self.check("set x, 255", 0xE2FF)
         self.check("set y, 42", 0xE32A)
         self.check("set pau_ctl, tx | crc | monitor @t", 0xF419)
+        self.check("set pau_ctl, tx | crc | monitor @t+", 0xFC19)
         self.check("set pau_ctl, 0", 0xE400)
         prog = assemble("nop\n" * 200 + "lbl:\nset x, lbl")
         self.assertEqual(prog[200], 0xE2C8)
@@ -338,6 +353,7 @@ class DirectivesAndHost(unittest.TestCase):
             .in_pins 15
             .out_pins 4
             .open_drain 3
+            .pin_inv 2, 10
             .shift_out left
             .push_thresh 8
             .pull_thresh 16
@@ -355,7 +371,8 @@ class DirectivesAndHost(unittest.TestCase):
         self.assertEqual(cfg["out_timed"], 0x1512)
         self.assertEqual((cfg["set_base"], cfg["set_count"], cfg["in_base"], cfg["out_base"]),
                          (2, 6, 15, 4))
-        self.assertEqual((cfg["pin_mask"], cfg["open_drain_mask"]), (1 << 15 | 0b1100, 0b1000))
+        self.assertEqual((cfg["pin_mask"], cfg["open_drain_mask"], cfg["pin_inv"]),
+                         (1 << 15 | 0b1100, 0b1000, 1 << 2 | 1 << 10))
         self.assertEqual((cfg["shift_out_right"], cfg["shift_in_right"]), (False, True))
         self.assertEqual((cfg["push_thresh"], cfg["pull_thresh"], cfg["fifo_split"]), (8, 0, 12))
         self.assertEqual((cfg["x"], cfg["y"], cfg["start"]), (0xBEEF, 16, 1))
@@ -371,13 +388,14 @@ class DirectivesAndHost(unittest.TestCase):
         # Stub `chip` (emu.py/chip.py are ported separately) with HOST.md v1 register constants
         WRAP, PINBASE, COND_CFG, PAU_MODE, IRQ, PC = 0x01, 0x03, 0x07, 0x0A, 0x10, 0x11
         FIFO_LEVEL, PAU_CODE = 0x1C, 0x30
-        CTRL, GPIO, PADS_BIDIR = 0x20, 0x21, 0x29
+        CTRL, GPIO, PADS_BIDIR, PIN_INV = 0x20, 0x21, 0x29, 0x2F
         OP_REG_WR, OP_REG_RD, OP_TX_PUSH, OP_RX_POP, OP_IMEM_WR = 2, 3, 4, 5, 6
 
         stub_chip = types.ModuleType("chip")
         stub_chip.__dict__.update(
             WRAP=WRAP, PINBASE=PINBASE, COND_CFG=COND_CFG, PAU_MODE=PAU_MODE, IRQ=IRQ, PC=PC,
             FIFO_LEVEL=FIFO_LEVEL, PAU_CODE=PAU_CODE, CTRL=CTRL, GPIO=GPIO, PADS_BIDIR=PADS_BIDIR,
+            PIN_INV=PIN_INV,
             OP_REG_WR=OP_REG_WR, OP_REG_RD=OP_REG_RD, OP_TX_PUSH=OP_TX_PUSH, OP_RX_POP=OP_RX_POP,
             OP_IMEM_WR=OP_IMEM_WR, Chip=object,
             header=lambda op, sm=0, addr=0: (op & 7) << 13 | (sm & 3) << 11 | (addr & 0x3F),
@@ -424,6 +442,7 @@ class DirectivesAndHost(unittest.TestCase):
             .out_pins 3
             .set_pins 3 2
             .open_drain 5
+            .pin_inv 5, 10
             .pau code=manchester baud=10000000 run=4
             .crc width=16 poly=0x8005 init=ones xorout=1 res=0x1234
             .x 100
@@ -437,6 +456,7 @@ class DirectivesAndHost(unittest.TestCase):
             sys.modules.pop("host", None)
             host_mod = importlib.import_module("host")
             chip = FakeChip()
+            chip.regs[(0, PIN_INV)] = 1 << 1
             host = host_mod.Host(chip)
             with self.assertRaises(TypeError):
                 host.load(0, prog, page=1)
@@ -460,6 +480,7 @@ class DirectivesAndHost(unittest.TestCase):
         self.assertEqual(chip.regs[(1, PAU_CODE + 6)], 640)    # PAU_HALF_LO
         self.assertEqual(chip.regs[(1, PAU_CODE + 7)], 0)      # PAU_HALF_HI
         self.assertEqual(chip.regs[(0, GPIO)], 1 << 5)
+        self.assertEqual(chip.regs[(0, PIN_INV)], 1 << 1 | 1 << 5 | 1 << 10)
         self.assertEqual(chip.regs[(1, PC)], 1)
         self.assertEqual(chip.regs[(1, PC + 1)], 100)
         self.assertEqual(chip.regs[(1, PC + 2)], 200)
@@ -524,6 +545,19 @@ class Errors(unittest.TestCase):
         "@t not final on in": "in pins, 1 @t auto",
         "@t not final on set": "set pins, @t 1",
         "@t duplicated": "set pins, 1 @t @t",
+        "@t+ on set x": "set x, 1 @t+",
+        "@t+ on set y": "set y, 1 @t+",
+        "@t+ on in x": "in x, 1 @t+",
+        "@t+ on out x": "out x, 1 @t+",
+        "@t+ on nop": "nop @t+",
+        "@t+ on jmp": "jmp 0 @t+",
+        "@t+ not final": "in pins, 1 @t+ auto",
+        "@t+ duplicated": "set pins, 1 @t+ @t+",
+        "@t then @t+": "set pins, 1 @t @t+",
+        "time step imm high": "time step 512",
+        "time step bad reg": "time step pins",
+        "pin_inv empty": ".pin_inv",
+        "pin_inv out of range": ".pin_inv 16",
         # Durations / .unit / .clock errors
         "time duration overflow": ".unit 0\ntime + 1us",
         "x duration overflow": ".unit 0\n.x 1ms\nnop",

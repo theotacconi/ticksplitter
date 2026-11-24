@@ -12,6 +12,7 @@ source. Configuration directives (a field not set keeps its reset value, HOST.md
     .set_pins <pin> [<count>]       PINBASE set_base, set_count (1..7)
     .pin_mask <pin>, <pin> ...      PIN_MASK
     .open_drain <pin>, <pin> ...    GPIO open drain (chip-wide: the host adds these pins)
+    .pin_inv <pin>, <pin> ...       PIN_INV output polarity (chip-wide: the host adds these pins)
     .shift_in / .shift_out left|right, .push_thresh / .pull_thresh <1..16>       MISC
     .fifo_split <1..31>             FIFO_SPLIT: TX ring 8 n words, RX ring 256 - 8 n (16: 128 each)
     .cond0 .. .cond3 <condition>    COND_CFG (other conditions get a free slot)
@@ -72,7 +73,7 @@ REV_ALU_SRC = {v: k for k, v in ALU_SRC.items()}
 REV_TIME_SRC = {v: k for k, v in TIME_SRC.items()}
 
 ALU_OPS = ["mov", "rev", "and", "or", "xor", "xnor", "add", "sub"]
-TIME_FMT = ["+ ", "- ", "now + ", "event + ", "at least now + ", "half "]
+TIME_FMT = {0: "+ ", 1: "- ", 2: "now + ", 3: "event + ", 4: "at least now + ", 5: "half ", 7: "step "}
 
 WAIT_CH = {"a": 0, "b": 1, "any": 2}
 REV_WAIT_CH = ["a", "b", "any"]
@@ -162,7 +163,7 @@ CONFIG_RESET = dict(
     pin_mask=0xFFFF, shift_in_right=True, shift_out_right=True, push_thresh=0, pull_thresh=0,
     cond_cfg=tuple(COND_RESET), pau_mode=0, pau_code=0x00FA, pau_cfg=0, pau_half=256,
     crc_cfg=0, crc_poly=0, crc_res=0, fifo_split=0, unit=0, tick_pins=0, out_timed=0,
-    open_drain_mask=0, start=0, x=0, y=0)
+    open_drain_mask=0, pin_inv=0, start=0, x=0, y=0)
 
 
 class Program(list[int]):
@@ -226,7 +227,7 @@ def disassemble(word: int) -> str:
         return f"jmp {cond_str + ', ' if cond_str else ''}{word & 0xFF}"
     if op == OP_TIME:
         top = (word >> 10) & 7
-        if top < 6:
+        if top in TIME_FMT:
             if word & (1 << 9):
                 d_str = str(word & 0x1FF)
             elif not (word & 0x01F8) and (word & 7) in REV_TIME_SRC:
@@ -241,9 +242,11 @@ def disassemble(word: int) -> str:
                 return f"time {dest}{', now' if ref else ''}"
         return f".word 0x{word:04x}"
     if op in (OP_IN, OP_OUT):
-        if word & 0x0F00:
+        if word & 0x0700:
             return f".word 0x{word:04x}"
-        at_t = (word >> 12) & 1
+        at_t, plus = (word >> 12) & 1, (word >> 11) & 1
+        if plus and not at_t:
+            return f".word 0x{word:04x}"
         operand = (word >> 5) & 7
         names = REV_IN_SRC if op == OP_IN else REV_OUT_DEST
         if operand not in names:
@@ -253,7 +256,7 @@ def disassemble(word: int) -> str:
             return f".word 0x{word:04x}"
         count = (word & 0xF) or 16
         auto = " auto" if word & 0x10 else ""
-        t_str = " @t" if at_t else ""
+        t_str = " @t+" if plus else (" @t" if at_t else "")
         return f"{'in' if op == OP_IN else 'out'} {name}, {count}{auto}{t_str}"
     if op == OP_ALU:
         if word & 0x0318:
@@ -302,12 +305,11 @@ def disassemble(word: int) -> str:
                 return f"pau {action}"
         return f".word 0x{word:04x}"
     # OP_SET
-    if word & 0x0800:
+    at_t, plus, dest = (word >> 12) & 1, (word >> 11) & 1, (word >> 8) & 7
+    if (plus and not at_t) or dest >= len(REV_SET_DEST) or (at_t and dest in (2, 3)):
         return f".word 0x{word:04x}"
-    at_t, dest = (word >> 12) & 1, (word >> 8) & 7
-    if dest >= len(REV_SET_DEST) or (at_t and dest in (2, 3)):
-        return f".word 0x{word:04x}"
-    return f"set {REV_SET_DEST[dest]}, {word & 0xFF}{' @t' if at_t else ''}"
+    t_str = " @t+" if plus else (" @t" if at_t else "")
+    return f"set {REV_SET_DEST[dest]}, {word & 0xFF}{t_str}"
 
 
 class _Conditions:
@@ -414,6 +416,7 @@ def _parse_dur(token: str, clock_hz: Fraction) -> tuple[Fraction, bool] | None:
 
 
 BASE_PINS = {".in_pins": "in_base", ".out_pins": "out_base", ".set_pins": "set_base"}
+PIN_LISTS = {".pin_mask": "pin_mask", ".open_drain": "open_drain_mask", ".pin_inv": "pin_inv"}
 
 
 class _Assembler:
@@ -537,7 +540,7 @@ class _Assembler:
     def d_pin_list(self, d, args, at):
         if not args:
             raise at.error(f"{d} requires a pin list")
-        self.cfg["pin_mask" if d == ".pin_mask" else "open_drain_mask"] = _pins(args, at)
+        self.cfg[PIN_LISTS[d]] = _pins(args, at)
 
     def d_base(self, d, args, at):
         message = f"{d} requires a base pin 0..15"
@@ -658,7 +661,7 @@ class _Assembler:
         # JMP conditions take their slots first, in program order: a WAIT can use either polarity
         for text, at, _, _ in self.lines:
             tokens = _split(text)
-            if tokens and tokens[0].lower() == "jmp" and len(tokens) > 2 and tokens[-1].lower() != "@t" and not (
+            if tokens and tokens[0].lower() == "jmp" and len(tokens) > 2 and tokens[-1].lower() not in ("@t", "@t+") and not (
                     len(tokens) == 3 and tokens[1].lower() in JMP_PLAIN):
                 c, _, pin = _parse_cond(tokens[1:-1], at)
                 if c is not None:
@@ -681,9 +684,9 @@ class _Assembler:
         if not tokens:
             raise at.error("Empty instruction line")
         low = [t.lower() for t in tokens]
-        if "@t" in low[:-1]:
+        if any(t in ("@t", "@t+") for t in low[:-1]):
             raise at.error("@t must be the final token")
-        at_t = int(low[-1] == "@t")
+        at_t = 3 if low[-1] == "@t+" else (2 if low[-1] == "@t" else 0)
         if at_t:
             tokens = tokens[:-1]
             if not tokens:
@@ -742,6 +745,8 @@ class _Assembler:
             op, d_tok = 4, args[4]
         elif len(low) == 2 and low[0] == "half":
             op, d_tok = 5, args[1]
+        elif len(low) == 2 and low[0] == "step":
+            op, d_tok = 7, args[1]
         else:
             raise at.error(f"Invalid TIME syntax: 'time {' '.join(args)}'")
         dl = d_tok.lower()
@@ -766,7 +771,7 @@ class _Assembler:
             raise at.error(f"@t is not valid on {mnem.upper()} {name}")
         count = at.int_in(args[1], 1, 16, f"{mnem.upper()} bit count out of range (1-16): {{}}")
         op = OP_IN if mnem == "in" else OP_OUT
-        return op << 13 | at_t << 12 | table[name] << 5 | auto << 4 | (count & 0xF)
+        return op << 13 | at_t << 11 | table[name] << 5 | auto << 4 | (count & 0xF)
 
     def i_alu(self, mnem, args, at, at_t, clock, unit):
         if mnem == "not":
@@ -887,12 +892,12 @@ class _Assembler:
             val = self.labels[tok] if tok in self.labels else at.int(args[1])
         if not 0 <= val <= 255:
             raise at.error(f"SET value out of range (0-255): {val}")
-        return OP_SET << 13 | at_t << 12 | SET_DEST[dest] << 8 | val
+        return OP_SET << 13 | at_t << 11 | SET_DEST[dest] << 8 | val
 
     DIRECTIVES = {
         ".program": d_program, ".clock": d_clock, ".unit": d_unit,
         ".tick_a": d_tick, ".tick_b": d_tick, ".timed_out": d_timed_out,
-        ".pin_mask": d_pin_list, ".open_drain": d_pin_list, **dict.fromkeys(BASE_PINS, d_base),
+        **dict.fromkeys(PIN_LISTS, d_pin_list), **dict.fromkeys(BASE_PINS, d_base),
         ".shift_in": d_shift, ".shift_out": d_shift, ".x": d_preset, ".y": d_preset,
         ".start": d_start, ".fifo_split": d_fifo_split,
         ".push_thresh": d_thresh, ".pull_thresh": d_thresh,

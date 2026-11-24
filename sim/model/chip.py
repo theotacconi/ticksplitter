@@ -28,7 +28,7 @@ COND_CFG01, COND_CFG23, PAU_MODE, CRC_CFG, CRC_POLY_LO, CRC_POLY_HI, CRC_RES_LO,
 
 # Chip registers (HOST.md)
 (CTRL, GPIO, PINS, PINS_OE, PINS_IN, IRQ_SUM, ID, PADS_OUT, PADS_IN, PADS_BIDIR,
- TICK_CFG, REF_RISE, REF_FALL, NOW_LO, NOW_HI) = range(0x20, 0x2F)
+ TICK_CFG, REF_RISE, REF_FALL, NOW_LO, NOW_HI, PIN_INV) = range(0x20, 0x30)
 
 # SPI commands
 OP_NOP, OP_REG_WR, OP_REG_RD, OP_TX_PUSH, OP_RX_POP, OP_IMEM_WR, OP_IMEM_RD = 0, 2, 3, 4, 5, 6, 7
@@ -322,7 +322,8 @@ class Chip:
         out0 = self.bus.out
         for sm in self.sms:
             out0 = sm.apply_pau_override(out0)
-        val0, oe0 = pad_outputs(out0, self.bus.dirs, self.bus.od_mask, self.pads_out, self.pads_bidir)
+        val0, oe0 = pad_outputs(out0, self.bus.dirs, self.bus.od_mask, self.pads_out, self.pads_bidir,
+                                self.bus.inv_mask)
         for p in range(PIN_BITS):
             if ((val0 >> p & 1), (oe0 >> p & 1)) != ((prev_val >> p & 1), (prev_oe >> p & 1)):
                 self.edges_out.append((t_next, p, val0 >> p & 1, oe0 >> p & 1))
@@ -343,7 +344,8 @@ class Chip:
             out_d = self.bus.out
             for sm in self.sms:
                 out_d = sm.apply_pau_override(out_d)
-            val_d, oe_d = pad_outputs(out_d, self.bus.dirs, self.bus.od_mask, self.pads_out, self.pads_bidir)
+            val_d, oe_d = pad_outputs(out_d, self.bus.dirs, self.bus.od_mask, self.pads_out, self.pads_bidir,
+                                      self.bus.inv_mask)
             t_d = (t_next + d) & TICK_MASK
             for p in range(PIN_BITS):
                 if ((val_d >> p & 1), (oe_d >> p & 1)) != ((cur_val >> p & 1), (cur_oe >> p & 1)):
@@ -398,7 +400,8 @@ class Chip:
         out = (self.bus.out & ~self._timed_pre_mask) | (self._timed_pre_val & self._timed_pre_mask)
         for sm in self.sms:
             out = sm.apply_pau_override(out, at_now=True)
-        return pad_outputs(out, self.bus.dirs, self.bus.od_mask, self.pads_out, self.pads_bidir)
+        return pad_outputs(out, self.bus.dirs, self.bus.od_mask, self.pads_out, self.pads_bidir,
+                           self.bus.inv_mask)
 
     @property
     def host_irq(self) -> int:
@@ -530,6 +533,8 @@ class Chip:
             return self.now & 0xFFFF
         if addr == NOW_HI:
             return self._now_hi_snap
+        if addr == PIN_INV:
+            return self.bus.inv_mask
         return 0
 
     def _chip_write(self, addr: int, val: int) -> None:
@@ -544,6 +549,8 @@ class Chip:
             self.bus.od_mask = val
         elif addr == TICK_CFG:
             self.tick_cfg = val & 1
+        elif addr == PIN_INV:
+            self.bus.inv_mask = val
 
     # ------------------------------------------------------------------ FIFOs and IMEM
 
