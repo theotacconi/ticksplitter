@@ -1,0 +1,187 @@
+# What openPIO taught us
+
+Ticksplitter grew out of openPIO (tag `openpio-v3` here; github.com/theotacconi/openPIO). This
+file keeps what openPIO learned the hard way: decisions and why, numbers measured, mistakes not
+to repeat. Read the relevant section before an architectural, timing or physical choice. Each
+fact names where it was measured; the commits are in this repository's history.
+
+## Architecture: decisions that held, and why
+
+- **The SM decides when, the PAU decides how a bit looks.** A fast serial protocol is a point
+  in an orthogonal space: bit clock (own, recovered, external) x symbols (a half-bit table) x
+  second pin (none, complement, clock) x polarity x stuffing x CRC x bus access (push-pull, open
+  drain + monitor), plus a program for the rest. A PAU feature must be generic, used by two
+  real protocols, impossible in software at speed, and small (AGENT.md). Pulse codes stay in
+  software. An eFPGA was considered and rejected: less flexible in practice for the area.
+- **Line code as a table** (PAU_CODE: the action of each half-bit given the bit and the one
+  before) instead of an enum: NRZ, NRZI, Manchester, biphase mark, FM0, differential
+  Manchester and Miller/MFM are rows of one table. v3 still needed two decoders (level codes,
+  transition codes); a timestamped decoder can be one.
+- **CRC one bit a strobe, MSB-aligned.** A CRC taking 16 bits a strobe cost about 23k um^2 an
+  SM and 11 ns after the IMEM's 5.3 ns. MSB alignment makes every width the same step (the bit
+  leaving is bit 31) instead of three 32-bit shifters. The CRC append sends from the CRC
+  register itself (feeding the CRC its own top bit only shifts it: it reads 0 once sent).
+- **Dropped, with measurements**: a sync-word hunt in the receiver (+7.4k um^2 an SM; the
+  program hunts with four instructions a bit), pin groups wrapping past pin 15 (no use), 32-bit
+  PAU queues (+16k um^2 an SM with the wrap), STUFF_MODE "a 1 after n 0s" (no protocol), a
+  CRC == 0 status (CRC == CRC_RES with 0 covers it).
+- **Transition codes from an unsynchronized source**: take a half-bit without an edge
+  (3H - 1) / 2 after the last edge, not 1.5H. At H = 3 (10BASE-T from 60 MHz) an edge sampled a
+  clock late made 5 strobes read as one half-bit; the rounding rule decodes edges +-0.48 clock
+  off at +-100 ppm. With exact edge instants this whole class of problem goes away.
+- **FIFOs**: rings in the SM's data SRAM (one port, one request a clock, round robin over TX
+  refill / TX store / RX store / RX fetch, each served within 4 clocks), a 4-word front for the
+  SM, no bypasses (they only served SM-to-SM traffic and cost arbitration). FIFO_SPLIT (8 n
+  words TX) came for Ethernet: a 1518-byte frame needs a 253-word RX FIFO when the line is
+  faster than SPI.
+- **Host interface**: a host access takes one clock in parallel with the SMs (reads at the
+  clock start, writes at the end, the host wins). RX_POP pops exactly `Addr` words: a read word
+  is fetched before the slave knows whether it is clocked, so an open burst lost a word. The
+  header's MISO is the previous transaction's STATUS (the SM field arrives after MISO's top
+  bits).
+- **Peers act in parallel**: flags written to the peer are seen from the next clock.
+- **Edges of conditions** compared what two strobes saw; the first strobe after a reset sees no
+  edge (an edge from the reset state cost four condition multiplexers an SM).
+- **IMEM**: 256 words as four pages of 64 (JMP stays in its page, the host switches programs by
+  writing PC). The 256x16 macro is 118.8 um tall vs 64.4 for 64x16: on 6x4 tiles that height,
+  not the area, broke routing.
+- **Output pins that clock a device come from one flip-flop.** The PAU bit clock glitched on
+  the board where a bit started after idle (two flops changing in the same clock); an SPI
+  device sees a glitch as an edge. Proven in test/formal/strobe.sby.
+
+## Timing closure (CMOS5L, Tiny Tapeout flow)
+
+- The SRAM's clock-to-output (up to 5.3 ns) starts the critical path: compute what does not
+  depend on the instruction (the four conditions) while the IMEM reads.
+- Register wide comparisons (CRC == CRC_RES) and the prescaler strobe one clock ahead. No ripple
+  chains over the bits of a word (v1's NRZI/stuffing encoder was rewritten as parallel per-bit
+  windows, c797771).
+- The resizer repairs the typical corner; the slow corner is about 1.57x slower. A looser plain
+  clock made the slow corner worse. What worked: place and route at 16.667 ns, sign off with
+  `src/signoff.sdc`; 50 MHz in every corner came from a 2-clock multicycle path on the 16 flops
+  behind the host's write data, proven by Yosys equivalence (test/formal/host_wdata_top.ys,
+  about 6 min). Slow corner +0.115 ns at 20 ns on the v3 layout.
+- `SYNTH_STRATEGY` DELAY 2 and DELAY 0 were worse (bigger, congested, hold violations): AREA 2.
+- `SYNTH_ARITH_TREE: false`: Yosys 0.66 (LibreLane 3.1.0.dev3) miscompiles `f[16*tail +: 16] <= d`
+  (writes at offset `tail`); the gate-level cocotb test caught it in fifo.v. Fixed upstream by
+  0.70. If ever reported upstream, the user files it in their own words (YosysHQ's LLM policy).
+- `GRT_RESIZER_SETUP_BUFFER_REMOVAL: false`.
+- High-fanout enables need the wire-length repair margins of `src/config.json`; design repair
+  sees estimated parasitics at about half the extracted capacitance.
+- SRAM pins: max capacitance on A_DOUT and input slew were never fixed by margins, only moved.
+  A dont-touch buffer at every SRAM signal pin (`odb_sram_buf.py`) fixed both (worst input slew
+  88 % of the limit -> 32 %). Buffer instance names must differ from their nets, or Icarus
+  rejects the gate-level netlist (23b1859).
+- 10BASE-T RX needed 60 MHz (H = 3); at 50 MHz the Manchester decode at H = 2 broke on an edge
+  a clock late. It was the one protocol outside sign-off.
+
+## Physical design (8x4 tiles, 1.72 x 0.71 mm)
+
+- **Routability, not cell area, is the limit.** Under TT's Metal4 cap Metal3 is the only
+  horizontal signal layer; keep it well below ~70 % in global routing. On 6x4 the cliff was
+  steep: 312k um^2 of cells routed with 0 overflows, 327k had 26k.
+- **Before saying something fits, run global routing.** Area arithmetic said the 256-word IMEMs
+  fit on 6x4; global routing gave 13-19k overflows. A run to `OpenROAD.GlobalRouting` takes
+  30-90 min and answers it; say "not verified yet" until then.
+- **Macro floorplan matters as much as area.** All TT pins sit top left (x 29-187 um). With
+  SM0's FIFO RAM inboard: 2203 overflows and shorts over it; at the left edge: 0.
+- **Global placement was bistable**: each SM beside its own SRAMs, or the two crossed (77 %
+  usage, 6000 overflows, CI past its 6-hour limit); one flop could flip it. Fixed by seeding
+  each SM's cells in its own column (`odb_seed.py`, `PL_SKIP_INITIAL_PLACEMENT`). The seed keys
+  on net names `g_sm[k]`: renaming the generate block breaks it silently.
+- **Decaps before routing** (`odb_decap.py`, after CTS): LibreLane's fill-time decaps shorted
+  Metal1. 80 % of the gaps (25k decaps) signed off; 30 % is the fallback if fast-corner hold
+  gets thin.
+- Things that made congestion worse: blocking the strip under the macros, obstructions over the
+  macros, `GPL_CELL_PADDING`, placement density 72 (47-53 helped a little).
+- Local hardening (openPIO's `.scratch/ll/`, PDK installed there): `mkcfg.py <work>` builds
+  `config_merged.json` as tt_tool does, `run.sh <work> <tag>` runs LibreLane 3.1.0.dev3 in
+  podman, `grt_batch.sh` runs variants to global routing in parallel. A full 8x4 flow takes
+  2-3 h locally (6 threads); detailed routing is most of it.
+- v3 on 8x4: about 416k um^2 of cells, 37 % of the core; with 4 TDC channels and 2 placers
+  (G3c below) 549k, 54.8 %, still 0 DRC / LVS / antenna.
+
+## Verification: what worked
+
+- **The model is the specification** (`sim/model/`), and the RTL matches it clock for clock:
+  lockstep through Verilator (ctypes) and through a Python netlist of the Yosys-synthesized RTL;
+  random programs and configurations, host traffic, every program test with the RTL beside the
+  model, the TT top through its pads by a bit-banged SPI host.
+- **Independent judges**: reference devices written from the specifications (not from the
+  model), CRCs anchored to the CRC catalogue's check values, and sigrok's decoders reading the
+  same pins (17 protocols). A judge that disagrees is a finding: fix the program or the device,
+  never the expectation alone.
+- **Fixed seeds, plus fresh ones**: every test draws from `seeded(n)`; `OPENPIO_SEED` mixes in a
+  new seed; the `fresh` workflow runs everything on a new seed every night.
+- **Formal (SymbiYosys, k-induction)**: FIFOs pass every word once, in order, unchanged, with
+  any SRAM that keeps its contract; every instruction takes a known number of strobes; the
+  registered strobe equals the model's rule; the host data multicycle by equivalence.
+- **Gate-level simulation caught a synthesis bug** (above): always run it on the hardened netlist.
+- **Check the harness by mutating the RTL**: a bench must fail on a planted bug.
+- **Coverage** of the lockstep benches through Verilator (`test/lockstep/coverage.py`).
+
+## Protocols: the hard part of each
+
+What each program had to get right (programs/*/test_*.py hold the details):
+
+- CAN: wired-AND bus, arbitration lost at the exact bit (PAU monitor), stuffing `10` after 5,
+  CRC-15; receiver over oscillator tolerance.
+- USB low speed: NRZI on complementary pins, stuffing in its own bit time, CRC-16, EOP and SE1
+  (illegal line state) handled by the program through the line-state status.
+- 10BASE-T: Manchester with complement, CRC-32, 253-word FIFO, 60 MHz for RX (above).
+- I2C: open drain with monitor, clock stretching, lost arbitration, UM10204 timing at the top
+  SCL; whether a target holding SCL only while the controller does is stretching is an open
+  question (devices.py treats it as a stretch).
+- SPI: MISO through the input synchronizer at full speed; target through the PAU's external
+  clock (CPOL/CPHA), with CPHA = 0 a bit starts 2-3 clocks after the sampling edge.
+- UART: fractional dividers (9600 baud = 651 + 11/256 at 50 MHz), autobaud, +-3 % senders.
+- DALI (1200 baud, Manchester, inverted), MIL-STD-1553B (1 Mbit/s Manchester II, needs 50
+  MHz), SENT (tick +-20 %), NEC IR (+-10 %), WS2812 (+-150 ns, needed fractional CLKDIV at 50
+  MHz), 1-Wire (slot timing), Modbus RTU (3.5-character silence ends a frame), LIN (13-bit
+  break), MFM (half-cell grid), 4B5B (software jump table over BMC), HDLC (flags, zero
+  insertion inside the FCS), ISO 7816 (card clock from the other SM), I2S (both SMs started by
+  one CTRL write), JTAG, SWD (parity, turnarounds), PS/2, quadrature, SD CRC-7.
+- Most of these fought the 20 ns grid with fractional dividers and delay counting; with
+  instants they become arithmetic on durations.
+- learn.py: four families (async serial, self-clocked frames with CRC by polynomial gcd,
+  clocked lines, pulse-width codes). A short CRC can match by chance: from 5-6 frames about 1
+  recording in 30-128 learns a wrong one; record a dozen. It learns lines, not conversations
+  (request-response is the open gap; proteus, a rival entry, does that).
+
+## Board and FPGA
+
+- Pico (RP2040/RP2350) as USB-to-SPI bridge (`board/pico/main.py`); `board.py` gives the
+  bridge the model's SPI method, so `host.py` runs unchanged on the board.
+- Tang Nano 20K: the BL616 USB-UART can stop after a re-enumeration and needs a physical
+  replug; the FPGA reloads from flash with `openFPGALoader -b tangnano20k -r`.
+- Board scripts that record write files: always point their output at a scratch directory
+  (openPIO's demo overwrote the user's only good recording once).
+- v3 on the Tang Nano: 42 MHz Fmax, 70 % of the LUTs.
+- RP2350 PWM for exact asynchronous test signals: base 0x400a8000 + 0x14 a slice (DIV +4,
+  CC +12, TOP +16), set through mpremote.
+
+## Ticksplitter feasibility, 2026-11-24 (raw notes: .scratch/kairos/feasibility.md)
+
+- G1: CMOS5L `buf_1` tap with routed parasitics 45.8 / 68.3 / 108.6 ps (fast / typ / slow); one
+  clock of 20 ns needs about 440 taps in the fast corner.
+- Latch samplers (`dlhrq_1` 27.2 um^2, `dllrq_1` 29.0) instead of flops (`dfrbpq_1` 49.0).
+  Encoder: coarse group boundaries by majority of three, then the first group's 18 taps.
+  A full-period channel of 450 taps was 24.0k um^2; the two-bank channel of 226 taps
+  (`src/tick_in.v`) is 24.4k. Edge placer coarse-fine: 4.0k (a flat 448:1 mux about 11k).
+- Two banks do not halve the latches (same count); they halve the buffers and the longest
+  travel of an edge, hence the supply noise.
+- G2: gate-level simulation with SDF from OpenSTA (Icarus: strip `ifnone` from the IHP models,
+  `-gspecify -ginterconnect`, timescale 1ns/1fs, `(a::b)` -> `(a:b:b)` triples, sanitize escaped
+  instance names): codes monotonic per edge polarity, rising and falling calibrated apart; with
+  full calibration 13 / 20 / 33 ps rms.
+- G3: openPIO + 4 channels + 2 placers on 8x4 routes clean; the TDC must be seeded near the
+  pins or the placer drops it over SM1 and SM1 fails setup. The encoder's flat 8 ns max_delay
+  was too strict: model the latch closing at the falling edge instead. Chains meandered 5-7 mm
+  for 450 taps: a structured placement would shorten them.
+- G4: carry-chain TDC on the Tang Nano (Gowin ALU in ALU_MODE 2; yosys abc9 folds or
+  disconnects a constant chain: synthesize with `-run begin:map_luts; abc -lut 4:8; map_cells`;
+  a chain of about 256 ALUs per row, fabric junctions 2-3 ns, half the bins empty): mean bin
+  24 ps. The noise grows with the travel (about 1 %: 200 ps after 16 ns) and is common mode:
+  twin chains correlate at 0.973. A reference line launched by the clock cancels it (191 -> 106
+  ps on real edges) and measures the tap delay continuously. Pico vs Tang Nano crystal: -2.17
+  ppm, drift visible at 0.001 ppm over 1.5 s.
