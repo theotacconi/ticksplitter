@@ -1,13 +1,20 @@
 .program iso7816_clk
-; The card's clock (ISO/IEC 7816-3 CLK) on pin set_base: a square wave of 2 x CLKDIV clocks,
-; 5 MHz from 50 MHz. Started with the reader (iso7816_reader.asm) in one CTRL write: the card's
-; elementary time unit (372 of these clocks) is then 3720 clocks, the reader's 16 strobes.
+; ISO/IEC 7816-3 card clock (CLK) on pin set_base (1, timed output): square wave with half-period
+; X << U ticks (default: 5 MHz from 50 MHz, U = 4 = 1.25 ns/unit, X = 100 ns = 5 clocks, 0 ppm).
+; Started with iso7816_reader.asm in one CTRL write; every edge is placed exact to 0 ticks with
+; zero drift.
+.clock 50MHz
+.unit 4                         ; 16 ticks = 1.25 ns/unit
+.x 100ns                        ; 5 MHz (half-period 100 ns = 5 clocks, 0 ppm)
 .set_pins 1 1
+.timed_out 1
 .pin_mask 1
-.clkdiv 5
 
     set pindirs, 1
+    time now + 60ns             ; 3 clocks ahead
 .wrap_target
-    set pins, 1
-    set pins, 0
+    set pins, 1 @t
+    time + x
+    set pins, 0 @t
+    time + x
 .wrap

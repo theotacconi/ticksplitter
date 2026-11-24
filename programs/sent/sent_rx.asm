@@ -1,51 +1,55 @@
 .program sent_rx
-; SENT (SAE J2716) receiver, fast channel: a sensor's frames on pin in_base. Every pulse starts
-; with a falling edge; its length in ticks is the information: sync 56, nibbles 12 + value
-; (status, data, CRC). The tick is the sensor's clock (+-20 %), so the program measures it on
-; every sync pulse: a nibble is round(56 P / S) - 12, P its length and S the last sync's, both in
-; strobes (IN TIME). No divider: 56 P is shifts and adds, the division a 5-step restoring one
-; (a quotient bit a step from the sign of X, ISR full after 5 bits ends it). A pulse is a sync
-; when 56 P >= 32 S. Ticks of 8 to 12 strobes (CLKDIV 15: 3 us ticks from 50 MHz, +-20 %);
-; no pause pulse.
-; CRC4 x^4 + x^3 + x^2 + 1 on the PAU (CRC feed), over the data nibbles and the CRC nibble:
-; CRC == 0 after it means the frame is good. The specification's seed 0101 (and its extra zero
-; nibble) is a prefix nibble 5 fed after a CRC reset to 0.
-; RX FIFO: a sync gives 8 S (> 31); each nibble a word with the value in bits 3:0 and bit 4 =
-; CRC == 0, the frame's verdict on its CRC nibble.
-; Registers: X work, Y = 16 S + 1 (its bit 0 is the quotient's 1), OSR the last edge's time.
+; SENT (SAE J2716) receiver, fast channel: sensor frames on in_base = tick_a (pin 0).
+; Every pulse starts with a falling edge; its falling-to-falling length in SENT ticks is 56 for
+; sync, 12 + value (12..27) for status, data and CRC nibbles. Channel A timestamps every falling
+; edge to sub-clock resolution; T holds the previous falling edge's instant and `time x` measures
+; P = (E - T) >> U.
+; Rate: choose .unit U so nominal tick is 9..20 units (nominal sync S in 500..1120) and preset
+; .y = 8 * S + 1 (default: 3 us tick at 50 MHz, U = 11 = 160 ns/unit, S = 1050, Y = 8401).
+; Each sync updates S = P (detected when 28 P >= 16 S); nibbles are round(56 P / S) - 12 via a
+; 5-step restoring division of 28 P by 8 S + 1. Promises +-20 % sensor clock, 4 or 5 tick low
+; times, +-1/8 tick edge jitter, zero event overruns; no pause pulse.
+; CRC4 x^4 + x^3 + x^2 + 1 via PAU crc_feed (seed 5 fed after status nibble; CRC == 0 is good).
+; RX FIFO: a sync pushes 4 S (> 31); each nibble pushes value in bits 3:0 and CRC == 0 in bit 4.
+.clock 50MHz
+.unit 11                        ; 2048 ticks = 160 ns = 8 clocks at 50 MHz
+.y 8401                         ; 8 * 1050 + 1: nominal 3 us tick (56 * 3 us = 168 us = 1050 units)
 .in_pins 0
+.tick_a 0
 .shift_in left
 .push_thresh 5
-.clkdiv 15
 .crc width=4 poly=0xD
-.y 8961                         ; 16 x 560 + 1: a nominal sync until the first one is measured
 
+    set x, 5
+    mov osr, x                  ; OSR = 5 (for nibble offset q + 5 / q + 4)
+init:
+    wait event a
+    jmp event_level, init       ; wait for first falling edge
+    time event + 0              ; T = E
 edge:
-    wait fall in_base 0
-    in time, 16
-    mov x, isr
-    sub x, osr                  ; P
-    mov osr, isr
+    wait event a
+    jmp event_level, edge       ; ignore rising edges
+    time x                      ; P = (E - T) >> U
+    time event + 0              ; T = E
     add x, x
-    add x, x
-    add x, x                    ; 8 P
+    add x, x                    ; 4 P
     mov isr, x
     add x, x
     add x, x
-    add x, x
-    sub x, isr                  ; 56 P
+    add x, x                    ; 32 P
+    sub x, isr                  ; 28 P
     sub x, y
-    sub x, y
-    jmp x 15, nibble            ; 56 P < 32 S
-    mov y, isr                  ; a sync: S = P
-    add y, y
+    sub x, y                    ; 28 P - (16 S + 2)
+    jmp x 15, nibble            ; 28 P < 16 S
+    mov y, isr                  ; sync: S = P, ISR = 4 S
+    add y, y                    ; 8 S
     set x, 1
-    add y, x                    ; 16 S + 1
-    push noblock                ; 8 S
-    irq 7                       ; the next nibble is the status
+    add y, x                    ; 8 S + 1 (bit 0 = 1 for quotient shift-in)
+    push noblock                ; 4 S (> 31)
+    irq 7                       ; next nibble is status
     jmp edge
 nibble:
-    add x, y                    ; 56 P - 16 S: the first step's subtraction
+    add x, y                    ; 28 P - 8 S: first step's subtraction
     mov isr, null
     jmp test
 step:
@@ -59,38 +63,29 @@ zero:
     in null, 1
 next:
     add x, x
-    jmp !status isr_full, step  ; 5 bits: q = floor(56 P / S), 12..27
-    sub x, y                    ; the remainder >= S / 2: round up
+    jmp !isr_full, step         ; 5 bits: q = floor(56 P / S), 12..27
+    sub x, y                    ; remainder >= S / 4: round up
     jmp x 15, down
     mov x, isr
-    xnor x, null
-    jmp x--, plus4              ; ~q - 1 (never 0)
+    add x, osr                  ; q + 5 (low 4 bits = q + 1 - 12)
+    jmp got
 down:
     mov x, isr
-    xnor x, null
-plus4:
-    jmp x--, p1
-p1:
-    jmp x--, p2
-p2:
-    jmp x--, p3
-p3:
-    jmp x--, p4
-p4:
-    xnor x, null                ; q + 4 (+ 1): its low 4 bits are the value
+    add x, osr                  ; q + 5 (17..32, never 0)
+    jmp x--, got                ; q + 4 (low 4 bits = q - 12)
+got:
     mov isr, null
     in x, 4
     pau crc_feed, 4
     rev isr, status             ; CRC == CRC_RES = 0 (STATUS bit 12) to bit 3
     in null, 12                 ; ... alone, to bit 15
     rev isr, isr                ; ... to bit 0
-    in x, 4                     ; ... to bit 4, the value below it
+    in x, 4                     ; ... to bit 4, value in bits 3:0
     push noblock
     jmp !irq 7, edge
-    irq clear 7                 ; that was the status nibble: the data start, CRC from 5
+    irq clear 7                 ; status nibble done: data starts, CRC seed 5
     pau crc_reset
     mov isr, null
-    set x, 5
-    in x, 4
+    in osr, 4                   ; OSR = 5
     pau crc_feed, 4
     jmp edge
