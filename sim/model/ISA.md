@@ -449,21 +449,30 @@ line fed by the system clock. Each SM's `TICK_PINS` register selects the pin wat
   is visible at clock `n + 2`; an edge in the second half, `(256n + 128, 256n + 256]`, is visible
   at clock `n + 3`. Equivalently, at the start of clock `now`, every edge with instant
   `e <= now - 384` has been delivered.
-- **Measurement arithmetic** (model and RTL agree bit for bit; RTL may refine and the model
-  follows the RTL):
-  - The model uses an ideal delay line with tap delay `TAP` ticks (a parameter of both the model
-    and the RTL line model); silicon differs by tap mismatch.
-  - Given bank tap code `k` (8-bit integer from `tick_in.v`) and the reference line's averaged code
-    `kr` for the same edge polarity (`REF_RISE` for level 1, `REF_FALL` for level 0; unsigned Q8.8
-    averaged over 256 half-clocks):
+- **Measurement arithmetic** (the model and the RTL agree bit for bit):
+  - The bank's code `k` (`src/tick_in.v`) counts the taps the edge travelled before the bank
+    froze: an edge `d` ticks before `close` (the clock edge that froze the bank) has
+    `k = floor(d / TAP) - 1`, `TAP` the tap delay in ticks. An edge that has not reached the
+    first tap (`d < TAP`) is seen by the next half, `128` ticks further along its line. The model
+    uses an ideal line (`TAP` a parameter, the same in the RTL line model); silicon differs by
+    tap mismatch, which the raw mode exposes.
+  - The **reference line** takes the clock's own edges: every clock it measures a rising edge
+    and a falling edge exactly `128` ticks old, codes `kr_rise`, `kr_fall`. Each sums 256 clocks;
+    at the end of every 256-clock window (`now mod 2^16 == 0xFF00` at the clock's start) the sums
+    become `REF_RISE`, `REF_FALL` (Q8.8 codes, `HOST.md`; chip reset `0x9100`, 145 taps). From
+    32 clocks after a window ends, each polarity uses the factor
+    `R = floor(2^30 / (REF + 384))` of its new `REF` (`384` is 1.5 in Q8.8); before the first
+    window ends, the factors of the reset `REF`.
+  - An event is converted when delivered (clock `c(e)`), with the factor of its level (`1`:
+    rising, `REF_RISE`; `0`: falling, `REF_FALL`):
 
     ```
-    offset  = clamp(round((k + 1.5) * 128 / (kr + 1.5)), 0, 128)
+    offset  = min(((2k + 3) * R + 2^15) >> 16, 128)
     instant = close - offset
     ```
 
-    where `close` is the clock edge (multiple of 128 ticks) that froze the bank, keeping `instant`
-    clamped within the half `[close - 128, close]`.
+    (`offset` is `(k + 1.5) * 128 / (REF / 256 + 1.5)` rounded: the edge's travel in taps over the
+    taps a half clock holds.)
 - **Raw mode** (`TICK_CFG[0] = 1`, chip register): events bypass fine-time calibration and store
   `instant = {23'b0, bank, k[7:0]}` (`bank = 0` low half, `1` high half) for silicon
   characterization; `REF_RISE` and `REF_FALL` (`HOST.md`) report the averaged reference codes.

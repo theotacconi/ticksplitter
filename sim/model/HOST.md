@@ -114,8 +114,8 @@ Bits outside the fields above read 0.
 | `0x28` | `PADS_IN` | R | `0xF8FF` | pins with an input pad |
 | `0x29` | `PADS_BIDIR` | R | `0x00FF` | pins whose output and input pads are one bidirectional line |
 | `0x2A` | `TICK_CFG` | RW | `0x0000` | `[0]` raw mode (`0`: calibrated fine time; `1`: events carry `{23'b0, bank, k[7:0]}`) |
-| `0x2B` | `REF_RISE` | R | `0x0000` | reference-line averaged tap code for rising edges (Q8.8 unsigned, averaged over 256 half-clocks) |
-| `0x2C` | `REF_FALL` | R | `0x0000` | reference-line averaged tap code for falling edges (Q8.8 unsigned, averaged over 256 half-clocks) |
+| `0x2B` | `REF_RISE` | R | `0x9100` | reference line, rising edges: the sum of 256 clocks' codes (Q8.8 taps per half clock), updated every 256 clocks (`ISA.md`, Timed inputs) |
+| `0x2C` | `REF_FALL` | R | `0x9100` | reference line, falling edges: as `REF_RISE` |
 | `0x2D` | `NOW_LO` | R | `0x0000` | chip time `now[15:0]` (low 8 bits always 0); reading snapshots `now[31:16]` for `NOW_HI` |
 | `0x2E` | `NOW_HI` | R | `0x0000` | `now[31:16]` from the most recent `NOW_LO` read |
 | `0x2F` | - | - | `0x0000` | reserved (read 0, writes ignored) |
