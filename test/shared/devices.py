@@ -2124,7 +2124,7 @@ class MfmDisk(Device):
                  seed: int = 0) -> None:
         super().__init__()
         self.wr, self.rd, self.cell = wr, rd, cell
-        self.edges: list[int] = []
+        self.seen: list[int] = []
         self._prev = None
         self.out = []
         if play is not None:
@@ -2146,7 +2146,7 @@ class MfmDisk(Device):
     def tick(self, t: int, levels: int) -> None:
         lv = _bit(levels, self.wr)
         if self._prev is not None and lv != self._prev:
-            self.edges.append(t)
+            self.seen.append(t)
         self._prev = lv
         k = t + 1 - self.play if self.play is not None else -1
         self.drive = {self.rd: self.out[k] if 0 <= k < len(self.out) else
@@ -2154,11 +2154,11 @@ class MfmDisk(Device):
 
     def decode(self, n: int) -> None:
         """Decode the recorded writes as sectors of `n` data bytes."""
-        if not self.edges:
+        if not self.seen:
             return self.error(0, "nothing written")
-        t0, half = self.edges[0], self.cell // 2
+        t0, half = self.seen[0], self.cell // 2
         marks = set()
-        for t in self.edges:
+        for t in self.seen:
             k, r = divmod(t - t0 + 1, half)
             if r > 2:
                 self.error(t, f"transition off the half-cell grid ({r - 1} clocks)")
