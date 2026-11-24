@@ -6,7 +6,7 @@ the protocol definitions, before they are used to judge openPIO programs.
 """
 import unittest
 
-from bench import Bench, Script
+from bench import Bench, EdgeScript, Script
 from seeds import seeded
 from devices import (BmcRx, BmcTx, DaliBus, DaliGear, WiredAndBus, CanNode, HdlcRx, I2cController, I2cTarget, I2cTiming,
                      I2sCodec, SpiMaster, SpiSlave, UartRx, UartTx, Ws2812Chain, can_crc15, crc7_sd,
@@ -364,6 +364,93 @@ class CrcCatalogue(unittest.TestCase):
         self.assertEqual(crc7_sd(check), 0x75, "CRC-7/MMC (SD commands)")
         self.assertEqual(crc16_modbus(check), 0x4B37, "CRC-16/MODBUS")
         self.assertEqual(crc16_x25(check), 0x906E, "CRC-16/IBM-SDLC (X.25, HDLC)")
+
+
+class Timeline(unittest.TestCase):
+    """Sub-clock tick timeline of Bench: timed outputs, EdgeScript / timed inputs, contention."""
+
+    def test_timed_output_seen_by_ticks(self):
+        bench = Bench()
+        bench.load(0, """
+            .timed_out 0
+            .set_pins 0 1
+                set pindirs, 1
+                time now + 511
+                time + 511
+                time + 511
+                set pins, 1 @t
+                time + 300
+                set pins, 0 @t
+            end:
+                jmp end
+        """)
+        bench.start(0b01)
+        t0 = bench.chip.now
+        bench.run(12)
+        self.assertFalse(bench.chip.sms[0].late)
+        self.assertEqual(bench.ticks(0), [(1789, 1), (2089, 0)])
+        self.assertEqual((bench.chip.sms[0].T - t0) % 0x100000000, 2089)
+        self.assertEqual(bench.edges(0), [(7, 1), (9, 0)])
+        self.assertEqual(bench.errors(), [])
+
+    def test_edgescript_timed_input_measurement(self):
+        bench = Bench()
+        bench.load(0, """
+            .tick_a 0
+                wait event a
+                time event + 0
+                wait event a
+                time x
+                mov isr, x
+                push block
+            end:
+                jmp end
+        """)
+        bench.add(EdgeScript([(1000, {0: 1}), (1375, {0: 0})]))
+        bench.start(0b01)
+        bench.run(30, until=lambda: bool(bench.received[0]))
+        self.assertEqual(len(bench.received[0]), 1)
+        self.assertLessEqual(abs(bench.received[0][0] - 375), 1, bench.received[0])
+        self.assertEqual(bench.ticks(0), [(1000, 1), (1375, 0)])
+        self.assertEqual(bench.errors(), [])
+
+    def test_chip_timed_edge_reaches_own_timed_input(self):
+        bench = Bench()
+        bench.load(0, """
+            .timed_out 0
+            .set_pins 0 1
+            .tick_a 0
+                set pindirs, 1
+                time now + 511
+                time + 511
+                time + 511
+                set pins, 1 @t
+                time + 317
+                set pins, 0 @t
+                wait event a
+                time event + 0
+                wait event a
+                time x
+                mov isr, x
+                push block
+            end:
+                jmp end
+        """)
+        bench.start(0b01)
+        bench.run(30, until=lambda: bool(bench.received[0]))
+        self.assertEqual(len(bench.received[0]), 1)
+        self.assertLessEqual(abs(bench.received[0][0] - 317), 1, bench.received[0])
+        self.assertEqual(bench.ticks(0), [(1789, 1), (2106, 0)])
+        self.assertEqual(bench.errors(), [])
+
+    def test_subclock_contention(self):
+        bench = Bench()
+        bench.add(Script([(0, {0: 0})]))
+        bench.add(EdgeScript([(100, {0: 1}), (150, {0: None})]))
+        bench.run(2)
+        self.assertEqual(bench.contention, ["t=100: pin 0 driven 0 and 1"])
+        self.assertEqual(bench.errors(), ["t=100: pin 0 driven 0 and 1"])
+        self.assertEqual(bench.ticks(0), [], "0 wins contention")
 
 
 if __name__ == "__main__":

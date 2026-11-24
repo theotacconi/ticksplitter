@@ -1,10 +1,11 @@
 """bench.py - pin-level test bench around the chip model (sim/model/chip.py).
 
-The chip drives its pins (value and output enable, after open drain); devices on the board drive
-or pull them; each pin resolves to one level, which is what the chip and the devices see. A pin
-without a bidirectional pad has two wires: the devices see the chip's output pad and drive its
-input pad. Tests judge a program only by the levels on the pins and by the data it exchanges with
-the host.
+The chip drives its pins on a timeline in ticks (256 ticks per clock: chip.pins at 256 n, plus
+chip.edges_out in [256 n, 256 n + 256)); devices on the board drive or pull them at clock edges
+(Device.drive) and optionally at sub-clock instants (Device.edges). Each pin resolves per instant
+to one level, which is what the chip and the devices see. A pin without a bidirectional pad has
+two wires: the devices see the chip's output pad and drive its input pad. Tests judge a program
+only by the levels on the pins and by the data it exchanges with the host.
 
     bench = Bench(pullups=0b11)
     bench.load(0, source, set_base=0)      # the program's configuration, set_base overridden
@@ -12,9 +13,11 @@ the host.
     bench.start(0b01)
     bench.run(1000, until=lambda: ...)
 
-Each clock: the levels are resolved from the chip outputs and the device drives set at the
-previous clock, the devices see them and set their drives for the next clock, the chip steps with
-them as inputs. A device therefore answers one clock after what it sees, like a real one.
+Each clock n: the bench resolves all pin changes in [256 n, 256 n + 256) from the chip's pad
+changes, the device drives set at clock n - 1 (applying from instant 256 n, so a device answers
+one clock after what it sees), and any sub-clock device edges in [256 n, 256 n + 256). trace gets
+the levels at 256 n, devices tick on them, chip.pin_in gets the input-pad levels at 256 n and
+chip.edges_in gets the input-pad changes in (256 (n - 1), 256 n], then the chip steps.
 """
 from __future__ import annotations
 
@@ -30,14 +33,18 @@ from host import Host             # noqa: E402
 
 class Device:
     """Something on the board. `drive` maps pin -> level it drives (open-drain devices only
-    ever drive 0); `errors` collects protocol violations it observed."""
+    ever drive 0); `edges` collects optional sub-clock drives (instant, pin, level or None)
+    appended during tick(n) for instants in [256 (n + 1), 256 (n + 2)) (None releases);
+    `errors` collects protocol violations it observed."""
 
     def __init__(self) -> None:
         self.drive: dict[int, int] = {}
+        self.edges: list[tuple[int, int, int | None]] = []
         self.errors: list[str] = []
 
     def tick(self, t: int, levels: int) -> None:
-        """See the pin levels of clock t; update self.drive for clock t + 1."""
+        """See the pin levels of clock t (instant 256 * t); update self.drive / self.edges
+        for clock t + 1."""
 
     def error(self, t: int, msg: str) -> None:
         self.errors.append(f"t={t}: {msg}")
@@ -60,8 +67,31 @@ class Script(Device):
                     self.drive[pin] = lv
 
 
+class EdgeScript(Device):
+    """Drives pins from a list of (instant, {pin: level or None}) in ticks; None releases."""
+
+    def __init__(self, steps):
+        super().__init__()
+        self.steps = sorted(steps, key=lambda s: s[0])
+        self.tick(-1, 0)                                  # clock 0: [0, 256)
+
+    def tick(self, t, levels):
+        start, end = 256 * (t + 1), 256 * (t + 2)
+        while self.steps and self.steps[0][0] < end:
+            inst, pins = self.steps.pop(0)
+            if inst <= start:
+                for pin, lv in pins.items():
+                    if lv is None:
+                        self.drive.pop(pin, None)
+                    else:
+                        self.drive[pin] = lv
+            else:
+                for pin, lv in pins.items():
+                    self.edges.append((inst, pin, lv))
+
+
 class Bench:
-    """Chip model + devices + host, clocked together."""
+    """Chip model + devices + host, clocked together on a tick timeline."""
 
     chip_class = Chip               # test/lockstep/ puts the RTL beside the model
 
@@ -73,7 +103,11 @@ class Bench:
         self.host_word_clocks = host_word_clocks
         self.pullups = pullups
         self.devices: list[Device] = []
-        self.trace: list[int] = []                      # resolved levels, one per clock
+        self.trace: list[int] = []                      # resolved levels at 256 * t, one per clock
+        self._pin_ticks: list[list[tuple[int, int]]] = [[] for _ in range(16)]
+        self._last_seen: int | None = None
+        self._last_in: int | None = None
+        self._pending_in: list[tuple[int, int, int]] = []   # (instant, pin, level) in (256*(t-1), 256*t)
         self.contention: list[str] = []
         self.to_send: list[list[int]] = [[] for _ in self.chip.sms]
         self.received: list[list[int]] = [[] for _ in self.chip.sms]
@@ -107,18 +141,19 @@ class Bench:
 
     # ------------------------------------------------------------------ running
 
-    def _resolve(self, low: int, high: int) -> int:
+    def _resolve(self, low: int, high: int, instant: int) -> int:
         """Levels of the 16 pins driven low / high by these masks: any 0 wins (and both is
         contention), an undriven pin has its pull-up."""
-        for pin in range(16) if low & high else ():
-            if low & high >> pin & 1:
-                self.contention.append(f"t={self.t}: pin {pin} driven 0 and 1")
+        both = low & high
+        if both:
+            for pin in range(16):
+                if both >> pin & 1:
+                    self.contention.append(f"t={instant}: pin {pin} driven 0 and 1")
         return ~low & (high | self.pullups) & 0xFFFF
 
-    def levels(self) -> tuple[int, int]:
-        """(levels the devices see, levels at the chip's input pads) of the 16 pins, from the
-        chip outputs and the device drives."""
-        out, oe = self.chip.pins
+    def _resolve_at(self, instant: int, out: int, oe: int) -> tuple[int, int]:
+        """(levels the devices see, levels at the chip's input pads) of the 16 pins at
+        `instant`, from chip outputs (out, oe) and every device's current `drive`."""
         dev_low = dev_high = 0
         for d in self.devices:
             for pin, lv in d.drive.items():
@@ -128,10 +163,96 @@ class Bench:
                     dev_low |= 1 << pin
         chip_low, chip_high = oe & ~out, oe & out
         bidir, split = self.chip.pads_bidir, ~self.chip.pads_bidir
-        one = self._resolve((dev_low | chip_low) & bidir, (dev_high | chip_high) & bidir) & bidir
-        seen = self._resolve(chip_low & split, chip_high & split) & split        # two wires
-        chip_in = self._resolve(dev_low & split, dev_high & split) & split
+        one = self._resolve((dev_low | chip_low) & bidir, (dev_high | chip_high) & bidir, instant) & bidir
+        seen = self._resolve(chip_low & split, chip_high & split, instant) & split        # two wires
+        chip_in = self._resolve(dev_low & split, dev_high & split, instant) & split
         return one | seen, one | chip_in
+
+    def levels(self) -> tuple[int, int]:
+        """(levels the devices see, levels at the chip's input pads) of the 16 pins at the
+        current clock."""
+        return self._resolve_at(256 * self.t, *self.chip.pins)
+
+    def _resolve_clock(self) -> tuple[int, int, list[tuple[int, int, int]]]:
+        """Resolve every pin change in [256 * t, 256 * (t + 1)). Returns (seen_0, in_0,
+        edges_in): levels at 256 * t and input-pad changes in (256 * (t - 1), 256 * t] in
+        chip.now ticks."""
+        t0, t1 = 256 * self.t, 256 * (self.t + 1)
+        chip_now = self.chip.now
+
+        chip_sub: dict[int, list[tuple[int, int, int]]] = {}
+        for inst, pin, val, p_oe in self.chip.edges_out:
+            d = (inst - chip_now) % 0x100000000
+            if 0 < d < 256:
+                chip_sub.setdefault(t0 + d, []).append((pin, val, p_oe))
+
+        dev_sub: dict[int, list[tuple[Device, int, int | None]]] = {}
+        for dev in self.devices:
+            if not dev.edges:
+                continue
+            later = []
+            for inst, pin, lv in dev.edges:
+                if inst <= t0:
+                    if lv is None:
+                        dev.drive.pop(pin, None)
+                    else:
+                        dev.drive[pin] = lv
+                elif inst < t1:
+                    dev_sub.setdefault(inst, []).append((dev, pin, lv))
+                else:
+                    later.append((inst, pin, lv))
+            dev.edges = later
+
+        out, oe = self.chip.pins
+        seen_0, in_0 = self._resolve_at(t0, out, oe)
+
+        edges_in_bench = self._pending_in
+        self._pending_in = []
+        if self._last_seen is not None:
+            diff = seen_0 ^ self._last_seen
+            if diff:
+                for pin in range(16):
+                    if diff >> pin & 1:
+                        self._pin_ticks[pin].append((t0, seen_0 >> pin & 1))
+        if self._last_in is not None:
+            diff_in = in_0 ^ self._last_in
+            if diff_in:
+                for pin in range(16):
+                    if diff_in >> pin & 1:
+                        edges_in_bench.append((t0, pin, in_0 >> pin & 1))
+        prev_seen, prev_in = seen_0, in_0
+
+        edges_in = [((chip_now + (inst - t0)) % 0x100000000, pin, lv)
+                    for inst, pin, lv in edges_in_bench]
+
+        if chip_sub or dev_sub:
+            for inst in sorted(chip_sub.keys() | dev_sub.keys()):
+                if inst in chip_sub:
+                    for pin, val, p_oe in chip_sub[inst]:
+                        mask = 1 << pin
+                        out = (out & ~mask) | (val << pin)
+                        oe = (oe & ~mask) | (p_oe << pin)
+                if inst in dev_sub:
+                    for dev, pin, lv in dev_sub[inst]:
+                        if lv is None:
+                            dev.drive.pop(pin, None)
+                        else:
+                            dev.drive[pin] = lv
+                seen_i, in_i = self._resolve_at(inst, out, oe)
+                diff = seen_i ^ prev_seen
+                if diff:
+                    for pin in range(16):
+                        if diff >> pin & 1:
+                            self._pin_ticks[pin].append((inst, seen_i >> pin & 1))
+                diff_in = in_i ^ prev_in
+                if diff_in:
+                    for pin in range(16):
+                        if diff_in >> pin & 1:
+                            self._pending_in.append((inst, pin, in_i >> pin & 1))
+                prev_seen, prev_in = seen_i, in_i
+
+        self._last_seen, self._last_in = prev_seen, prev_in
+        return seen_0, in_0, edges_in
 
     def run(self, cycles: int, until: Callable[[], bool] | None = None) -> int:
         """Run up to `cycles` clocks, stopping after the clock where until() is true. The host
@@ -141,7 +262,7 @@ class Bench:
         for n in range(cycles):
             host_turn = not self.host_word_clocks or self.t % self.host_word_clocks == 0
             access = self._host_access() if host_turn else None
-            lv, self.chip.pin_in = self.levels()
+            lv, self.chip.pin_in, self.chip.edges_in = self._resolve_clock()
             self.trace.append(lv)
             for d in self.devices:
                 d.tick(self.t, lv)
@@ -196,6 +317,10 @@ class Bench:
         """[(clock, new level)] of every change of `pin`."""
         w = self.wave(pin)
         return [(t, int(w[t])) for t in range(1, len(w)) if w[t] != w[t - 1]]
+
+    def ticks(self, pin: int) -> list[tuple[int, int]]:
+        """[(instant, level)] of every resolved change of `pin` at exact tick instants."""
+        return list(self._pin_ticks[pin])
 
     def errors(self) -> list[str]:
         """Contention and every device's protocol errors."""
