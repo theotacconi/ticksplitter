@@ -40,6 +40,8 @@ flags between peer SMs, and the host interface (`HOST.md`).
 - **SM time registers**:
   - `T` (32 bits): the **cursor**, the instant referred to by timed actions (`@t`, `wait until t`,
     `wait ... until t`, `wait ... after t`, `measure`). Reset to 0 on `CTRL.RESET`.
+  - `S` (16 bits): the **step**, in units: a timed write or sample marked `@t+` advances `T` by
+    `S << U` after it takes `T` (`time step`). Reset to 0 on `CTRL.RESET`.
   - `E` (32 bits): the instant of the last input event popped by `WAIT` (event mode). Reset to 0 on
     `CTRL.RESET`.
   - `H` (32 bits): the PAU half-bit duration in ticks (host `PAU_HALF_LO` / `PAU_HALF_HI`, also
@@ -120,7 +122,7 @@ the state at the start of the clock.
 
 ## TIME `001`
 
-Ops `000..101` (duration `d` in units, unsigned; `I = 1`: 9-bit immediate `d[8:0]`; `I = 0`:
+Ops `000..101` and `111` (duration `d` in units, unsigned; `I = 1`: 9-bit immediate `d[8:0]`; `I = 0`:
 `[8:3]` must be `000000` and `[2:0]` is an operand code `X`, `Y`, `OSR` or `NULL`):
 
 ```
@@ -145,7 +147,7 @@ Op `110` (`measure`; `I` and `Src` are not used):
 | `100` | `time at least now + d` | if `passed` or `(now + (d << U))` is after `T`: `T = now + (d << U)` | cleared if `T` written, else kept |
 | `101` | `time half d` | `H = d << U` (PAU half-bit; autobaud) | unchanged |
 | `110` | `time [now] x` / `time [now] y` | `dest = clamp((ref - T) >> U, 0, 65535)` (`0` if `ref` is before `T`) | unchanged |
-| `111` | reserved | NOP | unchanged |
+| `111` | `time step d` | `S = d` (the cadence of `@t+`) | unchanged |
 
 For `measure` (`op = 110`): `Ref` = `00` selects `E`, `01` selects `now` (`10`, `11` reserved:
 NOP); `Dest` = `0` writes `X`, `1` writes `Y`. `(ref - T)` is computed modulo 2^32 as a signed
@@ -157,10 +159,11 @@ the current OSR value without shifting or pulling.
 
 ```
  15  14  13 | 12 | 11  10   9   8 |  7   6   5 |  4   |  3   2   1   0
-  0   1   D | @t |  0   0   0   0 |  Operand   | Auto |    count
+  0   1   D | @t |  +  0   0   0 |  Operand   | Auto |    count
 ```
 
-`D = 0` is IN, `D = 1` is OUT. `count` is 1..15 bits, `0 = 16`. Shift directions and thresholds:
+`D = 0` is IN, `D = 1` is OUT. `count` is 1..15 bits, `0 = 16`. `+` (`@t+`, valid only with
+`@t = 1`) advances `T` by `S << U` once the write is queued or the sample taken (see `@t+`). Shift directions and thresholds:
 `MISC` (`HOST.md`). In time order the bits of a `count`-bit value go from bit 0 up when shifting
 right, from bit `count - 1` down when shifting left (this order applies to the PAU queues).
 
@@ -285,7 +288,7 @@ Three kinds selected by `Kind [11:10]` (`11` reserved: NOP). Bit `[12]` is `U` (
 
 ```
  15  14  13 | 12 | 11 | 10   9   8 |  7   6   5   4   3   2   1   0
-  1   1   1 | @t |  0 |  Dest (3)  |           Value (8)
+  1   1   1 | @t |  + |  Dest (3)  |           Value (8)
 ```
 
 | Code | Destination | `@t` | Effect |
@@ -297,7 +300,8 @@ Three kinds selected by `Kind [11:10]` (`11` reserved: NOP). Bit `[12]` is `U` (
 | `100` | PAU_CTL | allowed | PAU control: `[0]` TX, `[1]` RX, `[2]` stuffing, `[3]` CRC, `[4]` monitor (`[7:5]` ignored); with `@t` and TX turning on, first bit starts at `T` |
 | `101..111` | reserved | - | NOP |
 
-`@t = 1` with `Dest` = `X` or `Y` is reserved (NOP).
+`@t = 1` with `Dest` = `X` or `Y` is reserved (NOP). `+` (`@t+`) requires `@t = 1` (else reserved:
+NOP) and advances `T` by `S << U` after the write takes `T` (see `@t+`).
 
 ## Conditions
 
@@ -394,6 +398,15 @@ writes at instant `T` through the SM's 4-entry FIFO **timed-write queue**.
   if the timed-write queue is non-empty, the SM stalls until the queue is empty (the last queued
   entry has been launched), then applies the write at the next rising clock edge (`now + 256`) as
   in v3.
+
+## `@t+`: writing on a cadence
+
+A timed write or sample marked `@t+` takes `T` as `@t` does, then sets `T = T + (S << U)` in the
+same clock, as `time + s` would (`passed` cleared). One instruction then places one edge and
+moves the cursor to the next: a bit stream whose edges fall on a fixed cadence (`time step` once,
+then `out pins, 1 @t+` per bit) costs one instruction per edge, as a delay field did, but exact
+to a tick. A write that stalls (queue full, untimed rules) advances `T` only when it issues. An
+`in pins @t+` advances `T` when its sample is taken.
 
 ## Timed outputs
 
@@ -952,6 +965,9 @@ OpenPIO's earlier history stays in git (tag `openpio-v3`) and `KNOWLEDGE.md`.
   `T` / `E` / `H`, sticky `passed`, `late` and `overrun` flags, 4-entry timed-write queue, 2 timed
   outputs per SM (4 on chip), and 2 timed input channels A/B per SM (4 + reference line on chip,
   exact calibration arithmetic and raw mode).
+- **Cadence**: the step `S` (`time step`) and `@t+` on timed writes and samples give one
+  instruction per edge, where v3 used the delay field; `PIN_INV` (`HOST.md`) inverts outputs, where
+  v3 programs toggled with XOR (SPI's CPOL).
 - **Removed**: delay/side-set field `[12:8]`, `DLYMUL`, `TIMEOUT_VAL`, `CLKDIV` / `CLKDIV_FRAC`
   and strobes (every clock is a step), `IN TIME`, `OUT PAU_BAUD`, `WAIT` edge mode, IMEM pages.
 - **Opcodes**: `JMP` (`000`) reaches all 256 words directly (`PC` and `OUT PC` are 8-bit, no

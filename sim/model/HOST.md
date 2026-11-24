@@ -118,10 +118,10 @@ Bits outside the fields above read 0.
 | `0x2C` | `REF_FALL` | R | `0x9100` | reference line, falling edges: as `REF_RISE` |
 | `0x2D` | `NOW_LO` | R | `0x0000` | chip time `now[15:0]` (low 8 bits always 0); reading snapshots `now[31:16]` for `NOW_HI` |
 | `0x2E` | `NOW_HI` | R | `0x0000` | `now[31:16]` from the most recent `NOW_LO` read |
-| `0x2F` | - | - | `0x0000` | reserved (read 0, writes ignored) |
+| `0x2F` | `PIN_INV` | RW | `0x0000` | output polarity, bit = pin: `1` inverts the value the chip drives on the pin (before open drain), for timed and untimed writes and the PAU alike; inputs are not inverted |
 
 - **`RESET`** (bit `i`): resets SM `i`'s runtime state: `PC = 0`, `X = Y = ISR = OSR = 0`,
-  `isr_count = 0`, `osr_count = 16`, `T = E = 0`, `passed = 1`, `late = 0`, `overrun = 0`, timeout
+  `isr_count = 0`, `osr_count = 16`, `T = E = S = 0`, `passed = 1`, `late = 0`, `overrun = 0`, timeout
   flag = 0, event level = 0, event channel = 0, `COND = COND_CFG`, IRQ flags cleared, FIFOs
   cleared (applying `FIFO_SPLIT`), timed-write queue and event queues A/B cleared, PAU reset
   (TX/RX off, queues and sticky errors cleared, `CRC` = initial value). Configuration registers
