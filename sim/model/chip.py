@@ -45,8 +45,14 @@ TT_PADS = (0xFCFF, 0xF8FF, 0x00FF)      # pins with an output pad, with an input
 
 
 def _cal_factor(ref: int) -> int:
-    """Calibration factor R = floor(2^30 / (REF + 384)) (ISA.md, Timed inputs)."""
-    return (1 << 30) // (ref + 384)
+    """Calibration factor R = floor(2^26 / (REF + 384)) (ISA.md, Timed inputs)."""
+    return (1 << 26) // (ref + 384)
+
+
+def placer_taps(f: int, ref: int) -> int:
+    """Taps an edge placer delays an edge f = T[7:0] ticks into its clock (ISA.md, Timed
+    outputs): n = (f * ((REF + 384) >> 4) + 2^10) >> 11."""
+    return (f * ((ref + 384) >> 4) + (1 << 10)) >> 11
 
 
 def sm_register(sm: StateMachine, addr: int, irq_mask: int) -> int:
@@ -250,7 +256,7 @@ class Chip:
                 instant = (bank << 8) | (k & 0xFF)
             else:
                 r = self._r_rise if level else self._r_fall
-                offset = min(((2 * k + 3) * r + (1 << 15)) >> 16, 128)
+                offset = min(((2 * k + 3) * r + (1 << 11)) >> 12, 128)
                 instant = (close - offset) & TICK_MASK
             for sm in self.sms:
                 if not (active >> sm.index & 1):
