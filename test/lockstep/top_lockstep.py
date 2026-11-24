@@ -8,7 +8,8 @@ previous transaction's SM during the header, the read words, 0 for RX_POP words 
 count. host.Host loads and runs random programs through it, with random SPI traffic.
 
 Verilator has no delays: the lines' models (src/tick_line.v) pass edges at once, so a timed
-output's pad shows its level as the edge leaves it (chip.pins) and the timed inputs stay off
+output's pad shows at the clock edge the level its placed edge leaves (chip.pins_after; chip.pins
+holds a placed pin's level until its edge) and the timed inputs stay off
 (chip_lockstep.py checks the core's event path; test/tick, the front end; test.py, both).
 
     python3 test/lockstep/top_lockstep.py [--seed N] [--runs N] [--cycles N]
@@ -75,7 +76,7 @@ class SpiTop:
             else:
                 chip.step()
             r.tick()
-            out, oe = chip.pins
+            out, oe = chip.pins_after
             uo = r["uo_out"]
             self._check("uo_out pins", uo >> 2, out >> 10 & 0x3F)
             self._check("HOST_IRQ", uo >> 1 & 1, chip.host_irq)

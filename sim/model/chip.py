@@ -433,6 +433,15 @@ class Chip:
                            self.bus.inv_mask)
 
     @property
+    def pins_after(self) -> tuple[int, int]:
+        """`pins` after this clock's placed edges: what delay lines without delay show at `now`."""
+        out = self.bus.out
+        for sm in self.sms:
+            out = sm.apply_pau_override(out)
+        return pad_outputs(out, self.bus.dirs, self.bus.od_mask, self.pads_out, self.pads_bidir,
+                           self.bus.inv_mask)
+
+    @property
     def host_irq(self) -> int:
         return int(any(self._irq_pending(sm) for sm in self.sms))
 
