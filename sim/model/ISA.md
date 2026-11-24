@@ -400,9 +400,13 @@ writes at instant `T` through the SM's 4-entry FIFO **timed-write queue**.
 The chip has 4 edge placers, 2 per SM. Each SM's `OUT_TIMED` host register names the pin driven by
 each placer (`pin0` with enable, `pin1` with enable; reset off).
 
-- Each timed output is one launch flip-flop followed by a tapped delay line selected by the low 8
-  bits of the target instant `T[7:0]` (calibrated against the chip's reference line), so every
-  edge is glitch-free and a timed output changes at most once per clock.
+- Each timed output is one launch flip-flop followed by a tapped delay line: the flip-flop takes
+  the new level at rising edge `T & ~255`, and the line delays it by `n` taps chosen from
+  `f = T[7:0]` with the reference factor of the edge's polarity (the taps a half clock holds,
+  Timed inputs): `n = (f * (REF + 384) + 2^14) >> 15`. Every edge is glitch-free (one flip-flop
+  drives the pin) and a timed output changes at most once per clock. The model places the edge at
+  `T`; silicon adds the same fixed latency (flip-flop, line entry, pad) to every edge, and tap
+  mismatch.
 - A timed output drives its pin within the SM's `PIN_MASK` (for timed `PINS` writes and PAU TX).
   On an open-drain bidirectional pin (`HOST.md`, `GPIO`), the delayed output feeds the open-drain
   gate so falling and release edges are placed to a tick while `dirs = 1`.
