@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """I2C controller judged by the reference I2C target (open drain, pull-ups): writes, reads with
 a repeated START, NACK from an absent target, clock stretching and lost arbitration; the bus
-timing of UM10204's Table 10 at the top SCL of Standard-mode, Fast-mode and Fast-mode Plus, with
-a target as slow as each allows; random settings inside that. I2C target against the reference
-I2C controller: writes, reads after a repeated START answered by the host, other addresses
-ignored, SCL held low while the host has not answered, the bytes a NACK leaves dropped, a STOP
-or a repeated START inside a byte; at the top SCL of each mode at the largest divider the
-target promises, every byte valid within tVD;DAT; random settings inside that. sigrok's I2C
-decoder reads the same conditions, addresses, bytes and acknowledges."""
+timing of UM10204's Table 10 at the top SCL of Standard-mode (100 kHz), Fast-mode (400 kHz) and
+Fast-mode Plus (1 MHz) at 50 MHz with tick-accurate SCL rate (< 200 ppm) and a target as slow as
+each allows; random modes, rates, stretching and target delays inside that. I2C target against
+the reference I2C controller: writes, reads after a repeated START answered by the host, other
+addresses ignored, SCL held low while the host has not answered, the bytes a NACK leaves dropped,
+a STOP or a repeated START inside a byte; all three modes at 45 to 60 MHz without rate tuning,
+every byte valid within tVD;DAT; random settings inside that. sigrok's I2C decoder reads the
+same conditions, addresses, bytes and acknowledges."""
 import sys
 import unittest
 from pathlib import Path
@@ -17,21 +18,26 @@ sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
 sys.path.insert(0, str(HERE.parents[1] / "sim" / "model"))
 from bench import Bench, Device, Script                          # noqa: E402
 from devices import I2C_FSCL, I2C_TIMING, I2cTarget, I2cTiming   # noqa: E402
-from devices import I2cController as Controller           # noqa: E402  (the class below is the program's test)
-from sigrok import i2c as sigrok_i2c                     # noqa: E402
-from seeds import seeded                                 # noqa: E402
+from devices import I2cController as Controller                  # noqa: E402
+from sigrok import i2c as sigrok_i2c                             # noqa: E402
+from seeds import seeded                                         # noqa: E402
 
-SCL, SDA = 2, 3  # pins as in the program
-STROBES = 20     # a bit at least: SCL up to strobes / 20
+SCL, SDA = 2, 3                                                  # pins as in the programs
 
 
 def cmd(data=0, start=0, read=0, nack=0, stop=0):
     return start << 15 | read << 14 | (data & 0xFF) << 6 | nack << 5 | stop << 4
 
 
-def setup(target=None, clkdiv=1):
+def master_y(fscl_mhz: float, clock_mhz: float = 50.0) -> int:
+    """P / 9 in U=1 units (2 ticks/unit) for SCL frequency `fscl_mhz` at `clock_mhz`."""
+    return round((clock_mhz / fscl_mhz) * 256 / 9 / 2)
+
+
+def setup(target=None, y=None):
     bench = Bench(pullups=1 << SCL | 1 << SDA)
-    bench.load(0, (HERE / "i2c_master.asm").read_text(), clkdiv_int=clkdiv)
+    cfg = {} if y is None else {"y": y}
+    bench.load(0, (HERE / "i2c_master.asm").read_text(), **cfg)
     if target:
         bench.add(target)
     bench.start(1)
@@ -47,11 +53,14 @@ class I2cController(unittest.TestCase):
         target = I2cTarget(SCL, SDA, 0x50, read_data=rdata)
         bench = setup(target)
         cmds = [cmd(0x50 << 1, start=1)] + [cmd(b) for b in wdata]
-        cmds += [cmd(0x50 << 1 | 1, start=1)] + [cmd(read=1) for _ in rdata[:-1]]
+        cmds += [cmd(0x50 << 1 | 1, start=1)] + [cmd(read=1) for b in rdata[:-1]]
         cmds += [cmd(read=1, nack=1, stop=1)]
         bench.send(0, cmds)
-        bench.run(4000)
+        bench.run(10_000, until=lambda: len(bench.received[0]) == len(cmds))
+        bench.run(200)
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
+        self.assertFalse(bench.chip.sms[0].overrun)
         self.assertEqual(target.transactions, [
             {"addr": 0x50, "rw": 0, "data": wdata, "acks": [1] * 7},
             {"addr": 0x50, "rw": 1, "data": rdata, "acks": [1, 1, 1, 1, 1, 0]},
@@ -70,43 +79,47 @@ class I2cController(unittest.TestCase):
     def test_absent_target_nacks(self):
         bench = setup(I2cTarget(SCL, SDA, 0x50))
         bench.send(0, [cmd(0x51 << 1, start=1, stop=1)])
-        bench.run(400)
+        bench.run(1000)
         self.assertEqual(bench.received[0], [(0x51 << 1) << 1 | 1])
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
         self.assertEqual(sigrok_i2c(bench, SCL, SDA), ["Start", "Address write: 51", "NACK", "Stop"],
                          "sigrok")
 
     def test_clock_stretching(self):
-        target = I2cTarget(SCL, SDA, 0x50, stretch=40)
+        target = I2cTarget(SCL, SDA, 0x50, stretch=100)
         bench = setup(target)
         bench.send(0, [cmd(0x50 << 1, start=1), cmd(0xA5, stop=1)])
-        bench.run(1500)
+        bench.run(3000)
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
+        self.assertFalse(bench.chip.sms[0].overrun)
         self.assertEqual(target.transactions[0]["data"], [0xA5])
         lows = [n for lv, n in bench.runs(SCL) if lv == 0]
-        self.assertGreaterEqual(max(lows), 40, "SCL held low by the target")
+        self.assertGreaterEqual(max(lows), 100, "SCL held low by the target")
         self.assertEqual(sigrok_i2c(bench, SCL, SDA),
                          ["Start", "Address write: 50", "ACK", "Data write: A5", "ACK", "Stop"], "sigrok")
 
     def test_lost_arbitration(self):
         class Rival(Device):                    # another controller sending 0x00 to the same bus
             def tick(self, t, levels):
-                self.drive = {SDA: 0} if t > 30 and levels >> SCL & 1 == 0 else self.drive
+                self.drive = {SDA: 0} if t > 40 and levels >> SCL & 1 == 0 else self.drive
         bench = setup()
         bench.add(Rival())
         bench.send(0, [cmd(0xFF, start=1, stop=1)])
-        bench.run(400)
+        bench.run(1000)
         sm = bench.chip.sms[0]
         self.assertTrue(sm.irq_flags[0], "IRQ 0: arbitration lost")
         out, oe = bench.chip.pins
         self.assertEqual(oe >> SCL & 3, 0, "both lines released")
 
-    def transfers(self, mode, div, rnd, valid=None, stretch=None, n=4):
+    def transfers(self, mode, us, rnd, valid=None, stretch=None, n=4, check_rate=False):
         """n random transactions (a write; a write of a register, a repeated START and a read;
-        an address nobody answers) at the top SCL of `mode` (strobes / STROBES at CLKDIV
-        `div`), judged by I2cTiming; the target changes SDA `valid` clocks after SCL falls (the
-        mode's tVD;DAT by default) and holds SCL low stretch() clocks after each byte."""
-        us = STROBES * div * I2C_FSCL[mode]                 # clocks a microsecond
+        an address nobody answers) at the top SCL of `mode` at chip clock `us` MHz, judged by
+        I2cTiming; the target changes SDA `valid` clocks after SCL falls (the mode's tVD;DAT by
+        default) and holds SCL low stretch() clocks after each byte."""
+        fscl = I2C_FSCL[mode]
+        y = master_y(fscl, us)
         addr = rnd.randrange(8, 0x78)
         cmds, results, expect, reads = [], [], [], []
         for _ in range(n):
@@ -119,7 +132,7 @@ class I2cController(unittest.TestCase):
             elif kind == "read":
                 reg = rnd.randrange(256)
                 cmds += [cmd(addr << 1, start=1), cmd(reg), cmd(addr << 1 | 1, start=1)]
-                cmds += [cmd(read=1) for _ in data[:-1]] + [cmd(read=1, nack=1, stop=1)]
+                cmds += [cmd(read=1) for b in data[:-1]] + [cmd(read=1, nack=1, stop=1)]
                 results += [addr << 2, reg << 1, (addr << 1 | 1) << 1] + [b << 1 for b in data[:-1]]
                 results += [data[-1] << 1 | 1]
                 expect += [{"addr": addr, "rw": 0, "data": [reg], "acks": [1, 1]},
@@ -135,56 +148,65 @@ class I2cController(unittest.TestCase):
         target = I2cTarget(SCL, SDA, addr, read_data=reads, valid=valid, stretch=stretch or 0)
         judge = I2cTiming(SCL, SDA, us, mode)
         bench = Bench(pullups=1 << SCL | 1 << SDA)
-        bench.load(0, (HERE / "i2c_master.asm").read_text(), clkdiv_int=int(div),
-                   clkdiv_frac=round(div % 1 * 256))
+        bench.load(0, (HERE / "i2c_master.asm").read_text(), y=y)
         bench.add(target)
         bench.add(judge)
         bench.start(1)
         bench.send(0, cmds)
-        bench.run(len(cmds) * 400 * round(div + 1) + 100_000, until=lambda: len(bench.received[0]) == len(results))
+        period = round(us / fscl)
+        bench.run(len(cmds) * 20 * period + 100_000, until=lambda: len(bench.received[0]) == len(results))
+        bench.run(2 * period)
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
+        self.assertFalse(bench.chip.sms[0].overrun)
         self.assertEqual(target.transactions, expect)
         self.assertEqual(bench.received[0], results)
+        if check_rate:
+            # Consecutive bit periods within a byte match nominal 1/fscl to < 200 ppm (sub-clock ticks)
+            rises = [t for t, lv in bench.ticks(SCL) if lv == 1]
+            nom = us / fscl * 256
+            bit_periods = [b - a for a, b in zip(rises, rises[1:]) if abs((b - a) - nom) < 0.05 * nom]
+            self.assertTrue(bit_periods, "measured SCL bit periods")
+            worst_ppm = max(abs(p - nom) / nom * 1e6 for p in bit_periods)
+            self.assertLess(worst_ppm, 200, f"{mode}: SCL rate error {worst_ppm:.1f} ppm")
 
     def test_timing(self):
-        """UM10204 Table 10 at the top SCL of each mode, at strobes / 20: every SCL low and
-        high, data setup, START and STOP setup and hold, the bus free time; a target that
-        changes SDA as late as the mode allows."""
+        """UM10204 Table 10 at the top SCL of each mode at 50 MHz: every SCL low and high, data
+        setup, START and STOP setup and hold, the bus free time; SCL rate within 200 ppm on
+        bench.ticks(); a target that changes SDA as late as the mode allows."""
         for mode in ("sm", "fm", "fm+"):
             with self.subTest(mode=mode):
-                self.transfers(mode, 10, seeded(27))
+                self.transfers(mode, 50.0, seeded(27), check_rate=True)
 
     def test_sweep(self):
-        """Random settings inside what i2c_master.asm promises: a mode, a divider from 1 to 12
-        (fractional from 2) at the mode's top SCL, a target changing SDA up to the mode's tVD;DAT after
-        SCL falls (at it in the first two trials) and stretching SCL after some bytes, writes,
-        reads after a repeated START and absent addresses rich in 0x00 and 0xFF. Every byte,
-        acknowledge and Table 10 time right."""
+        """Random settings inside what i2c_master.asm promises: a mode (SM, FM, FM+), a system
+        clock from 36 to 60 MHz (fractional) at the mode's top SCL, a target changing SDA up to
+        the mode's tVD;DAT after SCL falls (at it in the first two trials) and stretching SCL
+        after some bytes, writes, reads after a repeated START and absent addresses rich in 0x00
+        and 0xFF. Every byte, acknowledge, Table 10 time right and zero late writes."""
         rnd = seeded(28)
         for trial in range(4):
             mode = rnd.choice(["sm", "fm", "fm+"])
-            div = rnd.randrange(1, 13)
-            div += rnd.choice([0, rnd.randrange(256)]) / 256 if div >= 2 else 0
-            us = STROBES * div * I2C_FSCL[mode]
+            us = rnd.uniform(36.0, 60.0)
             vd = I2C_TIMING[mode]["tVD;DAT"] * us
             valid = int(vd) if trial < 2 else rnd.randrange(int(vd) + 1)
-            with self.subTest(trial=trial, mode=mode, div=div, valid=valid):
-                self.transfers(mode, div, rnd, valid, lambda: rnd.choice([0, 0, rnd.randrange(1, 3 * STROBES * round(div + 1))]))
+            period = round(us / I2C_FSCL[mode])
+            with self.subTest(trial=trial, mode=mode, us=f"{us:.2f}", valid=valid):
+                self.transfers(mode, us, rnd, valid,
+                               lambda: rnd.choice([0, 0, rnd.randrange(1, 3 * period)]))
 
 
 TARGET = 0x50    # i2c_target.asm's address (Y = 0x100 | address << 1)
-DIVS = {"fm+": (1, 2), "fm": (2, 4), "sm": (4, 18)}     # the CLKDIVs the target promises
 
 
-def run_target(transactions, mode="fm+", div=1.0, hold=1, reads=(), delay=0, extra=(), us=50,
+def run_target(transactions, mode="fm+", hold=1, reads=(), delay=0, extra=(), us=50,
                gap=0, clocks=None):
-    """i2c_target.asm on SM 0 at CLKDIV `div` against the reference controller running
-    `transactions` at the top SCL of `mode` (`us` clocks a microsecond), judged by I2cTiming.
-    The host loads the bytes of each read (`reads`, one list per read, in order, then `extra`)
-    `delay` clocks after the read's address byte reaches it. Returns (bench, controller)."""
+    """i2c_target.asm on SM 0 against the reference controller running `transactions` at the top
+    SCL of `mode` (`us` clocks a microsecond), judged by I2cTiming. The host loads the bytes of
+    each read (`reads`, one list per read, in order, then `extra`) `delay` clocks after the
+    read's address byte reaches it. Returns (bench, controller)."""
     bench = Bench(pullups=1 << SCL | 1 << SDA)
-    bench.load(0, (HERE / "i2c_target.asm").read_text(), clkdiv_int=int(div),
-               clkdiv_frac=round(div % 1 * 256))
+    bench.load(0, (HERE / "i2c_target.asm").read_text())
 
     def held():                                      # the target pulls SCL low
         out, oe = bench.chip.pins
@@ -314,36 +336,32 @@ class I2cTargetProgram(unittest.TestCase):
         self.assertEqual("".join(bench.wave(SDA)[a] for a in acks), "00000", "every ACK")
 
     def test_timing(self):
-        """At the top SCL of each mode, at the smallest and the largest divider the target
-        promises, at 50 MHz (the clock signed off) and 45 MHz, a controller changing SDA a
-        clock after SCL falls and a host answering a read late: every byte acknowledged, every
-        bit the target sends valid within tVD;DAT, the first bit of the stretched read set up
-        tSU;DAT before SCL rises, the bus timing of Table 10."""
-        for us in (50, 45):
-            for mode, divs in DIVS.items():
-                for div in divs:
-                    with self.subTest(us=us, mode=mode, div=div):
-                        rng = seeded(42)
-                        data = [rng.randrange(256) for _ in range(3)]
-                        self.check([[(TARGET, data)], [(TARGET, [0x20]), (TARGET, 3)]],
-                                   [[0xA5, 0x00, 0xFF]], mode=mode, div=div, delay=2000, us=us)
+        """At the top SCL of each mode (SM, FM, FM+) at 45, 50 and 60 MHz without rate tuning,
+        a controller changing SDA a clock after SCL falls and a host answering a read late: every
+        byte acknowledged, every bit the target sends valid within tVD;DAT, the first bit of the
+        stretched read set up tSU;DAT before SCL rises, the bus timing of Table 10."""
+        for us in (50, 45, 60):
+            for mode in ("sm", "fm", "fm+"):
+                with self.subTest(us=us, mode=mode):
+                    rng = seeded(42)
+                    data = [rng.randrange(256) for _ in range(3)]
+                    self.check([[(TARGET, data)], [(TARGET, [0x20]), (TARGET, 3)]],
+                               [[0xA5, 0x00, 0xFF]], mode=mode, delay=2000, us=us)
 
     def test_sweep(self):
-        """Random settings inside what i2c_target.asm promises: a mode, a divider in the
-        mode's range (fractional inside it), a controller changing SDA 1 clock to tVD;DAT after SCL
-        falls, back to back or apart; writes, reads after a repeated START, reads, other
-        addresses, bytes rich in 0x00 and 0xFF; the host answering at once or late, sometimes
-        with bytes too many."""
+        """Random settings inside what i2c_target.asm promises: a mode (SM, FM, FM+), a system
+        clock from 45 to 60 MHz without rate tuning, a controller changing SDA 1 clock to
+        tVD;DAT/2 after SCL falls, back to back or apart; writes, reads after a repeated START,
+        reads, other addresses, bytes rich in 0x00 and 0xFF; the host answering at once or late,
+        sometimes with bytes too many."""
         rnd = seeded(43)
 
         def byte():
             return rnd.choice([0x00, 0xFF, rnd.randrange(256)])
         for trial in range(4):
-            mode = rnd.choice(list(DIVS))
-            lo, hi = DIVS[mode]
-            div = rnd.randrange(lo, hi + 1)
-            div += rnd.choice([0, rnd.randrange(256)]) / 256 if div < hi else 0
-            hold = rnd.randrange(1, int(I2C_TIMING[mode]["tVD;DAT"] * 50 * 0.5) + 1)
+            mode = rnd.choice(["sm", "fm", "fm+"])
+            us = rnd.uniform(45.0, 60.0)
+            hold = rnd.randrange(1, int(I2C_TIMING[mode]["tVD;DAT"] * us * 0.5) + 1)
             trans, reads = [], []
             for _ in range(4):
                 data = [byte() for _ in range(rnd.randrange(1, 6))]
@@ -355,8 +373,8 @@ class I2cTargetProgram(unittest.TestCase):
                 else:
                     trans.append(([(TARGET, [byte()])] if kind == "register" else []) + [(TARGET, len(data))])
                     reads.append(data)
-            with self.subTest(trial=trial, mode=mode, div=div, hold=hold):
-                self.check(trans, reads, mode=mode, div=div, hold=hold,
+            with self.subTest(trial=trial, mode=mode, us=f"{us:.2f}", hold=hold):
+                self.check(trans, reads, mode=mode, hold=hold, us=us,
                            delay=rnd.choice([0, rnd.randrange(2000)]),
                            extra=rnd.choice([[], [0x55]]),
                            gap=lambda k: rnd.choice([0, rnd.randrange(500)]))

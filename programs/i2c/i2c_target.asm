@@ -1,8 +1,13 @@
 .program i2c_target
-; I2C target (peripheral) at a 7-bit address. SCL = in_base = sideset_base, SDA = SCL + 1 =
-; set_base = out_base. Both pins in the chip open-drain mask (GPIO) with pull-ups; their latches
-; stay 0, so a direction of 1 pulls a line low and 0 releases it.
+; I2C target (peripheral) at a 7-bit address. SCL = pin 2 (in_base, set_base bit 0), SDA = pin 3
+; (out_base, set_base bit 1; set_count 2). Both pins in the chip open-drain mask with pull-ups;
+; their output latches stay 0, so a direction of 1 pulls a line low and 0 releases it.
 ; Y = 0x100 | address << 1 (address 0x50 here; the host writes Y to answer at another).
+; Rate: .clock 50MHz, .unit 5 (32 ticks = 2.5 ns/unit). Runs at full system clock and answers
+; Standard-mode (100 kHz), Fast-mode (400 kHz) and Fast-mode Plus (1 MHz) without rate tuning:
+; SDA changes within 9 clocks (180 ns at 50 MHz, 200 ns at 45 MHz) of SCL falling (well within
+; FM+ tVD;DAT = 450 ns), and stretched releases hold SCL low for 0.30 us (15 clocks >= SM
+; tSU;DAT = 250 ns up to 60 MHz) after setting SDA.
 ; RX FIFO, one word a byte: the address byte of a START (or repeated START) to this target, bit 8
 ; set (bits 7:1 the address, bit 0 R/W), then each byte written to it, bit 8 clear.
 ; TX FIFO: the bytes a controller reads (bits 7:0), loaded before the read or once its address
@@ -11,17 +16,11 @@
 ; and the bytes left in the TX FIFO are dropped.
 ; START and STOP are found anywhere, also inside a byte: the PAU's line state of SDA and SCL
 ; changes once, so one WAIT sees either line move. Not supported: general call, 10-bit addresses.
-; SDA (an ACK, or a bit sent) is valid at most 9 strobes and 2 clocks after SCL falls, and set
-; up 4 strobes or more before the target releases a stretched SCL (an ACK holds SCL from the
-; strobe it pulls SDA: a late one stretches): UM10204's tVD;DAT and tSU;DAT at 50 MHz (the
-; clock signed off) and at 45 MHz in Fast-mode Plus (1 MHz) at CLKDIV 1 to 2, Fast-mode
-; (400 kHz) 2 to 4, Standard-mode (100 kHz) 4 to 18 (a fraction: its longer strobes count
-; for tVD;DAT, its shorter ones for tSU;DAT).
+.clock 50MHz
+.unit 5                  ; 32 ticks = 2.5 ns at 50 MHz (15 clocks = 120 units = 0.30 us)
 .in_pins 2               ; SCL
-.set_pins 3 1            ; SDA
-.out_pins 3
-.sideset_pins 2
-.side_set 1 opt pindirs
+.set_pins 2 2            ; bit 0 = SCL (pin 2), bit 1 = SDA (pin 3)
+.out_pins 3              ; SDA
 .open_drain 2, 3
 .pin_mask 2, 3
 .shift_in left
@@ -37,7 +36,7 @@ flush:                          ; drop what the TX FIFO holds
     not x
     jmp x--, flush
 idle:
-    mov pindirs, null           ; release SDA and SCL
+    set pindirs, 0              ; release SDA and SCL
 hunt:
     wait 1 pau line_11          ; SDA and SCL high
     wait 0 pau line_11          ; one of them falls
@@ -67,32 +66,48 @@ next:
     xor x, y                    ; an address byte: 0 ours to write, 1 ours to read
     jmp x--, not_write
 ack:
-    set pindirs, 1 side 1       ; ACK: SDA low, SCL held low until
-    push block [2]              ; the RX FIFO takes the byte
-    nop side 0
-    wait 1 in_base 0            ; the controller clocks the ACK
+    set pindirs, 3              ; ACK: SDA low, SCL held low until RX FIFO takes byte
+    time now + 0.30us           ; >= SM tSU;DAT (250 ns) before releasing stretched SCL
+    push block
+    wait until t
+    set pindirs, 2              ; release SCL, keep SDA low
+    wait 1 in_base 0            ; controller clocks the ACK
     wait 0 in_base 0
     set pindirs, 0              ; release SDA
     jmp byte
 not_write:
     jmp x--, idle               ; another target's address
-    set pindirs, 1 side 1       ; ACK the read, SCL held low until
-    push block [2]              ; the RX FIFO takes the address byte
-    nop side 0
+    set pindirs, 3              ; ACK the read, SCL held low until RX FIFO takes address
+    time now + 0.30us
+    push block
+    wait until t
+    set pindirs, 2              ; release SCL, keep SDA low
     wait 1 in_base 0
     wait 0 in_base 0
 send:
-    pull block side 1           ; SCL held low until the host gives the byte
-    not osr                     ; direction = NOT bit: a 1 releases SDA
-    out null, 8
+    set pindirs, 1              ; hold SCL low, release SDA until host gives the byte
+    pull block
+    out null, 8                 ; byte is in bits 7:0 (shifting left)
+    out x, 1                    ; bit 7
+    jmp x--, send_hi
+    set pindirs, 3              ; bit 7 = 0: SDA low, SCL still low
+    time now + 0.30us           ; tSU;DAT before releasing stretched SCL
+    wait until t
+    set pindirs, 2              ; release SCL, keep SDA low
+    jmp sbit_init
+send_hi:
+    set pindirs, 1              ; bit 7 = 1: SDA released, SCL still low
+    time now + 0.30us
+    wait until t
+    set pindirs, 0              ; release SCL, keep SDA released
+sbit_init:
+    not osr                     ; remaining 7 bits: direction = NOT bit
     set x, 7
-    out pindirs, 1 [3]          ; bit 7, set up 4 strobes before SCL is released
-    nop side 0
 sbit:
     wait 1 in_base 0
     wait 0 in_base 0
     jmp x--, sout
-    set pindirs, 0              ; release SDA: the controller's ACK
+    set pindirs, 0              ; release SDA: controller's ACK/NACK
     wait 1 in_base 0
     jmp pau line_11, flush      ; NACK: the read is over
     wait 0 in_base 0
