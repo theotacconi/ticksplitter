@@ -1,6 +1,6 @@
-# cocotb tests (test/test.py) on the RTL, the RTL against the model in lockstep
-# (test/lockstep/), and the formal proofs (test/formal/): minutes, on every push that can
-# change their result. The cocotb tests also run on the hardened netlist in gds.yaml (gl_test
+# cocotb tests (test/test.py) on the RTL, the tick channel (test/tick/), the RTL against the
+# model in lockstep (test/lockstep/), and the formal proofs (test/formal/): minutes, on every
+# push that can change their result. The cocotb tests also run on the hardened netlist in gds.yaml (gl_test
 # job).
 name: test
 
@@ -43,6 +43,9 @@ jobs:
           make
           # make succeeds even when tests fail: the verdict is in results.xml
           python -m cocotb_tools.check_results results.xml
+
+      - name: Tick channel (src/tick_in.v on the tick line's model)
+        run: python3 test/tick/test_tick.py
 
       - name: Test summary
         if: always()
