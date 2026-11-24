@@ -1,40 +1,141 @@
 .program spi_master
-; SPI master, any of the 4 modes, 8 bits a word, MSB first, CS_N low around each word.
-; X = mode (bit 1 CPOL, bit 0 CPHA), set by the host; Y = 1 << SCK pin.
-; Pins: MOSI = out_base = set_base, SCK = set_base + 1, CS_N = set_base + 2 = sideset_base
-;   (set_count 3), MISO = in_base. PIN_MASK: MOSI, SCK, CS_N.
-; TX FIFO: byte in bits 15:8; RX FIFO: byte in bits 7:0. 6 strobes a bit: SCK = strobes / 6.
-; SCK is toggled with XOR (xor pins, y), so CPOL is only the level it starts from.
-.out_pins 0              ; MOSI
-.set_pins 0 3            ; MOSI, SCK, CS_N
-.sideset_pins 2          ; CS_N
-.in_pins 3               ; MISO
+; SPI master, all 4 modes, 8 bits per word, MSB first, CS_N framing each word.
+; Pins: MOSI = 0 (out_base), SCK = 1 (set_base), CS_N = 2 (set_base + 1), MISO = 3 (in_base).
+; Timed outputs on MOSI and SCK place every edge to a tick.
+; Parameters: X = mode (bit 1 CPOL, bit 0 CPHA), Y = SCK half-period H in 2^U ticks (default
+;   .unit 0, .y 1600 -> 125 ns half-period = 4 MHz SCK at 50 MHz, exact; supports H >= 1280
+;   ticks = 5 clocks / 5 MHz SCK, or >= 1408 ticks for arbitrary fractional periods, zero late).
+; TX FIFO: byte in bits 15:8; RX FIFO: byte in bits 7:0.
+.out_pins 0                 ; MOSI
+.set_pins 1 2               ; bit 0 = SCK, bit 1 = CS_N
+.in_pins 3                  ; MISO
 .pin_mask 0, 1, 2
+.timed_out 0, 1             ; tick-exact MOSI and SCK
 .shift_in left
 .shift_out left
-.y 2                     ; 1 << SCK
-.side_set 1 opt
-.pull_thresh 8
 .push_thresh 8
+.unit 0
+.y 1600                     ; 125 ns half-period -> 4 MHz SCK at 50 MHz (exact)
 
-    set pins, 4             ; CS_N high, SCK and MOSI low
-    set pindirs, 7
-    jmp !x 1, word          ; CPOL 0: SCK idles low
-    xor pins, y             ; CPOL 1: SCK idles high
-word:
-    pull block side 1       ; CS_N high between words
-    jmp x 0, cpha1 side 0   ; CS_N low, one strobe before the first edge
-cpha0:                      ; data out before the leading edge, sampled on it
-    out pins, 1 [1]
-    xor pins, y             ; leading edge
-    in pins, 1 auto         ; MISO, pushed after 8 bits
-    xor pins, y             ; trailing edge: the slave shifts
-    jmp !osre, cpha0
-    jmp word
-cpha1:                      ; data changed after the leading edge, sampled on the trailing one
-    xor pins, y             ; leading edge: the slave shifts MISO
-    out pins, 1 [1]         ; MOSI, 2 strobes before the slave samples it
-    xor pins, y             ; trailing edge
-    in pins, 1 auto         ; MISO, 4 strobes after it changed (input synchronizer)
-    jmp !osre, cpha1
-    jmp word
+    mov osr, x              ; preserve mode while configuring pins and pindirs
+    jmp x 1, init_cpol1
+    set pins, 0b10          ; CPOL 0: CS_N high, SCK low (before enabling outputs)
+    set x, 7
+    mov pindirs, x          ; MOSI, SCK, CS_N outputs
+    mov x, osr
+    jmp x 0, m1
+
+; ---- Mode 0: CPOL 0, CPHA 0 (sample rising, shift falling) ----
+m0_word:
+    pull block
+    time at least now + y   ; after idle: H ahead (>= 5 clocks); back-to-back: keep T
+    set pins, 0b00 @t       ; CS_N low, SCK low
+    out pins, 1 @t          ; MSB on MOSI
+    set x, 7
+m0_bit:
+    time + y                ; leading (sampling) edge
+    set pins, 0b01 @t       ; SCK high
+    time + y                ; trailing (shift) edge
+    set pins, 0b00 @t       ; SCK low
+    jmp !x, m0_last
+    out pins, 1 @t          ; next bit MOSI at trailing edge
+m0_last:
+    time - y                ; back to leading edge
+    in pins, 1 auto @t      ; sample MISO at leading edge
+    time + y                ; advance to trailing edge
+    jmp x--, m0_bit
+    time + y                ; hold CS_N low for one half-period
+    set pins, 0b10 @t       ; CS_N high, SCK low
+    time + y                ; CS_N high gap
+    jmp m0_word
+
+; ---- Mode 1: CPOL 0, CPHA 1 (shift rising, sample falling) ----
+m1:
+m1_word:
+    pull block
+    time at least now + y
+    set pins, 0b00 @t       ; CS_N low, SCK low
+    time + y                ; leading (shift) edge
+    set pins, 0b01 @t       ; SCK high
+    out pins, 1 @t          ; MSB on MOSI
+    set x, 7
+m1_bit:
+    time + y                ; trailing (sampling) edge
+    set pins, 0b00 @t       ; SCK low
+    jmp !x, m1_last
+    time + y                ; next leading (shift) edge
+    set pins, 0b01 @t       ; SCK high
+    out pins, 1 @t          ; next bit MOSI
+    time - y                ; back to trailing edge
+    in pins, 1 auto @t      ; sample MISO at trailing edge
+    time + y                ; advance to next leading edge
+    jmp x--, m1_bit
+m1_last:
+    time + y                ; CS_N high one half-period after last trailing edge
+    set pins, 0b10 @t       ; CS_N high, SCK low
+    time - y                ; back to last trailing edge
+    in pins, 1 auto @t      ; sample last MISO bit
+    time + y
+    time + y                ; CS_N high gap
+    jmp m1_word
+
+init_cpol1:
+    set pins, 0b11          ; CPOL 1: CS_N high, SCK high (before enabling outputs)
+    set x, 7
+    mov pindirs, x          ; MOSI, SCK, CS_N outputs
+    mov x, osr
+    jmp x 0, m3
+
+; ---- Mode 2: CPOL 1, CPHA 0 (sample falling, shift rising) ----
+m2_word:
+    pull block
+    time at least now + y
+    set pins, 0b01 @t       ; CS_N low, SCK high
+    out pins, 1 @t          ; MSB on MOSI
+    set x, 7
+m2_bit:
+    time + y                ; leading (sampling) edge
+    set pins, 0b00 @t       ; SCK low
+    time + y                ; trailing (shift) edge
+    set pins, 0b01 @t       ; SCK high
+    jmp !x, m2_last
+    out pins, 1 @t          ; next bit MOSI at trailing edge
+m2_last:
+    time - y                ; back to leading edge
+    in pins, 1 auto @t      ; sample MISO at leading edge
+    time + y                ; advance to trailing edge
+    jmp x--, m2_bit
+    time + y
+    set pins, 0b11 @t       ; CS_N high, SCK high
+    time + y
+    jmp m2_word
+
+; ---- Mode 3: CPOL 1, CPHA 1 (shift falling, sample rising) ----
+m3:
+m3_word:
+    pull block
+    time at least now + y
+    set pins, 0b01 @t       ; CS_N low, SCK high
+    time + y                ; leading (shift) edge
+    set pins, 0b00 @t       ; SCK low
+    out pins, 1 @t          ; MSB on MOSI
+    set x, 7
+m3_bit:
+    time + y                ; trailing (sampling) edge
+    set pins, 0b01 @t       ; SCK high
+    jmp !x, m3_last
+    time + y                ; next leading (shift) edge
+    set pins, 0b00 @t       ; SCK low
+    out pins, 1 @t          ; next bit MOSI
+    time - y                ; back to trailing edge
+    in pins, 1 auto @t      ; sample MISO at trailing edge
+    time + y                ; advance to next leading edge
+    jmp x--, m3_bit
+m3_last:
+    time + y
+    set pins, 0b11 @t       ; CS_N high, SCK high
+    time - y
+    in pins, 1 auto @t      ; sample last MISO bit
+    time + y
+    time + y
+    jmp m3_word

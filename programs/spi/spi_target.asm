@@ -1,15 +1,18 @@
 .program spi_target
-; SPI target (peripheral), mode 0, MSB first, words of 1 to 16 bits (the push threshold, 8 here).
-; Pins: SCK = 0, MOSI = in_base, CS_N = 2, MISO = out_base, driven only while CS_N is low.
-; SCK half periods of at least 14 clocks at CLKDIV 1 (SCK up to clk / 28).
-; TX FIFO: the answers, MSB in bit 15; X (0xFFFF, an idle-high MISO) when it is empty. As in a
-; hardware target's shift register, a word's answer is taken when the word before it ends and
-; waits there, its MSB on MISO, if the transfer ends first.
-; RX FIFO: the words received, right-aligned. A word cut by CS_N rising is dropped (its answer is
-; used up); one that finds the RX FIFO full is dropped with IRQ 0.
+; SPI target (peripheral), mode 0, MSB first, words of 1 to 16 bits (push_thresh, 8 here).
+; Pins: SCK = 0, MOSI = 1 (in_base), CS_N = 2, MISO = 3 (out_base, set_base), driven only while
+;   CS_N is low.
+; Promises: SCK half-periods >= 280 ns (14 clocks at 50 MHz, up to 1.78 MHz SCK); MISO settles
+;   within 9 clocks (180 ns) of each shift edge.
+; TX FIFO: answers, MSB in bit 15; X (0xFFFF, idle-high MISO) when empty. As in a hardware shift
+;   register, a word's answer is taken when the word before it ends and waits there, its MSB on
+;   MISO, if the transfer ends first.
+; RX FIFO: received words, right-aligned. A word cut by CS_N rising is dropped (its answer used
+;   up); one that finds the RX FIFO full is dropped with IRQ 0.
 .in_pins 1
 .out_pins 3
 .set_pins 3 1
+.pin_mask 3
 .shift_in left
 .shift_out left
 .push_thresh 8

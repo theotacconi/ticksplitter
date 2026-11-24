@@ -1,25 +1,40 @@
 .program jtag
-; JTAG (IEEE 1149.1) cycle engine: the host's software walks the TAP; every TCK cycle takes TMS
-; and TDI from the TX FIFO and returns TDO. 6 strobes a cycle.
-; Pins: TDI = out_base, TMS = out_base + 1, TCK = sideset_base, TDO = in_base.
-; PIN_MASK: TDI, TMS, TCK. ISR and OSR shift right.
-; TX FIFO: 8 cycles a word, cycle k from bits 2k (TDI) and 2k + 1 (TMS).
-; RX FIFO: their 8 TDO bits in bits 15:8 (cycle 0 in bit 8).
-; TMS / TDI change with TCK low; TDO, changed by the target on the falling edge, is sampled at
-; the end of the high phase: TCK to the pin, the target's TDO and the input synchronizer take
-; 4 clocks, so a shorter cycle would read the previous bit.
-.out_pins 0              ; TDI, TMS
-.sideset_pins 2          ; TCK
-.in_pins 3               ; TDO
+; JTAG (IEEE 1149.1) cycle engine: the host walks the TAP; every TCK cycle shifts out TDI and TMS
+; from the TX FIFO and returns TDO in the RX FIFO.
+; Pins: TDI = 0 (out_base), TMS = 1 (out_base + 1), TCK = 2 (set_base, timed output), TDO = 3
+;   (in_base). PIN_MASK: TDI, TMS, TCK. ISR and OSR shift right.
+; Parameters: .unit 4 (1.25 ns/unit), X = TCK half-period H in units (default 250 ns = 200 units =
+;   3200 ticks = 2 MHz TCK at 50 MHz, exact 0 ppm; H >= 10 clocks keeps zero gap across 8-cycle
+;   word boundaries, and H >= 4 clocks runs without late writes).
+; TX FIFO: 8 cycles per word, cycle k in bits 2k (TDI) and 2k + 1 (TMS).
+; RX FIFO: 8 TDO bits in bits 15:8 (cycle 0 in bit 8).
+.out_pins 0                 ; TDI, TMS
+.set_pins 2 1               ; TCK
+.in_pins 3                  ; TDO
 .pin_mask 0, 1, 2
-.side_set 1
+.timed_out 2                ; tick-exact TCK
 .push_thresh 8
+.unit 4                     ; 16 ticks = 1.25 ns/unit at 50 MHz
+.x 250ns                    ; TCK half-period H = 3200 ticks (2 MHz exact)
 
-    set y, 0 side 0
-    not y side 0
-    mov pindirs, y side 0       ; every pin of PIN_MASK an output
-.wrap_target
-    out pins, 2 auto side 0 [2] ; TCK low: TDI, TMS
-    nop side 1 [1]              ; rising edge: the target samples TMS, TDI
-    in pins, 1 auto side 1      ; TDO, as late as possible
-.wrap
+    set y, 7
+    mov pindirs, y          ; TDI, TMS, TCK outputs
+    set pins, 0             ; TCK idle low
+word:
+    pull block              ; 8 cycles in OSR
+    time at least now + 60ns ; >= 3 clocks ahead after idle; back-to-back keeps exact T
+    out pins, 2 @t          ; cycle 0 TDI/TMS while TCK is low
+    set y, 7
+cycle:
+    time + x                ; T = rising edge
+    set pins, 1 @t          ; TCK high: target samples TDI, TMS
+    time + x                ; T = falling edge
+    set pins, 0 @t          ; TCK low: target updates TDO
+    jmp !y, last            ; cycle 7: next TDI/TMS comes from next word
+    out pins, 2 @t          ; next cycle TDI/TMS at falling edge
+last:
+    time - x                ; back to rising edge
+    in pins, 1 auto @t      ; sample TDO at rising edge (updated on previous fall)
+    time + x                ; advance to falling edge
+    jmp y--, cycle
+    jmp word

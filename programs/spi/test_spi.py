@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""SPI master (one program, 4 modes) judged by the reference SPI slave: random words both ways,
-CS_N around each word, SCK idle level, MOSI setup and hold around every sampling edge. At CLKDIV 1
-MISO arrives through the input synchronizer with the least margin. SPI target driven by the
-reference SPI master at clk / 28: random words both ways in transfers of several words, the
-answer 0xFF when the host has none, MISO released while CS_N is high, a word cut by CS_N rising
-dropped, IRQ 0 when the RX FIFO overflows, 12-bit words by the push threshold alone; random
-settings inside what the target promises (SCK, CS_N timing, word lengths). sigrok's SPI decoder
-reads the same words both ways."""
+"""SPI master (one program, 4 modes, timed MOSI/SCK) judged by the reference SPI slave at 5 MHz
+(5 clocks/half) and 4 MHz (6.25 clocks/half, fractional): random words both ways, CS_N around each
+word, SCK idle level, MOSI setup and hold around every sampling edge, every in-word SCK half-period
+exact to a tick (0 ppm) with no late writes. SPI target driven by the reference SPI master up to
+1.78 MHz: random words both ways in multi-word transfers, 0xFF when the host has none, MISO
+released while CS_N is high, a word cut by CS_N dropped, IRQ 0 on RX FIFO overflow, 12-bit words
+by push_thresh alone; random settings inside what the target promises (SCK 0.625-1.78 MHz, CS_N
+timing, word lengths). sigrok's SPI decoder reads the same words both ways."""
 import sys
 import unittest
 from pathlib import Path
@@ -20,30 +20,42 @@ from sigrok import spi as sigrok_spi                     # noqa: E402
 from seeds import seeded                                 # noqa: E402
 
 MOSI, SCK, CS, MISO = 0, 1, 2, 3
+CLOCK_HZ = 50_000_000
 
 
 class SpiMasterTest(unittest.TestCase):
 
     def test_all_modes(self):
         rng = seeded(3)
-        for div, mode in [(div, mode) for div in (1, 2) for mode in range(4)]:
-            with self.subTest(clkdiv=div, mode=mode):
-                sent = [rng.randrange(256) for _ in range(20)]
-                reply = [rng.randrange(256) for _ in range(20)]
-                bench = Bench(pullups=1 << CS)              # CS_N pulled up on the board
-                bench.load(0, (HERE / "spi_master.asm").read_text(), x=mode, clkdiv_int=div)
-                # the program puts MOSI out 2 strobes before a sampling edge
-                slave = bench.add(SpiSlave(SCK, MOSI, MISO, mode=mode, reply=reply, cs=CS, setup=2 * div))
-                bench.send(0, [b << 8 for b in sent])
-                bench.start(1)
-                bench.run(3000)
-                self.assertEqual(slave.words, sent, "MOSI")
-                self.assertEqual([w & 0xFF for w in bench.received[0]], reply, "MISO")
-                self.assertEqual(bench.errors(), [])
-                self.assertEqual(bench.wave(SCK)[-1], str(mode >> 1), "SCK back at CPOL")
-                cs_low = [n for lv, n in bench.runs(CS) if lv == 0]
-                self.assertEqual(len(cs_low), len(sent), "CS_N low once per word")
-                self.assertEqual(sigrok_spi(bench, MOSI, SCK, CS, MISO, mode), (sent, reply), "sigrok")
+        # 5 MHz (H = 1280 ticks = 5 clocks) and 4 MHz (H = 1600 ticks = 6.25 clocks, exact)
+        for rate_hz, half_ticks in ((5_000_000, 1280), (4_000_000, 1600)):
+            for mode in range(4):
+                with self.subTest(rate_hz=rate_hz, mode=mode):
+                    sent = [rng.randrange(256) for _ in range(20)]
+                    reply = [rng.randrange(256) for _ in range(20)]
+                    bench = Bench(pullups=1 << CS)              # CS_N pulled up on the board
+                    bench.load(0, (HERE / "spi_master.asm").read_text(), x=mode, y=half_ticks)
+                    slave = bench.add(SpiSlave(SCK, MOSI, MISO, mode=mode, reply=reply, cs=CS,
+                                               setup=half_ticks // 256))
+                    bench.send(0, [b << 8 for b in sent])
+                    bench.start(1)
+                    bench.run(4000)
+                    self.assertEqual(slave.words, sent, "MOSI")
+                    self.assertEqual([w & 0xFF for w in bench.received[0]], reply, "MISO")
+                    self.assertEqual(bench.errors(), [])
+                    self.assertFalse(bench.chip.sms[0].late, "no late timed writes or samples")
+                    self.assertEqual(bench.wave(SCK)[-1], str(mode >> 1), "SCK back at CPOL")
+                    cs_low = [n for lv, n in bench.runs(CS) if lv == 0]
+                    self.assertEqual(len(cs_low), len(sent), "CS_N low once per word")
+                    # Every in-word SCK half-period (15 intervals per 8-bit word) is exact to a tick
+                    sck_edges = [t for t, _ in bench.ticks(SCK)]
+                    self.assertEqual(len(sck_edges), 16 * len(sent) + (mode >> 1))
+                    offset = mode >> 1                          # CPOL 1 has one startup idle-high edge
+                    for w in range(len(sent)):
+                        w_edges = sck_edges[offset + 16 * w:offset + 16 * (w + 1)]
+                        halves = [b - a for a, b in zip(w_edges, w_edges[1:])]
+                        self.assertEqual(halves, [half_ticks] * 15, f"word {w} SCK half-periods")
+                    self.assertEqual(sigrok_spi(bench, MOSI, SCK, CS, MISO, mode), (sent, reply), "sigrok")
 
 
 class SpiTargetTest(unittest.TestCase):
@@ -86,11 +98,10 @@ class SpiTargetTest(unittest.TestCase):
         self.assertEqual(master.received, [[0xA1], [0xA3]], "the cut word's answer is used up")
 
     def test_sweep(self):
-        """Random settings inside what spi_target.asm promises: SCK half periods of 14 to 40
-        clocks, the first edge 0 to 14 clocks after CS_N falls, CS_N high 2 to 40 clocks
-        between transfers, words of 1 to 16 bits rich in all 0s and all 1s, 1 to 5 a transfer.
-        Every word read, every answer on MISO, which settles within 9 clocks of the shift edge
-        (the master checks it from there). Measured: half periods of 10 clocks pass."""
+        """Random settings inside what spi_target.asm promises: SCK 0.625-1.78 MHz (half-periods
+        280-800 ns, 14-40 clocks at 50 MHz), first edge 0-280 ns after CS_N falls, CS_N high
+        40-800 ns between transfers, words of 1-16 bits rich in all 0s and all 1s, 1-5 a transfer.
+        Every word read, every answer on MISO settling within 180 ns (9 clocks) of the shift edge."""
         rnd = seeded(24)
         for trial in range(4):
             half, lead, gap, bits = rnd.randrange(14, 41), rnd.randrange(15), rnd.randrange(2, 41), rnd.randrange(1, 17)
@@ -98,7 +109,7 @@ class SpiTargetTest(unittest.TestCase):
             transfers = [[rnd.choice([0, ones, rnd.randrange(ones + 1)]) for _ in range(rnd.randrange(1, 6))]
                          for _ in range(3)]
             answers = [rnd.choice([0, ones, rnd.randrange(ones + 1)]) for _ in range(sum(map(len, transfers)))]
-            with self.subTest(trial=trial, half=half, lead=lead, gap=gap, bits=bits):
+            with self.subTest(trial=trial, rate_hz=CLOCK_HZ // (2 * half), lead=lead, gap=gap, bits=bits):
                 bench = Bench(pullups=1 << self.MISO)
                 bench.load(0, (HERE / "spi_target.asm").read_text(), push_thresh=bits & 15)
                 master = bench.add(SpiMaster(self.SCK, self.MOSI, self.MISO, self.CS, transfers, half=half,

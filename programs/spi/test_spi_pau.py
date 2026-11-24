@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""SPI target through the PAU's external bit clock, against the reference SPI master: transfers
-of several bytes both ways, answers from the TX FIFO and 0xFF when it is empty, MISO set up
-before every rising SCK edge (checked by the master), a byte cut by CS_N dropped. A program
-written after the ISA v3 revision. sigrok's SPI decoder reads the same bytes both ways."""
+"""SPI target through the PAU's external bit clock (timed inputs A/B on MOSI/SCK), against the
+reference SPI master: transfers of several bytes both ways, answers from the TX FIFO and 0xFF when
+empty, MISO set up before every rising SCK edge (checked by the master), a byte cut by CS_N
+dropped, no timed-input overrun. sigrok's SPI decoder reads the same bytes both ways."""
 import sys
 import unittest
 from pathlib import Path
@@ -36,6 +36,7 @@ class SpiPauTarget(unittest.TestCase):
         answers = [rng.randrange(256) for _ in range(12)]
         bench, master = self.run_target(transfers, answers)
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].overrun, "no timed-input overrun")
         self.assertEqual([w & 0xFF for w in bench.received[0]], sum(transfers, []), "MOSI")
         self.assertEqual(sum(master.received, []), answers + [0xFF] * 2, "MISO; 0xFF once out")
         self.assertEqual(sigrok_spi(bench, MOSI, SCK, CS, MISO),
@@ -46,6 +47,7 @@ class SpiPauTarget(unittest.TestCase):
         self.assertEqual([w & 0xFF for w in bench.received[0]], [0x12, 0x34], "the cut byte dropped")
         self.assertEqual(master.received, [[0x55], [0x77]], "its answer used up")
         self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].overrun, "no timed-input overrun")
 
 
 if __name__ == "__main__":

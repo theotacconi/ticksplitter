@@ -1,28 +1,56 @@
 .program i2s_out
-; I2S master, 16-bit stereo, Philips format: BCLK, LRCLK (low = left) and SDOUT to a codec's
-; DAC; its peer runs i2s_in in lockstep to read the codec's ADC. 2 strobes a BCLK period.
-; TX FIFO: samples, left then right, one a word. It never stalls: an empty FIFO sends 0
-; (silence) and BCLK keeps running.
-.side_set 2              ; bit 0 BCLK, bit 1 LRCLK
-.sideset_pins 1          ; BCLK = 1, LRCLK = 2
-.out_pins 0              ; SDOUT
-.set_pins 0 3
+; I2S master, 16-bit stereo, Philips format: BCLK, LRCLK (low = left) and SDOUT to a codec's DAC;
+; peer SM runs i2s_in on the shared timebase to read the codec's ADC.
+; Pins: SDOUT = 0 (out_base), BCLK = 1 (set_base), LRCLK = 2 (set_base + 1). PIN_MASK: 0, 1, 2.
+; Timed outputs on BCLK and LRCLK place every clock and frame edge to a tick.
+; Parameters: .unit 0 (1 tick = 78.125 ps at 50 MHz), Y = BCLK half-period H in ticks (default
+;   4167 ticks -> 48 kHz stereo at 50 MHz, 80 ppm; supports H >= 768 ticks / 3 clocks).
+; TX FIFO: samples left then right, one word each. Never stalls: an empty FIFO sends 0 (silence)
+; while BCLK and LRCLK keep running without drift.
+.out_pins 0                 ; SDOUT
+.set_pins 1 2               ; bit 0 = BCLK, bit 1 = LRCLK
 .pin_mask 0, 1, 2
+.timed_out 1, 2             ; tick-exact BCLK and LRCLK
 .shift_out left
-.pull_thresh 15          ; !osre: 15 bits out, the LSB comes after the loop
+.pull_thresh 15             ; !osre: 15 bits out, LSB comes after the loop
+.unit 0
+.y 4167                     ; BCLK half-period H (48 kHz stereo at 50 MHz: 80 ppm)
 
-    set pindirs, 7   side 0b10   ; LRCLK high: an empty right word ends
-    nop              side 0b11
-    nop              side 0b00   ; its LSB; LRCLK low: left next
+    set x, 7
+    mov pindirs, x          ; SDOUT, BCLK, LRCLK outputs
+    set x, 0                ; silence word when TX FIFO is empty
+    time now + y            ; T = T_0 (exact shared origin with i2s_in)
+    set pins, 0b10 @t       ; LRCLK high, BCLK low: end of dummy right word
+    time + y
+    set pins, 0b11 @t       ; BCLK high (codec records LRCLK = 1)
+    time + y
+    set pins, 0b00 @t       ; LRCLK low, BCLK low (left next)
+    time + y
 .wrap_target
-    pull noblock     side 0b01   ; left sample (X = 0 when the FIFO is empty)
+    pull noblock            ; left sample (or X = 0 silence)
+    set pins, 0b01 @t       ; BCLK high (codec sees LRCLK 1->0, arms left)
+    time + y
 left:
-    out pins, 1      side 0b00   ; data changes with BCLK low
-    jmp !osre, left  side 0b01
-    out pins, 1      side 0b10   ; LSB; LRCLK high one bit before the right MSB
-    pull noblock     side 0b11
+    out pins, 1 @t          ; data changes on BCLK falling edge
+    set pins, 0b00 @t
+    time + y
+    set pins, 0b01 @t       ; BCLK rising edge: codec samples SDOUT
+    time + y
+    jmp !osre, left
+    out pins, 1 @t          ; left LSB; LRCLK rises one BCLK before right MSB
+    set pins, 0b10 @t
+    time + y
+    pull noblock            ; right sample (or X = 0 silence)
+    set pins, 0b11 @t       ; codec samples left LSB, sees LRCLK 0->1, arms right
+    time + y
 right:
-    out pins, 1      side 0b10
-    jmp !osre, right side 0b11
-    out pins, 1      side 0b00   ; LSB; LRCLK low: left next
+    out pins, 1 @t
+    set pins, 0b10 @t
+    time + y
+    set pins, 0b11 @t
+    time + y
+    jmp !osre, right
+    out pins, 1 @t          ; right LSB; LRCLK falls one BCLK before left MSB
+    set pins, 0b00 @t
+    time + y
 .wrap
