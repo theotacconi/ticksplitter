@@ -1,14 +1,19 @@
-"""chip_lockstep.py - the whole chip core (src/openpio.v: SMs, FIFOs, pins, host registers)
-against sim/model/chip.py, every clock, through Verilator (vsim.py).
+"""chip_lockstep.py - the whole chip core (src/ticksplitter.v: SMs, FIFOs, time, timed inputs'
+calibration, pins and timed outputs, host registers) against sim/model/chip.py, every clock,
+through Verilator (vsim.py).
 
-LockstepChip is a chip.Chip that clocks the RTL beside the model: every clock compares the pads,
-HOST_IRQ and the word a host access reads (REG_RD, RX_POP, IMEM_RD), and every few clocks every
-register of every SM and of the chip. The IMEMs and FIFO SRAMs are Python lists behind the RTL's
-memory ports, with the macros' timing (a read's word a clock later, a write holds the output).
-Anything that drives a Chip drives it: host.Host, test/shared/bench.Bench.
+LockstepChip is a chip.Chip that clocks the RTL beside the model: every clock compares the pads
+(as each clock's edges leave them), the timed outputs' launches (placer enables, pins and tap
+counts), HOST_IRQ and the word a host access reads (REG_RD, RX_POP, IMEM_RD), and every few clocks
+every register of every SM and of the chip. Around the core, as the top level puts it: the IMEMs
+and FIFO SRAMs are Python lists behind its memory ports, with the macros' timing (a read's word a
+clock later, a write holds the output); the timed inputs' front ends (src/tick_in.v) are the
+model's captures, formatted as tick_in.v outputs them for each channel's pin, and the reference
+line's codes. Anything that drives a Chip drives it: host.Host, test/shared/bench.Bench.
 
-The fuzz loads random programs and configurations into both SMs and runs random host traffic
-(register writes and reads, FIFO words, IMEM reads, CTRL with EN, RESET and STEP) and pins:
+The fuzz loads random programs and configurations into both SMs (sm_fuzz.py's) and runs random
+host traffic (register writes and reads, FIFO words, IMEM reads, CTRL with EN, RESET and STEP,
+TICK_CFG, PIN_INV, NOW) and pins with edges anywhere in the clock:
 
     python3 test/lockstep/chip_lockstep.py [--seed N] [--runs N] [--cycles N]
 """
@@ -23,14 +28,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sim" / "model"))
 from vsim import VSim                                                   # noqa: E402
 
-from asm import IMEM_WORDS, PAU_CODES, AssemblerError, assemble  # noqa: E402
-from chip import (CLKDIV, COUNTS, CTRL, GPIO, IRQ, ISR, OP_IMEM_RD, OP_IMEM_WR, OP_REG_RD,  # noqa: E402
-                  OP_REG_WR, OP_RX_POP, OP_TX_PUSH, OSR, PADS_BIDIR, PAU_MODE_BITS, TT_PADS, FIFO_SPLIT,
-                  PAU_CFG, PAU_CODE, X, Y, Chip)
+from asm import IMEM_WORDS, Program                                     # noqa: E402
+from chip import (CLK_TICKS, COUNTS, CTRL, GPIO, IRQ, ISR, NOW_HI, NOW_LO, OP_IMEM_RD,  # noqa: E402
+                  OP_IMEM_WR, OP_REG_RD, OP_REG_WR, OP_RX_POP, OP_TX_PUSH, OSR, PADS_BIDIR,
+                  PIN_INV, TICK_CFG, TT_PADS, FIFO_SPLIT, PAU_CFG, PAU_CODE, X, Y, Chip, placer_taps)
+from emu import pad_outputs                                             # noqa: E402
 from host import Host                                                   # noqa: E402
+from sm_fuzz import random_sm, random_word                              # noqa: E402
 
-SOURCES = ["pau.v", "openpio_sm.v", "fifo.v", "openpio.v"]
-CHIP_REGS = list(range(0x20, 0x2A))
+SOURCES = ["pau.v", "ts_sm.v", "fifo.v", "ticksplitter.v"]
+SM_REGS = [*range(0x20), *range(0x30, 0x3C)]
+CHIP_REGS = [a for a in range(0x20, 0x30) if a != NOW_LO]     # NOW_LO: a read snapshots NOW_HI
 
 
 class Mismatch(AssertionError):
@@ -46,7 +54,7 @@ class LockstepChip(Chip):
                  pads: tuple[int, int, int] = TT_PADS) -> None:
         super().__init__(n_sm, fifo_depth, spi_word_clocks, pads)
         assert pads == TT_PADS, "the RTL core is built with the Tiny Tapeout pads"
-        self.rtl = VSim(SOURCES, "openpio", {"N_SM": n_sm})
+        self.rtl = VSim(SOURCES, "ticksplitter", {"N_SM": n_sm})
         self.imem = [[0] * IMEM_WORDS for _ in range(n_sm)]
         self.ram = [[0] * 256 for _ in range(n_sm)]
         self.im_out = [0] * n_sm
@@ -54,11 +62,13 @@ class LockstepChip(Chip):
         self.imem_due: int | None = None         # an IMEM_RD's word, due on the RTL next clock
         self.model_only = False
         r = self.rtl
-        for k in ("h_valid", "h_op", "h_sm", "h_addr", "h_wdata", "pin_in", "imem_rdata", "ram_rdata"):
+        for k in ("h_valid", "h_op", "h_sm", "h_addr", "h_wdata", "pin_in", "imem_rdata", "ram_rdata",
+                  "tk_ev", "tk_k0", "tk_k1", "tk_lvl", "ref_k0", "ref_k1"):
             r[k] = 0
         r["rst_n"] = 0
         r.tick()
         r["rst_n"] = 1
+        self.tk_level = [0] * 16                 # each pin's level, as its front end last saw it
 
     # ------------------------------------------------------------------ the clock
 
@@ -71,8 +81,42 @@ class LockstepChip(Chip):
     def host(self, op: int, n: int, addr: int = 0, word: int = 0) -> int:
         return self._clock((op, n, addr, word))
 
+    def _front_ends(self) -> None:
+        """The front ends' codes at this clock's start: the halves of the clock before, which
+        the model delivered for the next clock at the end of its step."""
+        r, n_ch = self.rtl, 2 * len(self.sms)
+        due = self.now                           # the model has stepped: its now is the next clock
+        by_pin: dict[int, list] = {}
+        for bank, pin, close, k, level in self.delivered:
+            assert close == (due - 2 * CLK_TICKS + 128 * bank) & 0xFFFFFFFF, "front-end timing"
+            by_pin.setdefault(pin, []).append((bank, k, level))
+        sel = r["tk_pin"]
+        ev = k0 = k1 = lvl = 0
+        for c in range(n_ch):
+            on, pin = sel >> (5 * c + 4) & 1, sel >> 5 * c & 15
+            for bank, k, level in sorted(by_pin.get(pin, [])) if on else ():
+                ev |= 1 << (2 * c + bank)
+                if bank:
+                    k1 |= k << 8 * c
+                else:
+                    k0 |= k << 8 * c
+                self.tk_level[pin] = level
+            lvl |= self.tk_level[pin] << c
+        r["tk_ev"], r["tk_k0"], r["tk_k1"], r["tk_lvl"] = ev, k0, k1, lvl
+        r["ref_k0"] = r["ref_k1"] = self.ref_code
+
     def _clock(self, access: tuple[int, int, int, int] | None) -> int:
         r, n_sm = self.rtl, len(self.sms)
+        # the model first: the front ends' codes come from its captures of this clock
+        self.inv_before = self.bus.inv_mask      # PIN_INV during the clock (a write lands after)
+        if access is None:
+            value = None
+            super().step()
+        else:
+            self.model_only = True
+            value = super().host(*access)
+            self.model_only = False
+
         r["pin_in"] = self.pin_in
         r["imem_rdata"] = sum(w << 16 * i for i, w in enumerate(self.im_out))
         r["ram_rdata"] = sum(w << 16 * i for i, w in enumerate(self.ram_out))
@@ -80,6 +124,7 @@ class LockstepChip(Chip):
         if access is not None:
             op, n, addr, word = access
             r["h_op"], r["h_sm"], r["h_addr"], r["h_wdata"] = op, n, addr, word
+        self._front_ends()
         r.eval()
         if self.imem_due is not None:
             self._check("IMEM_RD word", r["h_imem_rdata"], self.imem_due)
@@ -88,14 +133,6 @@ class LockstepChip(Chip):
         im_addr, im_we, im_wdata = r["imem_addr"], r["imem_we"], r["imem_wdata"]
         ram = [(r["ram_addr"] >> 8 * i & 0xFF, r["ram_we"] >> i & 1, r["ram_re"] >> i & 1,
                 r["ram_wdata"] >> 16 * i & 0xFFFF) for i in range(n_sm)]
-
-        if access is None:
-            value = None
-            super().step()
-        else:
-            self.model_only = True
-            value = super().host(*access)
-            self.model_only = False
         r.tick()
         for i in range(n_sm):
             a = im_addr >> 8 * i & 0xFF
@@ -117,13 +154,40 @@ class LockstepChip(Chip):
                 self.imem_due = value
         r["h_valid"] = 0
         r.eval()
-        out, oe = self.pins
+        out, oe = self._pads_after()
         self._check("pads", r["pin_out"], out)
         self._check("pad enables", r["pin_oe"], oe)
         self._check("HOST_IRQ", r["host_irq"], self.host_irq)
+        self._check_placers()
         if self.cycle % self.sweep_every == 0:
             self.compare_registers()
         return value
+
+    def _pads_after(self) -> tuple[int, int]:
+        """The pads after this clock's edges (a timed output's after its delay), with GPIO and
+        PIN_INV as the clock left them."""
+        out = self.bus.out
+        for sm in self.sms:
+            out = sm.apply_pau_override(out)
+        return pad_outputs(out, self.bus.dirs, self.bus.od_mask, self.pads_out, self.pads_bidir,
+                           self.bus.inv_mask)
+
+    def _check_placers(self) -> None:
+        """The timed outputs in use, and each one's taps for the edge it launched."""
+        r = self.rtl
+        en, pins, taps = r["pl_en"], r["pl_pin"], r["pl_n"]
+        rtl = {pins >> 4 * p & 15 for p in range(2 * len(self.sms)) if en >> p & 1}
+        model = set().union(*(sm._timed_out_pins() for sm in self.sms))
+        self._check("timed outputs", sorted(rtl), sorted(model))
+        for p in range(2 * len(self.sms)):
+            if en >> p & 1:
+                pin = pins >> 4 * p & 15
+                d, level = self.launches.get(pin, (0, 0))
+                if level is None:                        # a PAU releasing the pin: the latch's
+                    level = self.bus.out >> pin & 1
+                ref = self.ref_rise if level ^ self.inv_before >> pin & 1 else self.ref_fall
+                self._check(f"placer {p} taps (pin {pin}, delay {d})", taps >> 9 * p & 0x1FF,
+                            placer_taps(d, ref))
 
     # ------------------------------------------------------------------ comparisons
 
@@ -136,81 +200,40 @@ class LockstepChip(Chip):
 
     def compare_registers(self) -> None:
         for n in range(len(self.sms)):
-            for addr in [*range(0x20), PAU_CODE, PAU_CFG, FIFO_SPLIT]:
+            for addr in SM_REGS:
                 self._check(f"SM {n} register {addr:#04x}", self.peek(n, addr), self.reg_read(n, addr))
         for addr in CHIP_REGS:
             self._check(f"chip register {addr:#04x}", self.peek(0, addr), self.reg_read(0, addr))
 
-    def _check(self, what: str, rtl: int, model: int) -> None:
+    def _check(self, what: str, rtl, model) -> None:
         if rtl != model:
-            raise Mismatch(f"clock {self.cycle}: {what}: rtl={rtl:#x} model={model:#x}")
+            fmt = (lambda v: f"{v:#x}") if isinstance(rtl, int) else str
+            raise Mismatch(f"clock {self.cycle}: {what}: rtl={fmt(rtl)} model={fmt(model)}")
 
 
 # ---------------------------------------------------------------------- fuzz
 
-def random_source(rng: random.Random) -> str:
-    """A random program in assembler: PAU traffic, FIFOs, peer IRQs, pins, waits; at times with
-    a side-set (on pins or pin directions) and the rarer forms the RTL's coverage found no bench
-    reaching (test/lockstep/coverage.py): OUT PINDIRS, PULL IFEMPTY, timed WAITs and their
-    timeout of 0, SET DLYMUL 0 and PAU_BAUD, the reserved JMP condition (FAR, a NOP)."""
-    side = rng.random() < .25
-    lines = [f".side_set 1 opt{rng.choice(['', ' pindirs'])}"] if side else []
-    for _ in range(rng.randrange(6, 30)):
-        k = rng.random()
-        n = rng.randrange(1, 17)
-        if rng.random() < .15:
-            lines.append(rng.choice([
-                f"out pindirs, {n}",
-                f"pull ifempty {rng.choice(['block', 'noblock'])}",
-                f"set timeout_val, {rng.choice([0, 1, rng.randrange(32)])}",
-                f"wait {rng.randrange(2)} {rng.choice(['irq', 'gpio', 'pau'])} {rng.randrange(8)} timeout",
-                f"set dlymul, {rng.choice([0, 1, rng.randrange(32)])}",
-                f"set pau_baud, {rng.randrange(32)}",
-                f".word {0x20 | rng.randrange(32):#06x}",
-                f"nop side {rng.randrange(2)}" if side else "nop"]))
-            continue
-        lines.append(
-            f"out pins, {n} auto" if k < .1 else
-            f"in pins, {n} auto" if k < .2 else
-            f"pull {rng.choice(['block', 'noblock'])}" if k < .27 else
-            f"push {rng.choice(['block', 'noblock'])}" if k < .34 else
-            f"irq {rng.choice(['', 'clear ', 'wait '])}{rng.choice(['', 'peer '])}{rng.randrange(8)}" if k < .44 else
-            f"wait {rng.randrange(2)} {rng.choice(['peer_irq', 'irq', 'gpio', 'pau'])} {rng.randrange(8)}" if k < .5 else
-            f"set pau_ctl, {rng.choice(['tx', 'rx', 'tx|rx', 'tx|rx|stuff|crc', 'rx|crc'])}" if k < .56 else
-            f"set pins, {rng.randrange(32)}" if k < .62 else
-            f"set pindirs, {rng.randrange(32)}" if k < .66 else
-            f"mov x, {rng.choice(['status', 'pins', 'isr', 'osr', 'y'])}" if k < .72 else
-            f"jmp x--, {rng.randrange(4)}" if k < .78 else
-            "in time, 16 auto" if k < .82 else
-            f"out x, {n}" if k < .86 else
-            f"set x, {rng.randrange(32)} [{rng.randrange(4)}]" if k < .9 else
-            "pau crc_append" if k < .93 else
-            f"pau crc_feed {n}" if k < .96 else
-            "nop")
-    return "\n".join(lines)
-
-
 def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random) -> None:
-    while True:
-        k = rng.random()
-        src = ("in time, 16 auto" if k < .15 else        # a word a strobe into the RX FIFO
-               "out x, 16 auto" if k < .3 else           # and out of the TX FIFO
-               random_source(rng))
-        try:
-            prog = assemble(src)
-            break
-        except AssemblerError:                           # more than 4 conditions: again
-            pass
-    host.load(n, prog, clkdiv_int=rng.choice([1, 1, 2, 3]), sideset_base=rng.randrange(16), clkdiv_frac=rng.choice([0, 0, rng.randrange(256)]),
-              in_base=rng.randrange(16), out_base=rng.randrange(16), set_base=rng.randrange(16),
-              shift_in_right=rng.random() < .5, shift_out_right=rng.random() < .5,
-              push_thresh=rng.randrange(16), pull_thresh=rng.randrange(16),
-              pau_mode=rng.randrange(1 << 16) & PAU_MODE_BITS,
-              pau_code=rng.choice([*PAU_CODES.values(), rng.randrange(1 << 16)]),
-              pau_cfg=rng.randrange(1, 4) | rng.randrange(4) << 5,
-              fifo_split=rng.choice([0, 0, 1, 31, rng.randrange(32)]),
-              crc_cfg=rng.randrange(128), crc_poly=rng.randrange(1 << 32),
-              open_drain_mask=rng.randrange(256) & host.read(0, PADS_BIDIR)[0] if rng.random() < .3 else 0)
+    """A random program and configuration (sm_fuzz.py's) into SM n."""
+    size = rng.choice([32, 64, 64, IMEM_WORDS])          # short loads: more clocks running
+    sm, irq_mask = random_sm(rng, pau=False, size=size)
+    fields = ("wrap_bottom", "wrap_top", "in_base", "out_base", "set_base", "set_count", "pin_mask",
+              "shift_in_right", "shift_out_right", "push_thresh", "pull_thresh", "pau_mode",
+              "pau_code", "pau_cfg", "crc_cfg", "crc_poly", "crc_res", "unit", "tick_pins",
+              "out_timed")
+    cfg = {f: getattr(sm, f) for f in fields}
+    cfg.update(cond_cfg=tuple(sm.cond_cfg), pau_half=sm.H, fifo_split=sm.fifo_split_cfg, start=sm.pc)
+    if rng.random() < .3:                                # a square wave on a timed output
+        size = 4
+        sm.memory[:size] = [1 << 13 | 7 << 10 | 1 << 9 | rng.randrange(150, 512),   # time step S
+                            1 << 13 | 2 << 10 | 1 << 9 | rng.randrange(512),        # time now + d
+                            7 << 13 | 3 << 11 | 1, 7 << 13 | 3 << 11]               # set pins @t+
+        cfg.update(wrap_bottom=2, wrap_top=3, start=0, unit=rng.randrange(3), set_count=1,
+                   pin_mask=0xFFFF, out_timed=16 | sm.set_base | rng.randrange(1 << 13) & 0x1F00)
+    bidir = host.read(0, PADS_BIDIR)[0]
+    host.load(n, Program(sm.memory[:size], **cfg),
+              open_drain_mask=rng.randrange(256) & bidir if rng.random() < .3 else 0,
+              pin_inv=rng.randrange(1 << 16) if rng.random() < .3 else 0)
 
 
 def run(seed: int, cycles: int) -> None:
@@ -225,20 +248,21 @@ def run(seed: int, cycles: int) -> None:
     while chip.cycle < cycles:
         k = rng.random()
         n = rng.randrange(len(chip.sms))
-        if k < .25:                                      # bursts fill the SRAM rings
+        if k < .2:                                       # bursts fill the SRAM rings
             for _ in range(rng.choice([1, 1, rng.randrange(2, 150)])):
                 chip.host(OP_TX_PUSH, n, 0, rng.randrange(1 << 16))
-        elif k < .25 + pop:
+        elif k < .2 + pop:
             for _ in range(rng.choice([1, 1, rng.randrange(2, 150)])):
                 chip.host(OP_RX_POP, n)
         elif k < .45:
             chip.step(rng.randrange(1, 8))
         elif k < .5:
-            chip.host(OP_REG_RD, n, rng.choice([rng.randrange(0x2A), rng.randrange(0x30, 0x40)]))
+            chip.host(OP_REG_RD, n, rng.choice([rng.randrange(0x30), rng.randrange(0x30, 0x40),
+                                                NOW_LO, NOW_HI]))
         elif k < .53:
             chip.host(OP_REG_WR, n, IRQ, rng.randrange(1 << 16))
-        elif k < .535:                                   # X, Y, ISR, OSR, the shift counts,
-            addr = rng.choice([X, Y, ISR, OSR, COUNTS, CLKDIV])     # CLKDIV (0: 1)
+        elif k < .535:                                   # X, Y, ISR, OSR, the shift counts
+            addr = rng.choice([X, Y, ISR, OSR, COUNTS])
             chip.host(OP_REG_WR, n, addr, rng.choice([0, rng.randrange(1 << 16)]))
         elif k < .55:
             reset = rng.randrange(4) if rng.random() < .3 else 0
@@ -246,17 +270,24 @@ def run(seed: int, cycles: int) -> None:
             chip.host(OP_REG_WR, 0, CTRL, rng.randrange(4) | reset << 4 | step << 8)
         elif k < .56 and not chip.stepping >> n & 1:      # not the port of a stepping SM
             chip.host(OP_IMEM_RD, n, rng.randrange(IMEM_WORDS))
-        elif k < .57:
+        elif k < .565:
             chip.host(OP_REG_WR, 0, GPIO, rng.randrange(256))
+        elif k < .57:
+            chip.host(OP_REG_WR, 0, rng.choice([TICK_CFG, PIN_INV]), rng.randrange(1 << 16))
         elif k < .58 and not (chip.en | chip.stepping) >> n & 1:
             addr = rng.randrange(IMEM_WORDS)
             if not (chip.sms[n].stalled and addr == chip.sms[n].pc):   # ISA.md, Constraints
-                chip.host(OP_IMEM_WR, n, addr, rng.randrange(1 << 16))
+                chip.host(OP_IMEM_WR, n, addr, random_word(rng, pau=False))
                 chip.step()                              # a clock before the SM can fetch it
         else:
             chip.step(rng.randrange(1, 8))
-        if rng.random() < .2:
-            chip.pin_in ^= 1 << rng.randrange(16)
+        if rng.random() < .3:                            # an edge, at a random instant (or at
+            tick = [sm.tick_pins >> s & 15 for sm in chip.sms for s in (0, 8)]   # the clock edge)
+            p = rng.choice(tick) if rng.random() < .7 else rng.randrange(16)    # in the next clock
+            chip.pin_in ^= 1 << p
+            if rng.random() < .7:
+                chip.edges_in.append(((chip.now - rng.randrange(256)) & 0xFFFFFFFF, p,
+                                      chip.pin_in >> p & 1))
         if loop:
             chip.pin_in = chip.pin_in & ~0xFF | chip.pins[0] & 0xFF
 

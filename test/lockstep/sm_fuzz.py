@@ -1,17 +1,18 @@
-"""Random-program lockstep of one state machine: src/openpio_sm.v (with src/pau.v) against
+"""Random-program lockstep of one state machine: src/ts_sm.v (with src/pau.v) against
 sim/model/emu.py's StateMachine, compared every clock.
 
-Random configurations (written through the host registers, as HOST.md) and programs: 256
-random instruction words (four pages) from a random PC, or (half of them) a loop of PAU work, in a
-random page (OUT and IN through the PAU with
-autopull and autopush, CRC append and feed, PAU_CTL changes, waits on PAU status) with the TX pin
-looped back to the RX pin, so the line codes, stuffing, monitor and CRC run on real traffic.
-Between clocks random input pins (sometimes the PAU TX pin looped back to
-its RX pin), TX FIFO words, RX FIFO reads, the peer's IRQ flags, host IRQ writes. Each clock
-compares the FIFO handshakes, the pin writes, the peer flag writes and the state; every few
-clocks every host register.
+Random configurations (written through the host registers, as HOST.md) and 256 random
+instruction words from a random PC, biased to the time unit: short durations, the timed-write
+queue, `@t` and `@t+`, events and waits on them. Between clocks: random input pins, timed-input
+events on both channels (handed to the RTL the clock before they are due, as the chip does), TX
+FIFO words, RX FIFO reads, the peer's IRQ flags, host IRQ writes. Each clock compares the FIFO
+handshakes, the latch writes, the timed outputs' edges and delays, the peer flag writes and the
+state; every few clocks every host register.
 
-    python3 test/lockstep/sm_fuzz.py [--seed N] [--programs N] [--cycles N]
+    python3 test/lockstep/sm_fuzz.py [--seed N] [--programs N] [--cycles N] [--pau]
+
+--pau lets the programs use the PAU (SET PAU_CTL and the PAU actions); without it they become
+NOPs (while src/pau.v is an idle stub).
 """
 from __future__ import annotations
 
@@ -22,99 +23,126 @@ import time
 from netlist import Core, Netlist, build
 
 import chip
-from chip import (CLKDIV, CLKDIV_FRAC, COND_CFG, CRC_CFG, CRC_POLY_HI, CRC_POLY_LO, CRC_RES_HI,
-                  CRC_RES_LO, FIFO_LEVEL, FIFO_SPLIT, IRQ, IRQ_MASK, MISC, PAU_CFG, PAU_CODE, PAU_MODE, PIN_MASK,
-                  PC, PINBASE, SIDESET, WRAP, sm_register)
-from asm import IMEM_WORDS, PAGE_WORDS, PAU_CODES, PAU_STATUS_NAMES, assemble
+from chip import (COND_CFG, CRC_CFG, CRC_POLY_HI, CRC_POLY_LO, CRC_RES_HI, CRC_RES_LO, FIFO_LEVEL,
+                  FIFO_SPLIT, IRQ, IRQ_MASK, MISC, OUT_TIMED, PAU_CFG, PAU_CODE, PAU_HALF_HI,
+                  PAU_HALF_LO, PAU_MODE, PC, PIN_MASK, PINBASE, TICK_PINS, UNIT, WRAP, sm_register)
+from asm import IMEM_WORDS, PAU_CODES
 from emu import StateMachine
 
-SOURCES = ["pau.v", "openpio_sm.v"]
-CONFIG_REGS = [WRAP, SIDESET, PINBASE, PIN_MASK, MISC, CLKDIV, CLKDIV_FRAC, PAU_MODE, CRC_CFG,
-               CRC_POLY_LO, CRC_POLY_HI, CRC_RES_LO, CRC_RES_HI, IRQ_MASK, PAU_CODE, PAU_CFG, FIFO_SPLIT]
+SOURCES = ["pau.v", "ts_sm.v"]
+CONFIG_REGS = [WRAP, PINBASE, PIN_MASK, MISC, PAU_MODE, CRC_CFG, CRC_POLY_LO, CRC_POLY_HI,
+               CRC_RES_LO, CRC_RES_HI, IRQ_MASK, PAU_CODE, PAU_CFG, FIFO_SPLIT, UNIT, TICK_PINS,
+               OUT_TIMED, PAU_HALF_LO, PAU_HALF_HI]
 FIFO_DEPTH = 4
+NOP = 0xC080                                            # FLUSH with nothing to flush
 
 
 def bits(flags) -> int:
     return sum(1 << i for i, f in enumerate(flags) if f)
 
 
-def random_word(rng: random.Random) -> int:
-    op = rng.choices(range(8), weights=[3, 2, 3, 3, 3, 2, 4, 4])[0]
+def random_word(rng: random.Random, pau: bool) -> int:
+    op = rng.choices(range(8), weights=[3, 5, 3, 4, 2, 4, 3, 4])[0]
     w = op << 13 | rng.randrange(1 << 13)
-    if rng.random() < .6:
-        w &= ~(0x1F << 8)                               # no delay / side-set
-    if op == 6 and w >> 6 & 3 == 3 and rng.random() < .5:
-        w &= ~0xF if w >> 4 & 3 != 3 else ~0            # mostly valid PAU actions
-    if op == 7 and w >> 5 & 7 == 6:
-        w = w & ~0x1F | rng.randrange(1, 4)             # SET PAU_BAUD: fast
-    if op == 7 and w >> 5 & 7 == 4 and rng.random() < .8:
-        w = w & ~0x1F | rng.randrange(3)                # SET DLYMUL: small
+    if op == 1 and rng.random() < .8:                   # TIME: mostly an immediate, from now,
+        top = rng.choices([0, 1, 2, 3, 4, 5, 6, 7], weights=[4, 1, 4, 2, 2, 1, 2, 2])[0]
+        w = 1 << 13 | top << 10 | 1 << 9 | rng.choice([rng.randrange(8), rng.randrange(64),
+                                                        rng.randrange(64, 512), rng.randrange(512)])
+        if top == 6:                                    # measure: valid
+            w = w & ~0x3FF | rng.randrange(2) << 7 | rng.randrange(2) << 3
+    if op in (2, 3, 7) and rng.random() < .6:            # IN / OUT / SET: valid, often @t, @t+
+        at, plus = rng.random() < .5, rng.random() < .5
+        w = w & ~0x1F00 | at << 12 | (at and plus) << 11 | (rng.randrange(5) << 8 if op == 7 else 0)
+        if op == 2 and at:
+            w &= ~0xE0                                  # IN PINS @t
+        if op == 3 and at:
+            w = w & ~0xE0 | rng.randrange(2) << 5       # OUT PINS / PINDIRS @t
+        if op == 7 and at and w >> 8 & 7 in (2, 3):
+            w &= ~0x1800                                # SET x / y: no @t
+    if op == 5 and rng.random() < .7:                   # WAIT: valid until, event, condition
+        k = rng.randrange(3)
+        u = rng.random() < .5
+        if k == 0:
+            w = 5 << 13
+        elif k == 1:
+            ch, aft = rng.randrange(3), rng.random() < .4
+            w = 5 << 13 | (u and not aft) << 12 | 1 << 10 | ch << 8 | aft << 7
+        else:
+            w = 5 << 13 | u << 12 | 2 << 10 | (w & 0x83)
+    if op == 6 and w >> 6 & 3 == 2 and rng.random() < .5:
+        w &= ~0x1F38                                    # FLUSH: valid
+    if not pau and ((op == 6 and w >> 6 & 3 == 3) or (op == 7 and w >> 8 & 7 == 4)):
+        return NOP
     return w
 
 
-def pau_program(rng: random.Random) -> list[int]:
-    """A loop of PAU traffic: TX and RX on, data from the TX FIFO, received bits to the RX FIFO."""
-    def flags(tx_rx: bool) -> str:
-        f = [k for k in ("stuff", "crc", "monitor") if rng.random() < .5]
-        return "|".join((["tx", "rx"] if tx_rx or rng.random() < .7 else [rng.choice(["tx", "rx"])]) + f)
-    body = [f"out pins, {rng.choice([8, 16])} auto"]          # traffic first: RX waits for it
-    for _ in range(rng.randrange(4, 16)):
+def timed_loop(rng: random.Random, pau: bool) -> list[int]:
+    """A loop of time work: T from now or the last event, timed writes on a cadence (often on
+    the timed outputs), samples at T, waits for T and for events, measures, random words."""
+    time_ = lambda top, d: 1 << 13 | top << 10 | 1 << 9 | d                    # noqa: E731
+    lead = lambda: rng.choice([1, rng.randrange(1, 64), rng.randrange(64, 512)])  # noqa: E731
+    body = [time_(7, lead()), time_(2, lead())]                     # S, then T = now + d
+    for _ in range(rng.randrange(4, 24)):
         k = rng.random()
-        n = rng.choice([1, 2, 3, 5, 8, 16, rng.randrange(1, 17)])
-        dly = f" [{rng.randrange(4)}]" if rng.random() < .2 else ""
+        at, plus = rng.random() < .85, rng.random() < .6
         body.append(
-            f"out pins, {n} auto{dly}" if k < .3 else
-            f"in pins, {rng.randrange(1, 5)} auto{dly}" if k < .55 else
-            "pau crc_append" if k < .62 else
-            f"pau crc_feed {n}" if k < .67 else
-            "pau crc_reset" if k < .72 else
-            f"set pau_ctl, {flags(False)}" if k < .8 else
-            f"set pau_baud, {rng.randrange(1, 5)}" if k < .83 else
-            f"wait 1 pau {rng.choice(['tx_idle', 'tx_ready', 'rx_ready'])}" if k < .86 else
-            f"jmp pau {rng.choice(list(PAU_STATUS_NAMES))}, 1" if k < .88 else
-            "pau tx_abort" if k < .9 else
-            "mov x, status\n    mov isr, x" if k < .95 else
-            f"nop [{rng.randrange(1, 8)}]")
-    src = f"set pau_ctl, {flags(True)}\n.wrap_target\n    " + "\n    ".join(body) + "\n.wrap\n"
-    return list(assemble(src))
+            7 << 13 | at << 12 | (at and plus) << 11 | rng.randrange(2) << 8 | rng.randrange(256)
+            if k < .3 else                                          # SET PINS / PINDIRS
+            3 << 13 | at << 12 | (at and plus) << 11 | (rng.random() < .2) << 5
+            | (rng.random() < .5) << 4 | rng.randrange(16) if k < .45 else   # OUT PINS / PINDIRS
+            2 << 13 | 1 << 12 | plus << 11 | (rng.random() < .5) << 4 | rng.randrange(16)
+            if k < .55 else                                         # IN PINS @t
+            time_(rng.choice([0, 0, 1, 2, 3, 4]), lead()) if k < .7 else
+            5 << 13 if k < .75 else                                 # WAIT until t
+            5 << 13 | 1 << 10 | rng.randrange(3) << 8 | (rng.random() < .3) << 7
+            | (rng.random() < .3) << 12 if k < .82 else             # WAIT event
+            1 << 13 | 6 << 10 | rng.randrange(2) << 7 | rng.randrange(2) << 3 if k < .86 else
+            0xC080 | rng.randrange(1, 8) if k < .88 else            # FLUSH
+            random_word(rng, pau))
+    for i, w in enumerate(body):                    # WAIT event with @t (u) and after t: no
+        if w >> 13 == 5 and w >> 12 & 1 and w >> 7 & 1:
+            body[i] = w & ~0x80
+    return body
 
 
-def random_sm(rng: random.Random) -> tuple[StateMachine, int]:
-    ss = rng.choice([0, 0, 1, 2, 3])
-    opt = ss > 0 and ss < 5 and rng.random() < .4
-    width = rng.choice([1, 5, 8, 15, 16, 32, rng.randrange(1, 33)])
-    pau = rng.random() < .5
-    base = PAGE_WORDS * rng.randrange(4)                 # a PAU program's page
-    if pau:
-        prog = pau_program(rng)
-        words = [0] * base + prog + [0] * (IMEM_WORDS - base - len(prog))
+def random_sm(rng: random.Random, pau: bool, size: int = IMEM_WORDS) -> tuple[StateMachine, int]:
+    """A random configuration and program in the first `size` words (NOPs after)."""
+    loop = timed_loop(rng, pau) if rng.random() < .6 else None
+    if loop:
+        loop = loop[:size]
+        base = rng.randrange(size - len(loop) + 1)
+        words = [NOP] * base + loop + [NOP] * (IMEM_WORDS - base - len(loop))
     else:
-        words = [random_word(rng) for _ in range(IMEM_WORDS)]
+        words = [random_word(rng, pau) for _ in range(size)] + [NOP] * (IMEM_WORDS - size)
+    width = rng.choice([1, 5, 8, 15, 16, 32, rng.randrange(1, 33)])
+    pin_mask = rng.choice([0xFFFF, 0xFFFF, rng.randrange(1 << 16)])
+    tpin = lambda: rng.randrange(16) | (rng.random() < .7) << 4      # noqa: E731
+    out_base, set_base = rng.randrange(16), rng.randrange(16)
+    near = lambda: rng.choice([out_base, set_base]) + rng.randrange(4) & 15 | 16   # noqa: E731
+    out_timed = (near() if rng.random() < .8 else tpin()) | (near() if rng.random() < .6 else tpin()) << 8
     sm = StateMachine(
         words, fifo_depth=FIFO_DEPTH,
-        side_set_count=ss, side_set_opt=opt, side_set_pindirs=rng.random() < .2,
-        clkdiv_int=rng.choice([1, 1, 1, 2, 3]), clkdiv_frac=rng.choice([0, 0, 0, rng.randrange(256)]),
-        in_base=rng.randrange(16), out_base=rng.randrange(16), set_base=rng.randrange(16),
-        set_count=rng.randrange(8), sideset_base=rng.randrange(16),
+        in_base=rng.randrange(16), out_base=out_base, set_base=set_base,
+        set_count=rng.randrange(8),
         cond_cfg=[rng.randrange(256) for _ in range(4)],
         push_thresh=rng.randrange(16), pull_thresh=rng.randrange(16),
         pau_mode=rng.randrange(1 << 16) & chip.PAU_MODE_BITS,
         pau_code=rng.choice([*PAU_CODES.values(), rng.randrange(1 << 16)]),
-        pau_cfg=rng.randrange(1, 4) | rng.randrange(4) << 5,
+        pau_cfg=rng.randrange(4), pau_half=rng.choice([256, 300, 1000, rng.randrange(256, 4096)]),
         crc_cfg=(width - 1) | rng.randrange(4) << 5, crc_poly=rng.randrange(1 << 32),
-        crc_res=rng.randrange(1 << 32), pin_mask=rng.choice([0xFFFF, rng.randrange(1 << 16)]))
-    if pau:
-        sm.pau_mode = sm.pau_mode & ~0xF00 | rng.randrange(1, 7) << 8     # stuffing often
-        sm.wrap_bottom, sm.wrap_top = base + 1, max(i for i, w in enumerate(words) if w)
-        sm.side_set_count = 0
-        sm.cond_cfg = list(chip.Chip().sms[0].cond_cfg)
+        crc_res=rng.randrange(1 << 32), pin_mask=pin_mask,
+        unit=rng.choice([0, 1, 2, 3, 3, 4, 4, 5, 8, rng.randrange(16)]),
+        tick_pins=tpin() | tpin() << 8, out_timed=out_timed)
+    if loop:
+        sm.set_count = rng.randrange(1, 8)
+        sm.wrap_bottom, sm.wrap_top = base + 2, base + len(loop) - 1
     else:
-        n = rng.randrange(8, IMEM_WORDS + 1)
+        n = rng.randrange(8, size + 1)
         sm.wrap_bottom = rng.randrange(n)
         sm.wrap_top = rng.randrange(sm.wrap_bottom, n)
     sm.shift_in_right, sm.shift_out_right = rng.random() < .5, rng.random() < .5
     sm.fifo_split_cfg = rng.randrange(32)
-    sm.reset(base if pau else rng.randrange(IMEM_WORDS))     # the host presets PC
+    sm.reset(base if loop else rng.randrange(size))     # the host presets PC
     return sm, rng.choice([0xFF, rng.randrange(1 << 10)])
 
 
@@ -125,9 +153,10 @@ class Bench:
         self.c = c = Core(net)
         self.sm, self.irq_mask = sm, irq_mask
         self.instr = 0
-        for k in ("en", "run", "reset", "h_we", "h_addr", "h_wdata", "gpio_in", "latch_out",
-                  "latch_dir", "tx_empty", "tx_data", "rx_full", "tx_fifo_empty", "rx_fifo_full",
-                  "peer_irq", "in_we", "in_idx", "in_val"):
+        for k in ("en", "run", "reset", "rcv", "now", "now_n", "h_we", "h_addr", "h_wdata", "gpio_in",
+                  "latch_out", "latch_dir", "tout_lost", "ev_v", "ev_t", "ev_l", "tx_empty",
+                  "tx_data", "rx_full", "tx_fifo_empty", "rx_fifo_full", "peer_irq", "in_we",
+                  "in_idx", "in_val"):
             c.set(k, 0)
         c.set("rst_n", 0)
         self.clock()
@@ -144,8 +173,8 @@ class Bench:
         self.host(PC, sm.pc)                             # stopped: PC preset
         self.clock()
         self.host(None)
-        c.set("en", 1)
-        c.set("run", 1)
+        for k in ("en", "run", "rcv"):
+            c.set(k, 1)
 
     def host(self, addr: int | None, word: int = 0) -> None:
         self.c.set("h_we", addr is not None)
@@ -162,6 +191,8 @@ class Bench:
     def inputs(self) -> None:
         """The inputs from the model's state now: the start of the next clock."""
         c, sm = self.c, self.sm
+        c.set("now", sm.now >> 8)
+        c.set("now_n", (sm.now >> 8) + 1 & 0xFFFFFF)
         c.set("gpio_in", sm.gpio_in)
         c.set("latch_out", sm.bus.out)
         c.set("latch_dir", sm.bus.dirs)
@@ -172,10 +203,35 @@ class Bench:
         c.set("rx_fifo_full", sm.rx_level >= sm.rx_capacity)
         c.set("peer_irq", bits(sm.peer_irq_flags))
 
+    def events(self, evs: list[tuple[int, int, int] | None]) -> None:
+        """The events due next clock: A0, A1, B0, B1 as (instant, level), or None."""
+        c = self.c
+        c.set("ev_v", sum(1 << i for i, e in enumerate(evs) if e))
+        c.set("ev_t", sum(e[0] << 32 * i for i, e in enumerate(evs) if e))
+        c.set("ev_l", sum(e[1] << i for i, e in enumerate(evs) if e))
+
     def read(self, addr: int) -> int:
         self.c.set("h_addr", addr)
         self.c.eval()
         return self.c.get("h_rdata")
+
+
+def random_events(rng: random.Random, now: int) -> list[tuple[int, int] | None]:
+    """Events due at the clock after `now` (ticks): per channel none, one or two, in time order,
+    from the halves ISA.md's latency rule delivers then; now and then far from them."""
+    evs: list[tuple[int, int] | None] = []
+    for _ in range(2):
+        a = rng.random() < .04
+        b = rng.random() < .3 * a
+        for k, on in enumerate((a, b)):
+            close = now - 256 + 128 * k
+            t = (close - rng.randrange(129) if rng.random() < .9 else rng.randrange(1 << 32))
+            evs.append((t & 0xFFFFFFFF, rng.randrange(2)) if on else None)
+        if evs[-2] is None and evs[-1] is not None:      # one event: in slot 0
+            evs[-2], evs[-1] = evs[-1], None
+    if evs[0] and evs[2] and rng.random() < .3:          # A and B at the same instant
+        evs[2] = (evs[0][0], evs[2][1])
+    return evs
 
 
 def compare_state(c: Core, sm: StateMachine) -> list[str]:
@@ -185,40 +241,35 @@ def compare_state(c: Core, sm: StateMachine) -> list[str]:
         ("isr", g("isr"), sm.isr), ("osr", g("osr"), sm.osr),
         ("isr_cnt", g("isr_cnt"), sm.isr_count), ("osr_cnt", g("osr_cnt"), sm.osr_count),
         ("stalled", g("stalled"), int(sm.stalled)), ("irq", g("irq"), bits(sm.irq_flags)),
-        ("delaying", g("delaying"), int(sm.delay_counter > 0)),
-        ("tmo_flag", g("tmo_flag"), int(sm.timeout_flag)), ("dlymul", g("dlymul"), sm.dlymul),
-        ("tmo_val", g("tmo_val"), sm.timeout_val), ("time", g("time_r"), sm.time),
+        ("tmo_flag", g("tmo_flag"), int(sm.timeout_flag)),
         ("cond", g("cond"), sum(v << 8 * i for i, v in enumerate(sm.cond))),
-        ("pau_ctl", g("u_pau.ctl"), sm.pau_ctl), ("pau_baud", g("u_pau.baud"), sm.pau_baud),
-        ("tx_queue", g("u_pau.tq_len"), len(sm.tx_queue)),
-        ("rx_queue", g("u_pau.rq_len"), len(sm.rx_queue)),
-        ("crc_append", g("u_pau.a_cnt"), sm.tx_append),
-        ("crc", g("u_pau.crc_a"), sm.crc),
+        ("T", g("t_cur"), sm.T), ("E", g("e_cur"), sm.E), ("S", g("step_s"), sm.S),
+        ("H", g("half"), sm.H), ("passed", g("passed"), int(sm.passed)),
+        ("late", g("late"), int(sm.late)), ("overrun", g("overrun"), int(sm.overrun)),
+        ("ev_level", g("ev_level"), sm.event_level), ("ev_chan", g("ev_chan"), sm.event_channel),
+        ("tw_queue", g("q_n"), len(sm.tw_queue)),
+        ("ev_a", g("ea_n"), len(sm.ev_a)), ("ev_b", g("eb_n"), len(sm.ev_b)),
     ]
-    if sm.cond_prev is not None:
-        checks.append(("cond_prev", g("cond_prev"), bits(sm.cond_prev)))
-    if sm.delay_counter:
-        checks.append(("delay", g("cnt"), sm.delay_counter))
-    elif sm.stalled and sm.stall_reason == "WAIT" and sm.stall_info["t_en"]:
-        checks.append(("timeout", g("cnt"), sm.timeout_counter))
     return [f"{n}: rtl={h:#x} model={e:#x}" for n, h, e in checks if h != e]
 
 
-def run_program(net: Netlist, rng: random.Random, cycles: int, verbose: bool) -> list[str]:
-    sm, irq_mask = random_sm(rng)
+def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
+                verbose: bool) -> list[str]:
+    sm, irq_mask = random_sm(rng, pau)
     b = Bench(net, sm, irq_mask)
     c = b.c
-    loop = sm.wrap_bottom % PAGE_WORDS == 1 or rng.random() < .3
-    regs = [a for a in [*range(1, 32), *range(0x30, 0x34)] if a != FIFO_LEVEL]
+    regs = [a for a in [*range(1, 32), *range(0x30, 0x3C)] if a != FIFO_LEVEL]
     for cyc in range(cycles):
+        nxt = random_events(rng, sm.now)
         b.inputs()
+        b.events(nxt)
         irq_w = rng.randrange(1 << 16) if rng.random() < .03 else None
         b.host(IRQ if irq_w is not None else None, irq_w or 0)
         c.set("instr", b.instr)
         c.eval()
         out = {k: c.get(k) for k in ("tx_pop", "rx_push", "rx_data", "out_we", "out_val", "dir_we",
-                                     "dir_val", "peer_we", "peer_idx", "peer_val", "strobe",
-                                     "imem_addr")}
+                                     "dir_val", "te_we", "te_val", "te_d", "tout", "tout_on",
+                                     "peer_we", "peer_idx", "peer_val", "imem_addr")}
         tx_len, rx_len = len(sm.tx_fifo), len(sm.rx_fifo)
         latch, dirs, peer = sm.bus.out, sm.bus.dirs, bits(sm.peer_irq_flags)
 
@@ -231,21 +282,33 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, verbose: bool) ->
                     sm.irq_flags[i] = True
         c.clock()
         b.instr = sm.memory[out["imem_addr"]]
+        for i, e in enumerate(nxt):                      # step 1.2 of the next clock (the RTL
+            if e:                                        # queues them at this clock's end)
+                sm.deliver_event(i >> 1, *e)
 
+        # the latches after the edge: the writes, then the timed outputs' edges
+        out_l = latch & ~out["out_we"] | out["out_val"] & out["out_we"]
+        launches = {}
+        for j in range(2):
+            if out["te_we"] >> j & 1:
+                p = out["tout"] >> 4 * j & 15
+                out_l = out_l & ~(1 << p) | (out["te_val"] >> j & 1) << p
+                if out["te_d"] >> 8 * j & 0xFF:
+                    launches[p] = (out["te_d"] >> 8 * j & 0xFF, out["te_val"] >> j & 1)
         pushed = len(sm.rx_fifo) > rx_len
         peer_rtl = peer
         if out["peer_we"]:
             peer_rtl = peer & ~(1 << out["peer_idx"]) | out["peer_val"] << out["peer_idx"]
         pau_m, pau_v = c.get("pau_we"), c.get("pau_val")
-        errs = [f"{n}: rtl={h:#x} model={e:#x}" for n, h, e in [
-            ("strobe", out["strobe"], int(sm.strobed)),
+        errs = [f"{n}: rtl={h} model={e}" for n, h, e in [
             ("tx_pop", out["tx_pop"], int(len(sm.tx_fifo) < tx_len)),
             ("rx_push", out["rx_push"], int(pushed)),
             ("rx_data", out["rx_data"] if pushed else 0, sm.rx_fifo[-1] if pushed else 0),
-            ("gpio_out", latch & ~out["out_we"] | out["out_val"] & out["out_we"], sm.bus.out),
-            ("pindirs", dirs & ~out["dir_we"] | out["dir_val"] & out["dir_we"], sm.bus.dirs),
+            ("gpio_out", hex(out_l), hex(sm.bus.out)),
+            ("pindirs", hex(dirs & ~out["dir_we"] | out["dir_val"] & out["dir_we"]), hex(sm.bus.dirs)),
+            ("timed launches", launches, sm.launches),
             ("peer_irq", peer_rtl, bits(sm.peer_irq_flags)),
-            ("pins", sm.bus.out & ~pau_m | pau_v & pau_m, sm.pau_override(sm.bus.out)),
+            ("pins", hex(sm.bus.out & ~pau_m | pau_v & pau_m), hex(sm.apply_pau_override(sm.bus.out))),
         ] if h != e]
         errs += compare_state(c, sm)
         if cyc % 8 == 0 or errs:
@@ -260,9 +323,6 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, verbose: bool) ->
         # the world between clocks
         if rng.random() < .3:
             sm.gpio_in ^= 1 << rng.randrange(16)
-        if loop and rng.random() < .9:
-            pins = sm.pau_override(sm.bus.out)
-            sm.gpio_in = sm.gpio_in & ~(1 << sm.in_base) | (pins >> sm.out_base & 1) << sm.in_base
         if rng.random() < .3 and len(sm.tx_fifo) < FIFO_DEPTH:
             sm.tx_fifo.append(rng.randrange(1 << 16))
         if rng.random() < .2 and sm.rx_fifo:
@@ -277,15 +337,16 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--programs", type=int, default=50)
     ap.add_argument("--cycles", type=int, default=300)
+    ap.add_argument("--pau", action="store_true", help="programs use the PAU")
     ap.add_argument("-v", "--verbose", action="store_true", help="print the model's trace on a mismatch")
     args = ap.parse_args()
     t0 = time.time()
-    net = Netlist(build(SOURCES, "openpio_sm"))
+    net = Netlist(build(SOURCES, "ts_sm"))
     print(f"netlist built in {time.time() - t0:.1f} s")
     fails = 0
     for p in range(args.programs):
         rng = random.Random(args.seed * 100_003 + p)
-        errs = run_program(net, rng, args.cycles, args.verbose)
+        errs = run_program(net, rng, args.cycles, args.pau, args.verbose)
         if errs:
             fails += 1
             print(f"program {p} (seed {args.seed}):", *errs[:8], sep="\n  ")

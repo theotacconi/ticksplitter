@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """coverage.py - What the lockstep benches exercise of the RTL: Verilator's line, branch and
-toggle coverage, from the counts the benches write with $OPENPIO_COVERAGE set (vsim.py).
+toggle coverage, from the counts the benches write with $TS_COVERAGE set (vsim.py).
 
     cd test/lockstep
-    export OPENPIO_COVERAGE=obj_dir/coverage
+    export TS_COVERAGE=obj_dir/coverage
     python3 chip_lockstep.py --runs 40 --cycles 5000
     python3 top_lockstep.py --runs 10 --cycles 20000
     python3 programs.py
     python3 coverage.py obj_dir/coverage              # a table by source file
     python3 coverage.py obj_dir/coverage --uncovered  # and every line or branch never taken
 
-(in the dev container: ../../scripts/dev.sh env OPENPIO_COVERAGE=... python3 ...). A point is
+(in the dev container: ../../scripts/dev.sh env TS_COVERAGE=... python3 ...). A point is
 covered when any bench reached it once: a line run, a branch taken, a bit of a signal toggled
 (both ways). The state machines (and FIFOs) count as one: a point is covered when any of them
 reached it. Two branches cannot be taken, and are listed with the reason (UNREACHABLE).
@@ -68,7 +68,7 @@ def point_type(fields: dict) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("directory", type=Path, help="the $OPENPIO_COVERAGE directory")
+    ap.add_argument("directory", type=Path, help="the $TS_COVERAGE directory")
     ap.add_argument("--uncovered", action="store_true", help="list the lines and branches never taken")
     args = ap.parse_args()
     pts = points(args.directory)

@@ -5,7 +5,7 @@ compiled into straight-line Python, so a test bench steps it one clock at a time
 reference model (sim/model/) and compares them.
 
 Yosys: $YOSYS, else `yosys`, else `yowasp-yosys` (pip install yowasp-yosys).
-RTL: src/, or $OPENPIO_SRC (e.g. a mutated copy for harness sensitivity checks).
+RTL: src/, or $TS_SRC (e.g. a mutated copy for harness sensitivity checks).
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sim" / "model"))
 
-SRC = Path(os.environ.get("OPENPIO_SRC", ROOT / "src"))
+SRC = Path(os.environ.get("TS_SRC", ROOT / "src"))
 
 
 def find_yosys() -> str:
