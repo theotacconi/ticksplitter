@@ -196,13 +196,19 @@ What each program had to get right (programs/*/test_*.py hold the details):
   ps on real edges) and measures the tap delay continuously. Pico vs Tang Nano crystal: -2.17
   ppm, drift visible at 0.001 ppm over 1.5 s.
 
-## Ticksplitter area, 2026-11-24 (synthesis, typical corner)
+## Ticksplitter area, 2026-11-24 (synthesis, typical corner; layout runs in openPIO/.scratch/ll/ts*)
 
-- Whole top 684k um^2 with the PAU stub (~735k with real PAUs) against ~650k that v3's 8x4
-  floorplan routed comfortably: core 537k (each ts_sm ~190k, 1129 flip-flops), five tick lines
-  122k, four placers ~24k. Measured cuts: the 8 event-offset multipliers are 38.6k; WAIT event
-  `after t` comparing only the heads saves 12.7k per SM; the queues' shift muxes ~17k per SM
-  (upper bound for circular buffers).
+- Compare synthesized area with synthesized area: G3c (openPIO v3 + 4 timed inputs + 2 placers,
+  signed off, DRC 0) entered global placement with 405k um^2 of cells (37.7 % of the core) and
+  ended at 54.8 % after resizer, CTS, hold buffers and decaps (x1.45). The budget for synthesized
+  cells is therefore ~450-500k, not the 549k a finished v3 layout reports.
+- With 2 SMs the top was 684k (PAU stub; ~735k with the PAUs): global placement at 66 %, detailed
+  placement failed inside CTS (DPL-0036, run ts1). Each ts_sm is ~193k (+25k PAU) against v3's
+  83k (+30k): event queues 33k, timed-write queue 27k, condition mux 13k, t_cur/e_cur 14k, the
+  rest spread thin (`scripts/area_by_reg.py`: cell area by the registers it feeds). Everything
+  but the SMs is ~303k (five tick lines 122k, calibration 70k with 8 offset multipliers 38.6k,
+  FIFOs 44k, placers 46k). No trimming closes -250k with 2 SMs, so the Tiny Tapeout top has one
+  SM (372k with the stub, two SRAMs fewer: 67k more core); the model and the FPGA keep 2.
 - Edge placer: 512 taps (one clock in the fast corner is ~440), coarse every 16 then a 16-tap
   line, explicit mux2_1 trees (IHP's mux2 is an AOI with an internal select inverter: when both
   inputs agree its output node floats briefly but never flips). Open question for gate-level

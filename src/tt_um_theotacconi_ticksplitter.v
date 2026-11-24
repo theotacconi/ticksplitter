@@ -11,8 +11,9 @@
 //   (the line samples it asynchronously), and the reference line, a tick_in fed by the clock;
 // - a timed output per SM output (tick_out in tick_line.v / tick_line_cells.v): the pin's level
 //   as the clock edge leaves it, delayed by the taps the core asks for, replaces the pin's pad;
-// - per SM an IMEM (256 x 16) and a FIFO SRAM (256 x 16): imem.v and fifo_ram.v here, the IHP
+// - the SM's IMEM (256 x 16) and FIFO SRAM (256 x 16): imem.v and fifo_ram.v here, the IHP
 //   macros in the ASIC build (imem_sram.v, fifo_ram_sram.v, same ports).
+// One SM: two do not fit 8x4 tiles (KNOWLEDGE.md, Ticksplitter area); the FPGA build has two.
 
 `default_nettype none
 
@@ -27,7 +28,7 @@ module tt_um_theotacconi_ticksplitter (
     input  wire       rst_n
 );
 
-    localparam N_SM = 2;
+    localparam N_SM = 1;                 // its area (ISA.md, Multiple state machines)
     localparam NC   = 2 * N_SM;
 
     wire        h_valid;
@@ -134,15 +135,11 @@ module tt_um_theotacconi_ticksplitter (
             if (pl_en[p]) pads[pl_pin[4*p +: 4]] = placed[p];
     end
 
-    // one IMEM and one FIFO SRAM an SM, named for the macro placement (src/config.json)
-    imem u_imem0 (.clk(clk), .addr(imem_addr[7:0]), .we(imem_we[0]), .wdata(imem_wdata),
-                  .rdata(imem_rdata[15:0]));
-    imem u_imem1 (.clk(clk), .addr(imem_addr[15:8]), .we(imem_we[1]), .wdata(imem_wdata),
-                  .rdata(imem_rdata[31:16]));
-    fifo_ram u_ram0 (.clk(clk), .addr(ram_addr[7:0]), .we(ram_we[0]), .re(ram_re[0]),
-                     .wdata(ram_wdata[15:0]), .rdata(ram_rdata[15:0]));
-    fifo_ram u_ram1 (.clk(clk), .addr(ram_addr[15:8]), .we(ram_we[1]), .re(ram_re[1]),
-                     .wdata(ram_wdata[31:16]), .rdata(ram_rdata[31:16]));
+    // the SM's IMEM and FIFO SRAM, named for the macro placement (src/config.json)
+    imem u_imem0 (.clk(clk), .addr(imem_addr), .we(imem_we[0]), .wdata(imem_wdata),
+                  .rdata(imem_rdata));
+    fifo_ram u_ram0 (.clk(clk), .addr(ram_addr), .we(ram_we[0]), .re(ram_re[0]),
+                     .wdata(ram_wdata), .rdata(ram_rdata));
 
     assign uo_out  = {pads[15:10], host_irq, miso};
     assign uio_out = pads[7:0];

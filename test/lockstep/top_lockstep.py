@@ -28,6 +28,7 @@ from chip import OP_IMEM_RD, OP_REG_RD, OP_RX_POP, Chip, header  # noqa: E402
 from chip_lockstep import Mismatch, main, random_load                         # noqa: E402
 from host import Host                                                    # noqa: E402
 
+N_SM = 1                                                 # the top's localparam
 SOURCES = ["spi.v", "pau.v", "ts_sm.v", "fifo.v", "ticksplitter.v", "imem.v", "fifo_ram.v",
            "tick_in.v", "tick_line.v", "tt_um_theotacconi_ticksplitter.v", str(HERE / "top_tb.v")]
 HALF = 3                                   # clocks of each SCLK phase (SCLK = clk / 6)
@@ -39,7 +40,7 @@ class SpiTop:
 
     def __init__(self) -> None:
         self.rtl = VSim(SOURCES, "top_tb")
-        self.chip = Chip(2)
+        self.chip = Chip(N_SM)
         self.sms = self.chip.sms
         self.pin_in = 0                                  # input pads, bit = pin
         self.cs = self.sclk = self.mosi = 0
@@ -127,23 +128,24 @@ def run(seed: int, cycles: int) -> None:
     rng = random.Random(seed)
     top = SpiTop()
     host = Host(top)
-    for n in range(2):
+    for n in range(N_SM):
         random_load(top.chip, host, n, rng, ticks=False)
-    host.start(rng.choice([1, 2, 3]))
+    host.start(rng.randrange(1, 1 << N_SM))
     while top.cycle < cycles:
         k = rng.random()
-        n = rng.randrange(2)
+        n = rng.randrange(N_SM)
+        h = rng.choice([n, rng.randrange(4)])            # a header may name an SM beyond the last
         if k < .3:
             host.push(n, [rng.randrange(1 << 16) for _ in range(rng.randrange(1, 6))])
         elif k < .55:
             count = rng.randrange(1, 6)
-            top.spi(header(OP_RX_POP, n, count), [0] * (count + rng.randrange(3)))
+            top.spi(header(OP_RX_POP, h, count), [0] * (count + rng.randrange(3)))
         elif k < .65:
             host.read(n, rng.choice([rng.randrange(0x2A), rng.randrange(0x30, 0x3E)]), rng.randrange(1, 4))
         elif k < .7:
             host.read(n, 0x26)
         elif k < .72:                                    # instructions back through MISO
-            top.spi(header(OP_IMEM_RD, n, 0), [rng.randrange(256)] + [0] * rng.randrange(1, 4))
+            top.spi(header(OP_IMEM_RD, h, 0), [rng.randrange(256)] + [0] * rng.randrange(1, 4))
         else:
             top.step(rng.randrange(1, 100))
         if rng.random() < .3:
