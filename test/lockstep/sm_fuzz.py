@@ -92,7 +92,8 @@ def timed_loop(rng: random.Random, pau: bool) -> list[int]:
             | (rng.random() < .5) << 4 | rng.randrange(16) if k < .45 else   # OUT PINS / PINDIRS
             2 << 13 | 1 << 12 | plus << 11 | (rng.random() < .5) << 4 | rng.randrange(16)
             if k < .55 else                                         # IN PINS @t
-            time_(rng.choice([0, 0, 1, 2, 3, 4]), lead()) if k < .7 else
+            time_(rng.choice([0, 0, 1, 2, 3, 4]), lead()) if k < .64 else
+            1 << 13 | 2 << 10 | rng.choice([2, 2, 3]) if k < .7 else    # T = now + X / Y
             5 << 13 if k < .75 else                                 # WAIT until t
             5 << 13 | 1 << 10 | rng.randrange(3) << 8 | (rng.random() < .3) << 7
             | (rng.random() < .3) << 12 if k < .82 else             # WAIT event
@@ -131,7 +132,7 @@ def random_sm(rng: random.Random, pau: bool, size: int = IMEM_WORDS) -> tuple[St
         pau_cfg=rng.randrange(4), pau_half=rng.choice([256, 300, 1000, rng.randrange(256, 4096)]),
         crc_cfg=(width - 1) | rng.randrange(4) << 5, crc_poly=rng.randrange(1 << 32),
         crc_res=rng.randrange(1 << 32), pin_mask=pin_mask,
-        unit=rng.choice([0, 1, 2, 3, 3, 4, 4, 5, 8, rng.randrange(16)]),
+        unit=rng.choice([0, 0, 0, 1, 2, 3, 3, 4, 4, 5, 8, rng.randrange(16)]),
         tick_pins=tpin() | tpin() << 8, out_timed=out_timed)
     if loop:
         sm.set_count = rng.randrange(1, 8)
@@ -142,7 +143,9 @@ def random_sm(rng: random.Random, pau: bool, size: int = IMEM_WORDS) -> tuple[St
         sm.wrap_top = rng.randrange(sm.wrap_bottom, n)
     sm.shift_in_right, sm.shift_out_right = rng.random() < .5, rng.random() < .5
     sm.fifo_split_cfg = rng.randrange(32)
-    sm.reset(base if loop else rng.randrange(size))     # the host presets PC
+    sm.reset(base if loop else rng.randrange(size))     # the host presets PC, X, Y
+    sm.x = rng.choice([0, 769, 1025, 1023, rng.randrange(1 << 16)])   # T = now + X by a clock edge
+    sm.y = rng.randrange(1 << 16)
     return sm, rng.choice([0xFF, rng.randrange(1 << 10)])
 
 
@@ -170,8 +173,9 @@ class Bench:
         c.set("reset", 1)                                # CTRL.RESET: the model's reset state
         self.clock()
         c.set("reset", 0)
-        self.host(PC, sm.pc)                             # stopped: PC preset
-        self.clock()
+        for addr, word in ((PC, sm.pc), (0x12, sm.x), (0x13, sm.y)):   # stopped: PC, X, Y preset
+            self.host(addr, word)
+            self.clock()
         self.host(None)
         for k in ("en", "run", "rcv"):
             c.set(k, 1)
@@ -216,12 +220,13 @@ class Bench:
         return self.c.get("h_rdata")
 
 
-def random_events(rng: random.Random, now: int) -> list[tuple[int, int] | None]:
+def random_events(rng: random.Random, now: int, paired: bool = False) -> list[tuple[int, int] | None]:
     """Events due at the clock after `now` (ticks): per channel none, one or two, in time order,
-    from the halves ISA.md's latency rule delivers then; now and then far from them."""
+    from the halves ISA.md's latency rule delivers then; now and then far from them. paired: B
+    mostly has events when A has, often at the same instants (the A/B order's ties)."""
     evs: list[tuple[int, int] | None] = []
-    for _ in range(2):
-        a = rng.random() < .04
+    for ch in range(2):
+        a = rng.random() < .04 if not (paired and ch) else evs[0] is not None and rng.random() < .8
         b = rng.random() < .3 * a
         for k, on in enumerate((a, b)):
             close = now - 256 + 128 * k
@@ -229,7 +234,7 @@ def random_events(rng: random.Random, now: int) -> list[tuple[int, int] | None]:
             evs.append((t & 0xFFFFFFFF, rng.randrange(2)) if on else None)
         if evs[-2] is None and evs[-1] is not None:      # one event: in slot 0
             evs[-2], evs[-1] = evs[-1], None
-    if evs[0] and evs[2] and rng.random() < .3:          # A and B at the same instant
+    if evs[0] and evs[2] and rng.random() < (.8 if paired else .3):   # A and B at one instant
         evs[2] = (evs[0][0], evs[2][1])
     return evs
 
@@ -259,8 +264,9 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
     b = Bench(net, sm, irq_mask)
     c = b.c
     regs = [a for a in [*range(1, 32), *range(0x30, 0x3C)] if a != FIFO_LEVEL]
+    paired = rng.random() < .3
     for cyc in range(cycles):
-        nxt = random_events(rng, sm.now)
+        nxt = random_events(rng, sm.now, paired)
         b.inputs()
         b.events(nxt)
         irq_w = rng.randrange(1 << 16) if rng.random() < .03 else None
