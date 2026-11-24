@@ -831,6 +831,7 @@ module ts_sm (
         .out_base   (out_base),
         .gpio_in    (gpio_in),
         .timed      (tp0 | tp1),
+        .pin_en     ({pin_mask[out_base + 4'd1], pin_mask[out_base]}),
         .t_cur      (t_cur),
         .on_time    (on_time),
         .ctl_we     (p_ctl_we),

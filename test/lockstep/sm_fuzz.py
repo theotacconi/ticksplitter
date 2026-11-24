@@ -26,8 +26,8 @@ import chip
 from chip import (COND_CFG, CRC_CFG, CRC_POLY_HI, CRC_POLY_LO, CRC_RES_HI, CRC_RES_LO, FIFO_LEVEL,
                   FIFO_SPLIT, IRQ, IRQ_MASK, MISC, OUT_TIMED, PAU_CFG, PAU_CODE, PAU_HALF_HI,
                   PAU_HALF_LO, PAU_MODE, PC, PIN_MASK, PINBASE, TICK_PINS, UNIT, WRAP, sm_register)
-from asm import IMEM_WORDS, PAU_CODES
-from emu import StateMachine
+from asm import IMEM_WORDS, PAU_CODES, PAU_STATUS_NAMES, assemble
+from emu import StateMachine, sdiff
 
 SOURCES = ["pau.v", "ts_sm.v"]
 CONFIG_REGS = [WRAP, PINBASE, PIN_MASK, MISC, PAU_MODE, CRC_CFG, CRC_POLY_LO, CRC_POLY_HI,
@@ -73,7 +73,44 @@ def random_word(rng: random.Random, pau: bool) -> int:
         w &= ~0x1F38                                    # FLUSH: valid
     if not pau and ((op == 6 and w >> 6 & 3 == 3) or (op == 7 and w >> 8 & 7 == 4)):
         return NOP
+    if pau and op == 1 and (w >> 10 & 7) == 5:          # time half: keep H >= 256 (ISA constraint)
+        w = 1 << 13 | 5 << 10 | 1 << 9 | rng.randrange(256, 512)
     return w
+
+
+def pau_program(rng: random.Random) -> tuple[list[int], list[int], int, int]:
+    """A loop of PAU traffic: TX and RX on, data from TX FIFO, received bits to RX FIFO."""
+    def flags(tx_rx: bool) -> str:
+        f = [k for k in ("stuff", "crc", "monitor") if rng.random() < .5]
+        return "|".join((["tx", "rx"] if tx_rx or rng.random() < .7 else [rng.choice(["tx", "rx"])]) + f)
+    stat_pool = rng.sample(list(PAU_STATUS_NAMES), 3)
+    wait_pool = [s for s in ("tx_idle", "tx_ready", "rx_ready") if s in stat_pool] or [stat_pool[0]]
+    body = [f"out pins, {rng.choice([8, 16])} auto"]
+    for _ in range(rng.randrange(4, 16)):
+        k = rng.random()
+        n = rng.choice([1, 2, 3, 5, 8, 16, rng.randrange(1, 17)])
+        body.append(
+            f"out pins, {n} auto" if k < .3 else
+            f"in pins, {rng.randrange(1, 5)} auto" if k < .52 else
+            "pau crc_append" if k < .59 else
+            f"pau crc_feed {n}" if k < .64 else
+            "pau crc_reset" if k < .69 else
+            f"set pau_ctl, {flags(False)}" if k < .76 else
+            f"time now + {rng.randrange(1, 6)}\n    set pau_ctl, {flags(False)} @t" if k < .82 else
+            f"wait 1 pau {rng.choice(wait_pool)}" if k < .87 else
+            f"jmp pau {rng.choice(stat_pool)}, loop" if k < .90 else
+            "pau tx_abort" if k < .92 else
+            "mov x, status\n    mov isr, x" if k < .95 else
+            f"time half {rng.randrange(1, 5)}" if k < .98 else      # H changes while it runs
+            "nop")
+    init_h = f"time half {rng.randrange(1, 5)}\n    " if rng.random() < .4 else ""
+    init_at = (f"time now + {rng.randrange(1, 6)}\n    set pau_ctl, {flags(True)} @t"
+               if rng.random() < .4 else f"set pau_ctl, {flags(True)}")
+    src = ("    set pindirs, 3\n    " + init_h + init_at + "\n.wrap_target\nloop:\n    "
+           + "\n    ".join(body) + "\n.wrap\n")
+    prog = assemble(src)
+    return (list(prog), list(prog.cfg.get("cond_cfg", chip.Chip().sms[0].cond_cfg)),
+            prog.cfg["wrap_bottom"], prog.cfg["wrap_top"])
 
 
 def timed_loop(rng: random.Random, pau: bool) -> list[int]:
@@ -108,33 +145,56 @@ def timed_loop(rng: random.Random, pau: bool) -> list[int]:
 
 def random_sm(rng: random.Random, pau: bool, size: int = IMEM_WORDS) -> tuple[StateMachine, int]:
     """A random configuration and program in the first `size` words (NOPs after)."""
-    loop = timed_loop(rng, pau) if rng.random() < .6 else None
-    if loop:
-        loop = loop[:size]
-        base = rng.randrange(size - len(loop) + 1)
-        words = [NOP] * base + loop + [NOP] * (IMEM_WORDS - base - len(loop))
+    is_pau_prog = pau and size == IMEM_WORDS and rng.random() < .7
+    pau_cond = None
+    pau_wrap = None
+    if is_pau_prog:
+        prog_w, pau_cond, wb, wt = pau_program(rng)
+        base = rng.randrange(size - len(prog_w) + 1)
+        words = [NOP] * base + prog_w + [NOP] * (IMEM_WORDS - base - len(prog_w))
+        pau_wrap = (base + wb, base + wt)
+        loop = None
     else:
-        words = [random_word(rng, pau) for _ in range(size)] + [NOP] * (IMEM_WORDS - size)
+        loop = timed_loop(rng, pau) if rng.random() < .6 else None
+        if loop:
+            loop = loop[:size]
+            base = rng.randrange(size - len(loop) + 1)
+            words = [NOP] * base + loop + [NOP] * (IMEM_WORDS - base - len(loop))
+        else:
+            words = [random_word(rng, pau) for _ in range(size)] + [NOP] * (IMEM_WORDS - size)
     width = rng.choice([1, 5, 8, 15, 16, 32, rng.randrange(1, 33)])
     pin_mask = rng.choice([0xFFFF, 0xFFFF, rng.randrange(1 << 16)])
     tpin = lambda: rng.randrange(16) | (rng.random() < .7) << 4      # noqa: E731
     out_base, set_base = rng.randrange(16), rng.randrange(16)
     near = lambda: rng.choice([out_base, set_base]) + rng.randrange(4) & 15 | 16   # noqa: E731
     out_timed = (near() if rng.random() < .8 else tpin()) | (near() if rng.random() < .6 else tpin()) << 8
+    pau_mode = rng.randrange(1 << 16) & chip.PAU_MODE_BITS
+    pau_code = rng.choice([*PAU_CODES.values(), rng.randrange(1 << 16)])
+    if pau and (pau_mode >> 4 & 1):                     # EXT = 1: level codes only (ISA.md)
+        pau_code = rng.choice([PAU_CODES["nrz"], PAU_CODES["nrzi"]])
     sm = StateMachine(
         words, fifo_depth=FIFO_DEPTH,
         in_base=rng.randrange(16), out_base=out_base, set_base=set_base,
         set_count=rng.randrange(8),
         cond_cfg=[rng.randrange(256) for _ in range(4)],
         push_thresh=rng.randrange(16), pull_thresh=rng.randrange(16),
-        pau_mode=rng.randrange(1 << 16) & chip.PAU_MODE_BITS,
-        pau_code=rng.choice([*PAU_CODES.values(), rng.randrange(1 << 16)]),
-        pau_cfg=rng.randrange(4), pau_half=rng.choice([256, 300, 1000, rng.randrange(256, 4096)]),
+        pau_mode=pau_mode, pau_code=pau_code,
+        pau_cfg=rng.randrange(4), pau_half=rng.choice([256, 300, 333, 512, 640, rng.randrange(256, 2048)]),
         crc_cfg=(width - 1) | rng.randrange(4) << 5, crc_poly=rng.randrange(1 << 32),
         crc_res=rng.randrange(1 << 32), pin_mask=pin_mask,
         unit=rng.choice([0, 0, 0, 1, 2, 3, 3, 4, 4, 5, 8, rng.randrange(16)]),
         tick_pins=tpin() | tpin() << 8, out_timed=out_timed)
-    if loop:
+    if is_pau_prog:
+        sm.pau_mode = sm.pau_mode & ~0xF00 | rng.randrange(1, 7) << 8   # stuffing often
+        sm.set_base, sm.set_count = out_base, 2
+        sm.unit = 8                                     # time half 1..4 -> 256..1024 ticks
+        sm.tick_pins = (out_base | 16) | (((out_base + 1) & 15) | 16) << 8
+        sm.cond_cfg = pau_cond
+        sm.wrap_bottom, sm.wrap_top = pau_wrap
+        t0 = out_base | (16 if rng.random() < .6 else 0)
+        t1 = ((out_base + 1) & 15) | (16 if rng.random() < .6 else 0)
+        sm.out_timed = t0 | t1 << 8
+    elif loop:
         sm.set_count = rng.randrange(1, 8)
         sm.wrap_bottom, sm.wrap_top = base + 2, base + len(loop) - 1
     else:
@@ -143,7 +203,7 @@ def random_sm(rng: random.Random, pau: bool, size: int = IMEM_WORDS) -> tuple[St
         sm.wrap_top = rng.randrange(sm.wrap_bottom, n)
     sm.shift_in_right, sm.shift_out_right = rng.random() < .5, rng.random() < .5
     sm.fifo_split_cfg = rng.randrange(32)
-    sm.reset(base if loop else rng.randrange(size))     # the host presets PC, X, Y
+    sm.reset(base if (is_pau_prog or loop) else rng.randrange(size))     # the host presets PC, X, Y
     sm.x = rng.choice([0, 769, 1025, 1023, rng.randrange(1 << 16)])   # T = now + X by a clock edge
     sm.y = rng.randrange(1 << 16)
     return sm, rng.choice([0xFF, rng.randrange(1 << 10)])
@@ -220,18 +280,21 @@ class Bench:
         return self.c.get("h_rdata")
 
 
-def random_events(rng: random.Random, now: int, paired: bool = False) -> list[tuple[int, int] | None]:
+def random_events(rng: random.Random, now: int, paired: bool = False,
+                  pau: bool = False) -> list[tuple[int, int] | None]:
     """Events due at the clock after `now` (ticks): per channel none, one or two, in time order,
     from the halves ISA.md's latency rule delivers then; now and then far from them. paired: B
     mostly has events when A has, often at the same instants (the A/B order's ties)."""
     evs: list[tuple[int, int] | None] = []
     for ch in range(2):
         a = rng.random() < .04 if not (paired and ch) else evs[0] is not None and rng.random() < .8
-        b = rng.random() < .3 * a
+        b = rng.random() < .3 * a and not (pau and ch == 1)
+        lv0 = rng.randrange(2)
         for k, on in enumerate((a, b)):
             close = now - 256 + 128 * k
-            t = (close - rng.randrange(129) if rng.random() < .9 else rng.randrange(1 << 32))
-            evs.append((t & 0xFFFFFFFF, rng.randrange(2)) if on else None)
+            t = (close - rng.randrange(129) if (pau or rng.random() < .9) else rng.randrange(1 << 32))
+            lv = (lv0 ^ k) if pau else rng.randrange(2)
+            evs.append((t & 0xFFFFFFFF, lv) if on else None)
         if evs[-2] is None and evs[-1] is not None:      # one event: in slot 0
             evs[-2], evs[-1] = evs[-1], None
     if evs[0] and evs[2] and rng.random() < (.8 if paired else .3):   # A and B at one instant
@@ -239,7 +302,7 @@ def random_events(rng: random.Random, now: int, paired: bool = False) -> list[tu
     return evs
 
 
-def compare_state(c: Core, sm: StateMachine) -> list[str]:
+def compare_state(c: Core, sm: StateMachine, pau: bool = False) -> list[str]:
     g = c.get
     checks = [
         ("pc", g("pc"), sm.pc), ("x", g("x"), sm.x), ("y", g("y"), sm.y),
@@ -255,6 +318,17 @@ def compare_state(c: Core, sm: StateMachine) -> list[str]:
         ("tw_queue", g("q_n"), len(sm.tw_queue)),
         ("ev_a", g("ea_n"), len(sm.ev_a)), ("ev_b", g("eb_n"), len(sm.ev_b)),
     ]
+    if pau:
+        checks += [
+            ("pau_ctl", g("u_pau.ctl"), sm.pau_ctl),
+            ("tx_queue", g("u_pau.tq_len"), len(sm.tx_queue)),
+            ("rx_queue", g("u_pau.rq_len"), len(sm.rx_queue)),
+            ("crc_append", g("u_pau.a_cnt"), sm.tx_append),
+            ("crc", g("u_pau.crc_r"), sm.crc),
+            ("bit_err", g("u_pau.t_err"), int(sm.tx_bit_err)),
+            ("stuff_err", g("u_pau.r_serr"), int(sm.rx_stuff_err)),
+            ("rx_ovr", g("u_pau.r_ovr"), int(sm.rx_overrun)),
+        ]
     return [f"{n}: rtl={h:#x} model={e:#x}" for n, h, e in checks if h != e]
 
 
@@ -265,8 +339,40 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
     c = b.c
     regs = [a for a in [*range(1, 32), *range(0x30, 0x3C)] if a != FIFO_LEVEL]
     paired = rng.random() < .3
+    loop_a = pau and rng.random() < .8
+    pending_a: list[tuple[int, int]] = []
+    pending_b: list[tuple[int, int]] = []
+    lvl_a, lvl_b = 0, sm.pau_mode >> 5 & 1
+    clk_per = rng.randrange(2, 6)
+    clk_off = rng.randrange(256)
     for cyc in range(cycles):
-        nxt = random_events(rng, sm.now, paired)
+        if loop_a:
+            # Deliver looped TX edges (channel A) and EXT clock edges (channel B) in the 2-bank window
+            # for clock cyc+1 (now_next = sm.now + 256): bank 0 (sm.now-384, sm.now-256], bank 1 (sm.now-256, sm.now-128]
+            nxt: list[tuple[int, int] | None] = [None, None, None, None]
+            if sm._ext and cyc % clk_per == 0:
+                lvl_b ^= 1
+                pending_b.append(((sm.now + clk_off) & 0xFFFFFFFF, lvl_b))
+            for ch, pend in ((0, pending_a), (1, pending_b)):
+                keep = []
+                b0 = b1 = None
+                for inst, lv in pend:
+                    d = sdiff(inst, (sm.now - 128) & 0xFFFFFFFF)
+                    if d > 0:
+                        keep.append((inst, lv))
+                    elif d > -128:
+                        b1 = (inst, lv)
+                    elif d > -256:
+                        b0 = (inst, lv)
+                if b0 and b1 and b0[1] == b1[1]:
+                    b1 = None
+                pend[:] = keep
+                nxt[2 * ch] = b0
+                nxt[2 * ch + 1] = b1
+                if nxt[2 * ch] is None and nxt[2 * ch + 1] is not None:
+                    nxt[2 * ch], nxt[2 * ch + 1] = nxt[2 * ch + 1], None
+        else:
+            nxt = random_events(rng, sm.now, paired, pau)
         b.inputs()
         b.events(nxt)
         irq_w = rng.randrange(1 << 16) if rng.random() < .03 else None
@@ -275,6 +381,7 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
         c.eval()
         out = {k: c.get(k) for k in ("tx_pop", "rx_push", "rx_data", "out_we", "out_val", "dir_we",
                                      "dir_val", "te_we", "te_val", "te_d", "tout", "tout_on",
+                                     "pau_we", "pau_val", "pau_d", "pau_pin",
                                      "peer_we", "peer_idx", "peer_val", "imem_addr")}
         tx_len, rx_len = len(sm.tx_fifo), len(sm.rx_fifo)
         latch, dirs, peer = sm.bus.out, sm.bus.dirs, bits(sm.peer_irq_flags)
@@ -288,6 +395,12 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
                     sm.irq_flags[i] = True
         c.clock()
         b.instr = sm.memory[out["imem_addr"]]
+        if loop_a:
+            for inst, pin, val, oe in sm.edges_out:
+                if pin == sm.out_base and val != lvl_a:
+                    lvl_a = val
+                    if rng.random() < .97:              # occasional drop tests monitor / stuff errors
+                        pending_a.append((inst, val))
         for i, e in enumerate(nxt):                      # step 1.2 of the next clock (the RTL
             if e:                                        # queues them at this clock's end)
                 sm.deliver_event(i >> 1, *e)
@@ -301,11 +414,16 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
                 out_l = out_l & ~(1 << p) | (out["te_val"] >> j & 1) << p
                 if out["te_d"] >> 8 * j & 0xFF:
                     launches[p] = (out["te_d"] >> 8 * j & 0xFF, out["te_val"] >> j & 1)
+        for j in range(2):
+            d = out["pau_d"] >> 8 * j & 0xFF
+            if d:
+                p = (out["pau_pin"] + j) & 15
+                launches[p] = (d, (out["pau_val"] >> p & 1) if (out["pau_we"] >> p & 1) else None)
         pushed = len(sm.rx_fifo) > rx_len
         peer_rtl = peer
         if out["peer_we"]:
             peer_rtl = peer & ~(1 << out["peer_idx"]) | out["peer_val"] << out["peer_idx"]
-        pau_m, pau_v = c.get("pau_we"), c.get("pau_val")
+        pau_m, pau_v = out["pau_we"], out["pau_val"]
         errs = [f"{n}: rtl={h} model={e}" for n, h, e in [
             ("tx_pop", out["tx_pop"], int(len(sm.tx_fifo) < tx_len)),
             ("rx_push", out["rx_push"], int(pushed)),
@@ -316,7 +434,7 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
             ("peer_irq", peer_rtl, bits(sm.peer_irq_flags)),
             ("pins", hex(sm.bus.out & ~pau_m | pau_v & pau_m), hex(sm.apply_pau_override(sm.bus.out))),
         ] if h != e]
-        errs += compare_state(c, sm)
+        errs += compare_state(c, sm, pau)
         if cyc % 8 == 0 or errs:
             b.inputs()
             errs += [f"reg {a:#04x}: rtl={b.read(a):#06x} model={sm_register(sm, a, irq_mask):#06x}"
