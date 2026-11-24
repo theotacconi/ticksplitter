@@ -1,59 +1,87 @@
 .program dali_master
 ; DALI (IEC 62386-101) bus master through an inverting transceiver: pin out_base high pulls the
 ; bus low, pin in_base reads the bus inverted; INV makes the PAU work with bus levels.
-; Manchester, 1 = the bus rising in the middle of the bit; half-bit Te = 16 strobes: 1200 baud
-; from 50 MHz is CLKDIV 1302 + 21 / 256. Backward frames are received with PAU_BAUD 15: the
-; decoder takes 1.5 PAU half-bits between edges as two halves, 1.41 Te here, halfway between
-; the longest half-bit (500 us) and the shortest double (666.7 us) a DALI receiver must take,
-; 20 % either way of Te (with 16, gear 19 % fast was misread). Measured: 25 % either way.
-; TX FIFO: one forward frame a word (address byte, data byte): start bit, 16 bits MSB first,
-; then the bus idles high (stop bits). RX FIFO: one word a forward frame: 0x0100 | the answer
-; for a backward frame starting within 496 strobes (12.9 ms) of the forward frame's last bit,
-; 0 for no answer. A backward frame that is not start bit + 8 bits (two gear answering at once)
-; raises IRQ 0 and is pushed as far as it was read.
-.out_pins 0
+; Manchester (1 = bus rising mid-bit), half-bit Te = Y << U ticks (default: 1200 baud at 50 MHz,
+; U = 7, Y = 41667, 8 ppm; override unit and y for any rate with Te >= 16 clocks).
+; Forward frames are placed exact to 0 ticks with zero drift. Backward frames are decoded by the
+; PAU (align=edge, H = Te), achieving symmetric +-25 % half-bit tolerance (IEC 62386-101 requires
+; +-20 %) and tolerating slow rising edges and jitter.
+; TX FIFO: one forward frame a word (address byte, data byte): start bit 1, 16 bits MSB first,
+; then the bus idles high (stop condition).
+; RX FIFO: one word per forward frame: 0x0100 | answer for a backward frame starting within
+; 33 Te (~13.75 ms) of the forward frame's last bit, 0 for no answer. A backward frame that is not
+; start bit + 8 bits (two gear answering at once) raises IRQ 0 and is pushed as far as read.
+.unit 7
+.y 41667                    ; 1200 baud at 50 MHz (Te = 5333376 ticks = 20833.5 clocks, 8 ppm)
+.out_pins 0                 ; TX (timed output)
 .set_pins 0 1
-.in_pins 1
-.pau code=manchester inv baud=16
+.timed_out 0
+.in_pins 1                  ; RX (inverted bus)
+.tick_a 1
+.pau code=manchester inv align=edge
 .shift_out left
 .shift_in left
 
     set pins, 0             ; the bus idles high
     set pindirs, 1
-    set timeout_val, 31
+    time half y             ; PAU half-bit H = Y << U
 .wrap_target
     pull block
-    mov x, osr
-    set y, 1
-    rev osr, y              ; 0x8000: the start bit
-    set pau_ctl, tx         ; the encoder starts from the pin: bus high
-    out pins, 1
-    mov osr, x
+    mov isr, osr            ; save forward frame
+    set x, 1
+    rev osr, x              ; 0x8000: start bit 1 (MSB first)
+    set pau_ctl, tx         ; encoder starts from pin: bus high
+    out pins, 1             ; start bit
+    mov osr, isr            ; restore forward frame
+    mov isr, null           ; ISR = 0 if no backward frame arrives
     out pins, 16            ; waits for room: the queue holds 16 bits
-    set pau_ctl, 0          ; drain: the pin returns to the latch after the last bit
-    wait 1 pau tx_idle
-    set dlymul, 16
-    wait 0 in_base 0 timeout    ; the bus high again: its own last half-bit may end low, and
-                                ; the input sees the bus rise late (slow, and 3 clocks behind)
-    wait 1 in_base 0 timeout    ; bus low: a backward frame starts; or 31 x 16 strobes
-    set dlymul, 2
-    jmp timeout, none
-    set pau_baud, 15
-    set pau_ctl, rx         ; before the start bit's middle: its rising edge is the first one
-    set x, 8
-bit:
-    wait 1 pau rx_ready timeout ; the next bit within 62 strobes (2 bit times)
-    jmp timeout, short
+    set pau_ctl, 0          ; drain: pin returns to latch (bus high) after the last bit
+tx_wait:
+    flush a                 ; drop echoed forward-frame edges so ev_a never overruns
+    jmp !pau tx_idle, tx_wait
+    wait 0 in_base 0        ; bus high again (may rise slowly after a trailing 0 bit)
+    flush a
+    set pau_ctl, rx         ; armed on idle bus (align=edge)
+    time now
+    set x, 32               ; 33 Te (~13.75 ms at 1200 baud, covers 5.5..10.5 ms window + start)
+ans_wait:
+    time + y
+    wait 1 pau rx_ready until t
+    jmp !timeout, got_start
+    jmp x--, ans_wait
+    jmp none                ; no answer
+got_start:
+    in pins, 1              ; start bit (becomes bit 8 -> 0x0100 after 8 data bits)
+    set x, 7                ; 8 data bits follow
+rbit:
+    time now
+    time + y
+    time + y
+    time + y
+    time + y                ; 4 Te (2 bit times) for next bit
+    wait 1 pau rx_ready until t
+    jmp !timeout, take_bit
+    jmp short               ; frame ended early
+take_bit:
     in pins, 1
-    jmp x--, bit
-    wait 1 pau rx_ready timeout ; nothing more: the stop bits
-    jmp timeout, done
+    jmp x--, rbit
+    time now
+    time + y
+    time + y
+    time + y
+    time + y                ; 4 Te: expect stop condition (no 10th bit)
+    wait 1 pau rx_ready until t
+    jmp !timeout, short     ; extra bit: collision / framing error
+    jmp done
 short:
     irq 0
 done:
-    set pau_ctl, 0 [24]     ; 62 + 48 strobes after the answer's last bit: 2.4 ms (5.76 Te)
-                            ; of idle bus before the next forward frame, at least
+    time + y                ; +4 Te idle (total >= 7.4 Te > 5.76 Te = 2.4 ms before next frame)
+    time + y
+    time + y
+    time + y
+    wait until t
 none:
-    set pau_baud, 16        ; for the next forward frame
-    push                    ; ISR: 0x0100 | answer, or 0 (cleared by the last push)
+    set pau_ctl, 0
+    push                    ; ISR: 0x0100 | answer, or 0
 .wrap

@@ -1,72 +1,117 @@
 .program lin_master
-; LIN master (commander). TX = set_base = out_base (to the transceiver), RX = in_base (the bus).
-; 8 strobes a bit: baud = strobes / 8. OSR and ISR shift right (LSB first).
+; LIN 2.x master (commander). TX = set_base = out_base (0, timed output),
+; RX = in_base = tick_a (1).
+; Y = half-bit duration in 16-tick units (U = 4; default: 19200 baud at 50 MHz, Y = 20833,
+; 16 ppm; minimum bit >= 8 clocks, Y >= 64).
 ; TX FIFO: header word: [7:0] protected ID (ID and parity, from the host), [11:8] n = response
 ;   bytes (data + checksum), [15] 1: the master sends the response, whose n bytes follow, one a
 ;   word (bits 7:0); 0: a slave sends it and the program receives it.
 ; RX FIFO: the received bytes (bits 15:8). The host computes the checksum (a sum with carry).
-; A byte is sent by a subroutine: return address in Y, back with OUT PC.
-.set_pins 0 1            ; TX
+; Every transmitted edge (break, sync, PID, master response) is placed exact to 0 ticks with zero
+; drift; receiver anchors each byte to its start edge E and tolerates +-2 % slave rate error with
+; zero or positive response and inter-byte spaces.
+.unit 4
+.y 20833                    ; 19200 baud at 50 MHz (half-bit = 333328 ticks, 16 ppm)
+.set_pins 0 1               ; TX
 .out_pins 0
-.in_pins 1               ; RX
+.timed_out 0
+.in_pins 1                  ; RX
+.tick_a 1
 .pull_thresh 8
 .push_thresh 8
 
     set pins, 1             ; recessive
     set pindirs, 1
-    jmp start
-; the bytes after the header first: their labels are return addresses (SET: 0..31)
-pbyte:
-    pull block
-    set y, pnext
-    jmp send
-pnext:
-    jmp x--, pbyte
-    jmp start
-rbyte:
-    wait 0 in_base 0 [10]   ; start edge, then the middle of bit 0
-    set y, 7
-rbit:
-    in pins, 1 auto [6]     ; a byte pushed with its 8th bit
-    jmp y--, rbit
-    jmp in_base 0, rnext    ; the stop bit high: on to the next start bit at once (a slave 2 %
-    wait 1 in_base 0        ; fast starts it a strobe and a half early); low: wait for idle
-rnext:
-    jmp x--, rbyte
-    jmp start
+.wrap_target
 start:
     pull block
-    mov isr, osr            ; keep the header
-    set dlymul, 4
-    set pins, 0 [25]        ; break: 1 + 25 x 4 strobes
-    set dlymul, 1 [2]       ; 104 strobes = 13 bits
-    set pins, 1 [7]         ; break delimiter (2 bits with what follows)
-    set x, 21               ; sync 0x55 = 21 x 4 + 1
-    add x, x
-    add x, x
-    set y, 1
-    add x, y
+    mov isr, osr            ; save header
+    time at least now + 1024ticks   ; 4 clocks ahead after idle, else keep T
+    set pins, 0 @t          ; break: 14 bits dominant (28 half-bits; LIN requires >= 13)
+    set x, 27
+brk:
+    time + y
+    jmp x--, brk
+    flush a
+    set pins, 1 @t          ; break delimiter: 2 bits recessive (4 half-bits)
+    time + y
+    time + y
+    time + y
+    time + y
+    set x, 0x55             ; sync byte 0x55
     mov osr, x
-    set y, pid
-    jmp send
-pid:                        ; the response decided before the protected ID goes out, so that
-    mov osr, isr            ; the program waits for a slave's start bit before the ID's stop
-    out null, 8             ; bit ends: a response may follow the header at once
-    out x, 4                ; n
-    out y, 4                ; bit 3: the master sends the response
-    mov osr, isr            ; protected ID: header bits 7:0
-    jmp !y 3, pid_rx
-    set y, pnext
-    jmp send
-pid_rx:
+    set pins, 0 @t          ; sync start bit
+sbit:
+    time + y
+    time + y
+    out pins, 1 @t
+    flush a
+    jmp !osre, sbit
+    time + y
+    time + y
+    set pins, 1 @t          ; sync stop bit
+    time + y
+    time + y
+    mov osr, isr            ; protected ID (header bits 7:0)
+    set pins, 0 @t          ; PID start bit
+idbit:
+    time + y
+    time + y
+    out pins, 1 @t
+    flush a
+    jmp !osre, idbit
+    time + y
+    time + y
+    set pins, 1 @t          ; PID stop bit
+    mov osr, isr            ; decode header while stop bit is queued
+    out null, 8
+    out x, 8                ; X[3:0] = n, X[7] = dir
+    jmp x 7, pub            ; dir == 1: master sends response
+    time + 512ticks         ; past own PID stop edge on RX (<= T_stop + 511)
     mov isr, null
-    set y, rnext
-    jmp send
-send:                       ; the byte in the OSR, LSB first; return address in Y
-    set pins, 0 [7]         ; start bit
-bit:
-    out pins, 1 [6]
-    jmp !osre, bit
-    set pins, 1 [2]         ; stop bit: 8 strobes or more with what follows (a slave's start
-    mov osr, y              ; bit is waited for from strobe 6)
-    out pc, 6               ; return
+    jmp rnext
+rbyte:
+    wait event a after t    ; first edge strictly after T (drops own PID / prev stop edges)
+    jmp event_level, rbyte  ; ignore rising edges
+    time event + y          ; E + 0.5 bit (middle of start bit)
+rbit:
+    time + y
+    time + y                ; middle of next data bit
+    in pins, 1 @t           ; sample bit centre
+    flush a                 ; drop data edge so ev_a never overruns
+    jmp !isr_full, rbit     ; 8 bits -> ISR[15:8]
+    push block
+    time + y
+    time + y                ; E + 9.5 bit (middle of stop bit)
+rnext:
+    jmp x--, rbyte
+    time + y                ; past last byte's stop bit (E + 10.5 bit) before next break
+    time + y
+    wait until t
+    flush a
+    jmp start
+pub:
+    time + y                ; end of PID stop bit (2 half-bits)
+    time + y
+    mov osr, isr
+    out null, 8
+    out x, 4                ; n
+    jmp pnext
+pbyte:
+    pull block
+    time at least now + 768ticks
+    set pins, 0 @t          ; start bit
+pbit:
+    time + y
+    time + y
+    out pins, 1 @t
+    flush a
+    jmp !osre, pbit
+    time + y
+    time + y
+    set pins, 1 @t          ; stop bit
+    time + y
+    time + y
+pnext:
+    jmp x--, pbyte
+.wrap
