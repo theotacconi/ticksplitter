@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Logic analyzer: the host writes the trigger condition at run time (ALU destination COND)
-and the sample count; the samples are the 14 input pins, every 2 strobes without jitter
-(each one the pins of the same clock offset). Triggers: a pin rising, a pin falling (an
-inverted condition, pin 12 on ui_in), an IRQ flag the host sets, the other SM's IRQ flag (a
-capture started by the UART receiver's framing error). Edge timestamps (IN TIME): every edge
-of a random waveform, the intervals exact at CLKDIV 1 and within a strobe at CLKDIV 3. A
-recording of all pins (SM status: a pin changed): every change of a random waveform on the 13
-input pins, with the exact time between changes."""
+and the sample count; the samples are the 14 input pins, timed with @t at 3 or 6 clocks/sample
+without jitter or late samples. Triggers: a pin rising, a pin falling (an inverted condition,
+pin 12 on ui_in), an IRQ flag the host sets, the other SM's IRQ flag (a capture started by the
+UART receiver's framing error). Edge intervals (timed input A): every sub-clock edge of a random
+waveform measured to <= 2 ticks (156 ps at 50 MHz) at U = 0 and within 1 unit with zero drift
+at U = 9. A recording of all pins (SM status: a pin changed): every change of a random waveform
+on the 13 input pins, with the exact clocks between changes."""
 import sys
 import unittest
 from pathlib import Path
@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
 sys.path.insert(0, str(HERE.parents[1] / "sim" / "model"))
 from asm import condition                                # noqa: E402
-from bench import Bench, Script                          # noqa: E402
+from bench import Bench, EdgeScript, Script              # noqa: E402
 from devices import UartTx                               # noqa: E402
 from seeds import seeded                                 # noqa: E402
 
@@ -35,9 +35,9 @@ def wave(n, seed, trigger_pin=None, rise=True, at=0):
     return levels
 
 
-def run(levels, trigger, n, clkdiv=1, irq_at=None):
+def run(levels, trigger, n, period=3, irq_at=None):
     bench = Bench()
-    bench.load(0, (HERE / "logic_analyzer.asm").read_text(), clkdiv_int=clkdiv)
+    bench.load(0, (HERE / "logic_analyzer.asm").read_text(), y=period)
     bench.add(Script([(t, {p: v >> p & 1 for p in range(16) if PADS_IN >> p & 1})
                       for t, v in enumerate(levels)]))
     bench.send(0, [trigger, n - 1])
@@ -46,7 +46,7 @@ def run(levels, trigger, n, clkdiv=1, irq_at=None):
         bench.run(irq_at)
         bench.write(0, 0x10, 1 << (8 + (trigger & 7)))       # IRQ: set the flag
     bench.run(len(levels) - bench.t)
-    return bench.received[0]
+    return bench, bench.received[0]
 
 
 class LogicAnalyzer(unittest.TestCase):
@@ -55,74 +55,88 @@ class LogicAnalyzer(unittest.TestCase):
         """The clock of sample 0, the same for every sample."""
         starts = [t for t in range(len(levels) - step * len(samples))
                   if all(levels[t + step * k] == s for k, s in enumerate(samples))]
-        self.assertEqual(len(starts), 1, "every sample is the pins of one clock, 2 strobes apart")
+        self.assertEqual(len(starts), 1, "every sample is the pins of one clock, exact period apart")
         return starts[0]
 
     def test_pin_rising(self):
         levels = wave(600, 1, trigger_pin=5, at=200)
-        samples = run(levels, condition("gpio 5"), 100)
+        bench, samples = run(levels, condition("gpio 5"), 100, period=3)
         self.assertEqual(len(samples), 100)
-        self.assertIn(self.offset(samples, levels, 2) - 200, range(0, 5), "within 4 clocks")
+        self.assertFalse(bench.chip.sms[0].late, "no late sample")
+        self.assertIn(self.offset(samples, levels, 3) - 200, range(0, 5), "within 4 clocks")
 
     def test_pin_falling_slower(self):
         levels = wave(1500, 2, trigger_pin=12, rise=False, at=300)
-        samples = run(levels, condition("!gpio 12"), 150, clkdiv=3)
+        bench, samples = run(levels, condition("!gpio 12"), 150, period=6)
         self.assertEqual(len(samples), 150, "more than the FIFO holds: the host reads along")
-        self.assertIn(self.offset(samples, levels, 6) - 300, range(0, 13))
+        self.assertFalse(bench.chip.sms[0].late, "no late sample")
+        self.assertEqual(self.offset(samples, levels, 6) - 300, 3,
+                         "exact 3-clock trigger latency regardless of sample period")
 
     def test_irq_flag(self):
         levels = wave(500, 3)
-        samples = run(levels, condition("irq 2"), 50, irq_at=150)
-        taken = self.offset(samples, levels, 2) + 2           # inputs reach the SM 2 clocks late
-        self.assertIn(taken - 150, range(0, 3), "the first sample within 2 clocks of the flag")
+        bench, samples = run(levels, condition("irq 2"), 50, period=3, irq_at=150)
+        self.assertFalse(bench.chip.sms[0].late, "no late sample")
+        self.assertEqual(self.offset(samples, levels, 3) - 150, 2,
+                         "first sample is pins 2 clocks after host sets flag")
 
     def test_peer_irq(self):
         """SM 0 receives UART bytes and raises IRQ 0 at a framing error; SM 1 captures from
         there, triggered by its peer's flag."""
         bench = Bench(pullups=1 << 3)
-        bench.load(0, (HERE.parent / "uart" / "uart_rx.asm").read_text())      # RX = pin 3
+        bench.load(0, (HERE.parent / "uart" / "uart_rx.asm").read_text(), x=1024, y=512)  # 8 clk/bit
         bench.load(1, (HERE / "logic_analyzer.asm").read_text())
         tx = bench.add(UartTx(3, 8, [0x11, 0x22, 0x33], start=20, gap=1, stop_low={1}))
         bench.send(1, [condition("peer_irq 0"), 39])
         bench.start(0b11)
         flagged = first = None
-        while bench.t < tx.end + 100:
+        while bench.t < tx.end + 150:
             bench.run(1)
             if flagged is None and bench.chip.sms[0].irq_flags[0]:
                 flagged = bench.t
             if first is None and (bench.chip.sms[1].rx_level or bench.received[1]):
                 first = bench.t                                # the first sample pushed
         self.assertEqual(len(bench.received[1]), 40)
-        self.assertIn(first - flagged, range(1, 4), "sampling starts at once")
+        self.assertFalse(bench.chip.sms[1].late, "no late sample")
+        self.assertEqual(first - flagged, 4, "sampling starts immediately after peer IRQ")
         self.assertEqual([w >> 3 & 1 for w in bench.received[1]], [bench.trace[t - 2] >> 3 & 1
-                         for t in range(first - 1, first + 79, 2)], "the RX line, every 2 clocks")
+                         for t in range(first - 1, first - 1 + 40 * 3, 3)],
+                         "the RX line, every 3 clocks")
 
 
 class EdgeTimes(unittest.TestCase):
 
-    def run_edges(self, clkdiv, seed):
+    def run_edges(self, unit, min_ticks, max_ticks, seed):
         rnd = seeded(seed)
-        edges, t = [], 30
+        edges, t = [], 30 * 256
         for _ in range(60):
-            t += rnd.randrange(2 * clkdiv, 40 * clkdiv)
+            t += rnd.randrange(min_ticks, max_ticks)
             edges.append(t)
         bench = Bench()
-        bench.load(0, (HERE / "edges.asm").read_text(), clkdiv_int=clkdiv)
-        bench.add(Script([(0, {0: 0})] + [(e, {0: (k + 1) & 1}) for k, e in enumerate(edges)]))
+        bench.load(0, (HERE / "edges.asm").read_text(), unit=unit)
+        bench.add(EdgeScript([(0, {0: 0})] + [(e, {0: (k + 1) & 1}) for k, e in enumerate(edges)]))
         bench.start(1)
-        bench.run(edges[-1] + 20 * clkdiv)
-        level, *times = bench.received[0]
-        self.assertEqual((level & 1, len(times)), (0, len(edges)), "the level, then every edge")
-        return [b - a for a, b in zip(edges, edges[1:])], [(b - a) & 0xFFFF for a, b in zip(times, times[1:])]
+        bench.run(edges[-1] // 256 + 30)
+        self.assertFalse(bench.chip.sms[0].overrun, "no channel A overrun")
+        level, *intervals = bench.received[0]
+        self.assertEqual((level & 1, len(intervals)), (0, len(edges) - 1),
+                         "initial level, then every inter-edge interval")
+        return [b - a for a, b in zip(edges, edges[1:])], intervals
 
-    def test_exact_at_clkdiv_1(self):
-        clocks, strobes = self.run_edges(1, 6)
-        self.assertEqual(strobes, clocks)
+    def test_tick_resolution_unit_0(self):
+        true_ticks, got = self.run_edges(0, 5 * 256, 40 * 256, 6)
+        self.assertTrue(all(abs(g - t) <= 2 for g, t in zip(got, true_ticks)),
+                        "every sub-clock interval within <= 2 ticks (156 ps at 50 MHz)")
+        self.assertLessEqual(abs(sum(got) - sum(true_ticks)), 2, "no cumulative drift")
 
-    def test_within_a_strobe_at_clkdiv_3(self):
-        clocks, strobes = self.run_edges(3, 7)
-        self.assertTrue(all(abs(3 * s - c) < 3 for s, c in zip(strobes, clocks)), "within a strobe")
-        self.assertLess(abs(3 * sum(strobes) - sum(clocks)), 3, "no drift")
+    def test_longer_intervals_unit_9(self):
+        unit = 9                                         # 512 ticks (2 clocks) per unit
+        scale = 1 << unit
+        true_ticks, got = self.run_edges(unit, 5 * scale, 200 * scale, 7)
+        self.assertTrue(all(abs(g * scale - t) <= scale + 2 for g, t in zip(got, true_ticks)),
+                        "every interval within 1 unit")
+        self.assertLessEqual(abs(sum(got) * scale - sum(true_ticks)), scale + 2,
+                             "zero cumulative drift across 59 edges")
 
 
 class Record(unittest.TestCase):
@@ -131,7 +145,7 @@ class Record(unittest.TestCase):
         rnd = seeded(10)
         changes, t, v = [], 40, 0
         for _ in range(80):
-            t += rnd.randrange(3, 30)                    # 3 strobes apart at least (CLKDIV 1)
+            t += rnd.randrange(5, 30)                    # >= 5 clocks apart (5-clock loop)
             v = (v ^ rnd.getrandbits(16)) & PADS_IN or 1
             changes.append((t, v))
         bench = Bench()
@@ -142,11 +156,10 @@ class Record(unittest.TestCase):
         bench.start(1)
         bench.run(t + 40)
         first, *rest = bench.received[0]
-        times, pins = rest[0::2], rest[1::2]
+        deltas, pins = rest[0::2], rest[1::2]
         self.assertEqual(first, 0)
         self.assertEqual(pins, [v for _, v in changes])
-        self.assertEqual([(b - a) & 0xFFFF for a, b in zip(times, times[1:])],
-                         [b - a for (a, _), (b, _) in zip(changes, changes[1:])])
+        self.assertEqual(deltas[1:], [b - a for (a, _), (b, _) in zip(changes, changes[1:])])
 
 
 if __name__ == "__main__":

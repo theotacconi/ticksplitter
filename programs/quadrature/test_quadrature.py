@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Quadrature encoder counter judged against the reference encoder: random walks forward and
-back at the fastest step rate the program states (8 strobes), the position read from register
-X at any time; steps faster than that raise the missed-step IRQ."""
+back from the fastest step rate promised (6 clocks/step, 8.33 Msteps/s at 50 MHz) to slower and
+sub-clock variable rates, the position read from register X at any time; steps faster than the
+sampling loop and simultaneous changes of both lines raise the missed-step IRQ."""
 import sys
 import unittest
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
 sys.path.insert(0, str(HERE.parents[1] / "sim" / "model"))
-from bench import Bench, Device                          # noqa: E402
+from bench import Bench, Device, EdgeScript              # noqa: E402
 from chip import IRQ, X                                  # noqa: E402
 from devices import QuadratureEncoder                    # noqa: E402
 from seeds import seeded                                 # noqa: E402
@@ -17,9 +18,9 @@ from seeds import seeded                                 # noqa: E402
 A, B = 0, 1                                              # pins as in the program
 
 
-def run(steps, period, clkdiv=1):
+def run(steps, period):
     bench = Bench()
-    bench.load(0, (HERE / "quadrature.asm").read_text(), clkdiv_int=clkdiv)
+    bench.load(0, (HERE / "quadrature.asm").read_text())
     enc = bench.add(QuadratureEncoder(A, B, steps, period, start=20))
     bench.start(1)
     positions = []
@@ -33,18 +34,38 @@ class Quadrature(unittest.TestCase):
 
     def test_random_walk(self):
         rng = seeded(4)
-        for clkdiv in (1, 3):
-            with self.subTest(clkdiv=clkdiv):
+        for period in (6, 8, 24):
+            with self.subTest(period=period):
                 steps = [rng.choice((1, 1, -1)) for _ in range(300)]
-                bench, positions = run(steps, 8 * clkdiv, clkdiv)
+                bench, positions = run(steps, period)
                 self.assertEqual(bench.errors(), [])
                 self.assertEqual(positions[-1], (sum(steps), sum(steps) & 0xFFFF))
                 behind = [(want - got + 0x8000) % 0x10000 - 0x8000 for want, got in positions]
                 self.assertLessEqual(max(map(abs, behind)), 1, "never more than one step behind")
                 self.assertEqual(bench.chip.reg_read(0, IRQ), 0, "no missed step")
 
+    def test_subclock_variable_rate(self):
+        """Non-integer and variable step spacing (down to 7 clocks) placed at sub-clock instants."""
+        rng = seeded(19)
+        steps = [rng.choice((1, 1, -1)) for _ in range(200)]
+        pos, t = 0, 20 * 256
+        script = [(0, {A: 0, B: 0})]
+        for s in steps:
+            t += rng.randrange(7 * 256, 30 * 256)
+            pos += s
+            a, b = QuadratureEncoder.GRAY[pos % 4]
+            script.append((t, {A: a, B: b}))
+        bench = Bench()
+        bench.load(0, (HERE / "quadrature.asm").read_text())
+        bench.add(EdgeScript(script))
+        bench.start(1)
+        bench.run(t // 256 + 30)
+        self.assertEqual(bench.errors(), [])
+        self.assertEqual(bench.chip.reg_read(0, X), pos & 0xFFFF)
+        self.assertEqual(bench.chip.reg_read(0, IRQ), 0, "no missed step")
+
     def test_backwards_below_zero(self):
-        bench, positions = run([-1] * 10, 8)
+        bench, positions = run([-1] * 10, 6)
         self.assertEqual(positions[-1], (-10, (-10) & 0xFFFF))
 
     def test_too_fast_is_reported(self):

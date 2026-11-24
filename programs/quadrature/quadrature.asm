@@ -1,10 +1,11 @@
 .program quadrature
-; Quadrature encoder counter (x4: every edge of A and B counts). X = position, 16 bits, read
-; by the host at any time (register X). +1 when A leads: (A, B) 00 -> 10 -> 11 -> 01 -> 00.
-; Two lines changing between two samples is a missed step: IRQ 0 (not counted).
+; Quadrature encoder counter (x4: every edge of A and B counts). Pins: in_base (A = 0, B = 1).
+; X = position, 16 bits, read by the host at any time (register X). +1 when A leads:
+; (A, B) 00 -> 10 -> 11 -> 01 -> 00. Two lines changing between two samples is a missed step:
+; raises IRQ 0 (not counted).
 ; The ISR keeps the last two samples: bits 3:2 the old (B, A), bits 1:0 the new; OUT PC jumps
-; to entry old * 4 + new of the table at 0..15. A sample every 5 or 6 strobes: steps must be
-; at least 8 strobes apart (2 clocks of input synchronizer included).
+; to entry old * 4 + new of the table at 0..15. Runs at the full system clock: a sample every
+; 4 clocks idle or 5 clocks on a step (handles steps >= 6 clocks apart, 8.33 Msteps/s at 50 MHz).
 .in_pins 0               ; A = 0, B = 1
 .shift_in left           ; new sample into bits 1:0
 .shift_out right         ; OUT PC takes bits 3:0
@@ -33,12 +34,13 @@ start:
 missed:
     irq 0
     jmp sample
-down:
-    sub x, y
-    jmp sample
 up:
-    add x, y
+    add x, y             ; falls through to sample (5 clocks/step)
+.wrap_target
 sample:
     in pins, 2
     mov osr, isr
     out pc, 4
+down:
+    sub x, y             ; wraps to sample (5 clocks/step)
+.wrap

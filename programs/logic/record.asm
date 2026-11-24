@@ -1,14 +1,19 @@
 .program record
-; A recording of all 16 pins: first the pins as they are, then at every change the time (IN
-; TIME, strobes since RESET, 16 bits, wrapping) and the pins after it. A change is seen in the
-; strobe after it reaches the SM; the pins are read 2 strobes later, so changes at least 3
-; strobes apart are each a record of their own, closer ones share one. For sim/learn: protocols
-; with a clock and data, and anything with more than one wire.
-; RX FIFO: pins, then (time, pins) pairs.
+; Recording of all 16 pins: first the initial pin levels, then at every change the elapsed time
+; since the previous change in 2^U ticks (default: U = 8 = 1 clock, up to 65535 clocks; override
+; unit for longer gaps) and the new pin levels.
+; A change is seen one clock after it reaches the SM; the loop takes 5 clocks, so changes >= 5
+; clocks apart are each a record of their own, closer ones share one.
+; RX FIFO: initial pins, then (delta_time, pins) pairs.
+.unit 8                  ; 1 clock (256 ticks) per unit
+.in_pins 0
 
-    in pins, 16 auto
+    time now + 0         ; anchor T at start
+    in pins, 16 auto     ; initial pin levels
 .wrap_target
     wait 1 status pins_changed
-    in time, 16 auto
-    in pins, 16 auto
+    time x, now          ; X = (now - T) >> U
+    in x, 16 auto        ; elapsed time since previous change
+    in pins, 16 auto     ; new pin levels
+    time + x             ; T += X << U (zero drift)
 .wrap

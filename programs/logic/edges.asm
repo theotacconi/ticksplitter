@@ -1,17 +1,21 @@
 .program edges
-; Edge timestamps of pin in_base: first the pins as they are (bit 0: its level), then the time
-; (IN TIME, strobes since RESET, 16 bits, wrapping) of every edge, alternately rising and
-; falling from that level: input capture for periods, pulse widths and unknown protocols (an IR
-; remote, a sensor's PWM, a recording for sim/learn). Times are the strobe the edge is seen in
-; plus 1, the same for every edge; edges at least 2 strobes apart.
+; Edge intervals of pin tick_a (channel A): first the initial pin levels (bit 0 = pin 0), then
+; the interval (E - T) >> U (16 bits) between each pair of consecutive edges, starting from the
+; first edge. Default U = 0 (1 tick = 78.125 ps at 50 MHz, intervals up to 256 clocks); override
+; unit for longer intervals (up to 65535 * 2^U ticks). Carrying the sub-unit remainder in T
+; (time + x) keeps cumulative drift under 1 unit at any U.
+; Input capture for periods, pulse widths and unknown protocols. Sustained edges >= 4 clocks
+; apart (channel A's 4-deep queue absorbs closer bursts).
+.unit 0
 .in_pins 0
+.tick_a 0
 
-    in pins, 16 auto        ; the level at the start
-    jmp in_base 0, high
+    in pins, 16 auto     ; initial pin levels (bit 0: pin 0)
+    wait event a         ; first edge anchors T
+    time event + 0
 .wrap_target
-    wait 1 in_base 0
-    in time, 16 auto
-high:
-    wait 0 in_base 0
-    in time, 16 auto
+    wait event a         ; next edge
+    time x               ; X = (E - T) >> U
+    in x, 16 auto        ; push interval to RX FIFO
+    time + x             ; T += X << U (carries sub-unit remainder: zero drift)
 .wrap

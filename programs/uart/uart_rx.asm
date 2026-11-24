@@ -1,27 +1,39 @@
 .program uart_rx
-; UART receiver, 8N1, LSB first, with framing check. Pin: in_base (RX).
-; 8 strobes per bit: baud = clk / (8 x CLKDIV). Cycles below count from the start edge.
-; RX FIFO: one byte per word, bits 15:8 (ISR shifts right). A frame whose stop bit is low is
-; dropped and raises IRQ 0. Back to back, a transmitter up to 3 % fast or slow is read: the
-; stop bit is sampled at cycle 75 (in it from 74.2 when 3 % slow) and the program is back in
-; wait 0 by cycle 77, before the next start bit (cycle 80; 77.6 when 3 % fast), so a late
-; start does not carry over to the next frame. It waits for an idle line only after a low
-; stop bit.
+; UART receiver, 8N1, LSB first, with framing check. Pin: in_base = tick_a (RX).
+; X = bit duration, Y = half-bit duration, in 2^U ticks (default: 115200 baud at 50 MHz,
+; U = 1, X = 55556, Y = 27778). Override unit / x / y for any rate (minimum bit >= 6 clocks).
+; Tolerates +-3 % baud error and +-1/16 bit edge jitter back to back: each frame anchors T to
+; its start bit's exact tick instant E and samples every data bit and the stop bit at its centre.
+; RX FIFO: one byte per word, bits 15:8 (ISR shifts right). A frame with a low stop bit is
+; dropped and raises IRQ 0.
+.unit 1
+.x 55556                 ; 115200 baud at 50 MHz
+.y 27778
 .in_pins 3               ; RX
+.tick_a 3
+.push_thresh 8
 
-    wait 1 in_base 0        ; an idle line first: a low line at start is not a start bit
+    wait 1 in_base 0     ; an idle line first: a low line at start is not a start bit
+    flush a
 .wrap_target
 start:
-    wait 0 in_base 0 [10]   ; start edge seen at cycle 1-2: sample bit 0 at cycle 12 (its middle)
-    set x, 6
+    wait event a         ; wait indefinitely for an edge (no 167 ms wrap)
+    jmp event_level, start          ; ignore rising edges
+    time event + y                  ; middle of start bit (E + 0.5 bit)
 bit:
-    in pins, 1 [6]          ; cycles 12, 20, ... 60: bits 0..6
-    jmp x--, bit
-    in pins, 1 [6]          ; cycle 68: bit 7
-    jmp in_base 0, good     ; cycle 75: the stop bit high?
-    irq 0                   ; framing error
-    wait 1 in_base 0        ; the line low: wait until it is idle again
+    time + x                        ; middle of next data bit
+    in pins, 1 @t                   ; sample bit centre
+    flush a                         ; drop data edge so channel A never overruns
+    jmp !isr_full, bit              ; loop until 8 bits shifted (ISR[15:8])
+    time + x                        ; middle of stop bit (E + 9.5 bit)
+    time + 256ticks                 ; +1 clock so jmp reads gpio_in of E + 9.5 bit
+    wait until t
+    jmp in_base 0, good             ; stop bit high?
+    mov isr, null                   ; framing error: drop byte
+    irq 0
+    wait 1 in_base 0                ; wait until line is idle again
+    flush a
     jmp start
 good:
-    push noblock            ; cycle 76
+    push noblock
 .wrap
