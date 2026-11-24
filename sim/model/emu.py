@@ -492,17 +492,22 @@ class StateMachine:
         if ch == 0:
             self._ch_a_hist.append((instant, level))
             self._ch_a_delivered.append((instant, level))
-            if not (self.pau_ctl & 2):
-                if len(self.ev_a) >= EV_QUEUE_DEPTH:
-                    self.overrun = True
-                else:
-                    self.ev_a.append((instant, level))
         else:
             self._ch_b_delivered.append((instant, level))
-            if len(self.ev_b) >= EV_QUEUE_DEPTH:
-                self.overrun = True
-            else:
-                self.ev_b.append((instant, level))
+        if self.pau_uses(ch):
+            return
+        queue = self.ev_b if ch else self.ev_a
+        if len(queue) >= EV_QUEUE_DEPTH:
+            self.overrun = True
+        else:
+            queue.append((instant, level))
+
+    def pau_uses(self, ch: int) -> bool:
+        """The PAU takes the channel's events instead of its queue: A while RX is on or TX is on
+        with the monitor, B while EXT and TX or RX are on (ISA.md, Timed inputs)."""
+        if ch:
+            return self._ext and bool(self.pau_ctl & 3)
+        return bool(self.pau_ctl & 2 or self.pau_ctl & 0x11 == 0x11)
 
     def _ch_a_level_at(self, t: int) -> int:
         """Level of channel A at instant `t` (last delivered event at or before `t`)."""

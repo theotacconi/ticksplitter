@@ -245,7 +245,9 @@ Three kinds selected by `Kind [11:10]` (`11` reserved: NOP). Bit `[12]` is `U` (
     event level and event channel are unchanged). Otherwise the SM stalls.
   - When both an eligible event is queued and `passed = 1` on the same clock, the event is taken
     and the timeout flag is not set.
-  - While PAU RX is on, channel A's events go to the PAU instead of channel A's event queue.
+  - While the PAU uses a channel, its events go to the PAU instead of the channel's queue:
+    channel A while RX is on or TX is on with the monitor, channel B while `EXT = 1` and TX or RX
+    is on.
 - **Wait condition** (`Kind = 10`, level wait):
   - When `U = 1` (`until t`), clears the timeout flag on the first clock the WAIT issues.
   - If programmable condition `Slot` (`COND0..COND3`) equals `Pol`, completes; else if `U = 1` and
@@ -598,8 +600,7 @@ The program controls the PAU with `time half`, `SET PAU_CTL` and the PAU actions
     ignored while already transmitting or draining).
   - `[1]` RX on: requires channel A enabled on the RX pin (`TICK_PINS`). Turning RX on clears the
     RX queue, the decoder (`p = 0`) and the sticky RX errors, initializes the line level from the
-    pin's current level, and arms the decoder (see Receiver). While RX is on, channel A's events
-    route to the PAU instead of channel A's event queue.
+    pin's current level, and arms the decoder (see Receiver).
   - `[2]` stuffing: TX bits queued while on are stuffed (a stuffed bit owed after the last of them
     is still sent); RX removes stuffed bits while on.
   - `[3]` CRC: TX bits queued while on feed the CRC when the transmitter starts them; RX bits feed
@@ -752,7 +753,7 @@ match it clock for clock and instant for instant):
       digital input passes a 2-flip-flop synchronizer (host SPI pins too).
    2. Timed input channels deliver every edge with `c(e) == now` (edges from `(now - 640, now - 384]`,
       in chronological order, calibrated against `REF_RISE` / `REF_FALL` or raw per `TICK_CFG[0]`):
-      - For channel A while PAU RX is on, edges go to the PAU RX.
+      - For a channel the PAU uses (Timed inputs), edges go to the PAU.
       - Otherwise, edges enter the channel's 4-deep event queue (dropping new edges and setting
         sticky `overrun` if full).
       - The reference line updates `REF_RISE` / `REF_FALL` from the clock's own edges.
