@@ -213,8 +213,9 @@ class LockstepChip(Chip):
 
 # ---------------------------------------------------------------------- fuzz
 
-def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random) -> None:
-    """A random program and configuration (sm_fuzz.py's) into SM n."""
+def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random, ticks: bool = True) -> None:
+    """A random program and configuration (sm_fuzz.py's) into SM n; ticks=False leaves the timed
+    input channels off."""
     size = rng.choice([32, 64, 64, IMEM_WORDS])          # short loads: more clocks running
     sm, irq_mask = random_sm(rng, pau=False, size=size)
     fields = ("wrap_bottom", "wrap_top", "in_base", "out_base", "set_base", "set_count", "pin_mask",
@@ -223,6 +224,8 @@ def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random) -> N
               "out_timed")
     cfg = {f: getattr(sm, f) for f in fields}
     cfg.update(cond_cfg=tuple(sm.cond_cfg), pau_half=sm.H, fifo_split=sm.fifo_split_cfg, start=sm.pc)
+    if not ticks:
+        cfg.update(tick_pins=0)
     if rng.random() < .3:                                # a square wave on a timed output
         size = 4
         sm.memory[:size] = [1 << 13 | 7 << 10 | 1 << 9 | rng.randrange(150, 512),   # time step S

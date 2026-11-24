@@ -48,7 +48,7 @@ def _build(sources: list[str], top: str, params: dict) -> tuple[Path, list[dict]
         shutil.rmtree(out)
     out.mkdir(parents=True)
     verilator = os.environ.get("VERILATOR", "verilator")
-    args = [verilator, "--cc", "-O3", "-Wno-fatal", "--x-assign", "0", "--x-initial", "0", *COV_FLAGS,
+    args = [verilator, "--cc", "-O3", "-Wno-fatal", "--no-timing", "--x-assign", "0", "--x-initial", "0", *COV_FLAGS,
             "--top-module", top,
             "--Mdir", str(out), *(f"-G{k}={v}" for k, v in params.items()),
             *(str(SRC / f) for f in sources)]
@@ -89,7 +89,7 @@ void sim_set(void* p, int id, int w, uint32_t v) {{
 }}
 }}
 """)
-    subprocess.run([verilator, "--cc", "--build", "-O3", "-Wno-fatal", "--x-assign", "0", "--x-initial", "0",
+    subprocess.run([verilator, "--cc", "--build", "-O3", "-Wno-fatal", "--no-timing", "--x-assign", "0", "--x-initial", "0",
                     *COV_FLAGS,
                     "--top-module", top, "--Mdir", str(out), *(f"-G{k}={v}" for k, v in params.items()),
                     "-CFLAGS", "-fPIC -O2", "-LDFLAGS", "-shared", "--exe", str(out / "shim.cpp"),

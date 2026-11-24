@@ -18,7 +18,7 @@ module top_tb (
     output wire [15:0] h_wdata
 );
 
-    tt_um_theotacconi_openpio u_top (
+    tt_um_theotacconi_ticksplitter u_top (
         .ui_in   (ui_in),
         .uo_out  (uo_out),
         .uio_in  (uio_in),

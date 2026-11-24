@@ -1,10 +1,15 @@
-"""top_lockstep.py - the Tiny Tapeout top (src/tt_um_theotacconi_openpio.v: SPI slave, chip
-core, memory models) driven through its pads by a bit-banged SPI master, against chip.py.
+"""top_lockstep.py - the Tiny Tapeout top (src/tt_um_theotacconi_ticksplitter.v: SPI slave,
+chip core, memory models, delay lines) driven through its pads by a bit-banged SPI master,
+against chip.py.
 
 Every clock the model makes the host access the RTL's SPI slave makes (top_tb.v brings it out),
 and the pads are compared; every MISO word must be what the model reads: the STATUS of the
 previous transaction's SM during the header, the read words, 0 for RX_POP words beyond its
 count. host.Host loads and runs random programs through it, with random SPI traffic.
+
+Verilator has no delays: the lines' models (src/tick_line.v) pass edges at once, so a timed
+output's pad shows its level as the edge leaves it (chip.pins) and the timed inputs stay off
+(chip_lockstep.py checks the core's event path; test/tick, the front end; test.py, both).
 
     python3 test/lockstep/top_lockstep.py [--seed N] [--runs N] [--cycles N]
 """
@@ -22,8 +27,8 @@ from chip import OP_IMEM_RD, OP_REG_RD, OP_RX_POP, Chip, header  # noqa: E402
 from chip_lockstep import Mismatch, main, random_load                         # noqa: E402
 from host import Host                                                    # noqa: E402
 
-SOURCES = ["spi.v", "pau.v", "openpio_sm.v", "fifo.v", "openpio.v", "imem.v", "fifo_ram.v",
-           "tt_um_theotacconi_openpio.v", str(HERE / "top_tb.v")]
+SOURCES = ["spi.v", "pau.v", "ts_sm.v", "fifo.v", "ticksplitter.v", "imem.v", "fifo_ram.v",
+           "tick_in.v", "tick_line.v", "tt_um_theotacconi_ticksplitter.v", str(HERE / "top_tb.v")]
 HALF = 3                                   # clocks of each SCLK phase (SCLK = clk / 6)
 
 
@@ -122,7 +127,7 @@ def run(seed: int, cycles: int) -> None:
     top = SpiTop()
     host = Host(top)
     for n in range(2):
-        random_load(top.chip, host, n, rng)
+        random_load(top.chip, host, n, rng, ticks=False)
     host.start(rng.choice([1, 2, 3]))
     while top.cycle < cycles:
         k = rng.random()

@@ -16,7 +16,7 @@ FST ?= -fst
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
 # source_files in info.yaml, minus the memories
-PROJECT_SOURCES = tt_um_theotacconi_openpio.v spi.v openpio.v openpio_sm.v pau.v fifo.v
+PROJECT_SOURCES = tt_um_theotacconi_ticksplitter.v spi.v ticksplitter.v ts_sm.v pau.v fifo.v tick_in.v
 # IHP SRAM macros (src/*_sram.v): behavioural models, compiled with -DFUNCTIONAL
 SRAM_MODELS = $(addprefix $(PDK_ROOT)/ihp-sg13cmos5l/libs.ref/sg13cmos5l_sram/verilog/,\
 	RM_IHPSG13_1P_256x16_c2_bm_bist.v RM_IHPSG13_1P_core_behavioral_bm_bist.v)
@@ -26,6 +26,8 @@ ifneq ($(GATES),yes)
 # RTL simulation:
 SIM_BUILD				= sim_build/rtl
 VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
+# the delay lines' timing model (tick_line_cells.v is the silicon)
+VERILOG_SOURCES += $(SRC_DIR)/tick_line.v
 ifneq ($(IMEM),sram)
 VERILOG_SOURCES += $(SRC_DIR)/imem.v $(SRC_DIR)/fifo_ram.v
 else

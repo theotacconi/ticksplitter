@@ -8,15 +8,17 @@ project:
 
   tiles: "8x4"
 
-  top_module:  "tt_um_theotacconi_openpio"
+  top_module:  "tt_um_theotacconi_ticksplitter"
 
   source_files:
-    - "tt_um_theotacconi_openpio.v"
+    - "tt_um_theotacconi_ticksplitter.v"
     - "spi.v"
-    - "openpio.v"
-    - "openpio_sm.v"
+    - "ticksplitter.v"
+    - "ts_sm.v"
     - "pau.v"
     - "fifo.v"
+    - "tick_in.v"
+    - "tick_line_cells.v" # the delay lines in standard cells; tick_line.v is their model
     - "imem_sram.v"     # IHP SRAM macros; imem.v and fifo_ram.v are the RTL / FPGA models
     - "fifo_ram_sram.v"
     - "sram_blackbox.v" # their ports, for lint and synthesis

@@ -22,7 +22,7 @@ module tb ();
   wire [7:0] uio_out;
   wire [7:0] uio_oe;
 
-  tt_um_theotacconi_openpio user_project (
+  tt_um_theotacconi_ticksplitter user_project (
       .ui_in  (ui_in),    // [0] SCK [1] MOSI [2] CS_N, [7:3] GPIO_IN
       .uo_out (uo_out),   // [0] MISO [1] IRQ, [7:2] GPIO_OUT
       .uio_in (uio_in),   // PIO pins: input path
