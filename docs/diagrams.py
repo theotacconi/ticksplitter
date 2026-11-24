@@ -1,4 +1,4 @@
-"""Builds the documentation diagrams: docs/architecture.svg (the whole system) and one detailed
+"""Builds the documentation diagrams: docs/architecture.svg (the whole system, Ticksplitter) and one detailed
 diagram per state-machine block in docs/blocks/. Written for developers new to digital logic:
 every acronym is spelled out in the drawing or in its legend.
 
@@ -29,6 +29,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 .core { fill: #f7f8fa; stroke: #cbd2d9; stroke-width: 1.2; stroke-dasharray: 5 4; }
 .q { fill: #e8f0fc; stroke: #1d5fbf; stroke-width: 1.5; }
 .pau { fill: #eef7f0; stroke: #2f8a4c; stroke-width: 1.5; }
+.time { fill: #f4f0fc; stroke: #6b46c1; stroke-width: 1.8; }
 .sel { fill: #fff8e6; stroke: #b7791f; stroke-width: 1.5; }
 .legend { fill: #f7f8fa; stroke: #cbd2d9; stroke-width: 1.2; }
 .data { fill: none; stroke: #1d5fbf; stroke-width: 2.2; }
@@ -129,69 +130,90 @@ SELECTOR = ("sel", "selector: passes one input, chosen by the instruction")
 # ---------------------------------------------------------------------- the whole system
 
 def architecture():
-    g = Drawing(1480, 900, "openPIO architecture",
-                "A host microcontroller talks over SPI to the openPIO chip. Inside, a host interface "
-                "feeds two identical state machines; each has a TX FIFO and OSR that shift data out to "
-                "the pins, an ISR and RX FIFO that collect data in, a core that runs a 64-instruction "
-                "program, and an optional PAU on the line. A pin-control block shares 16 pin positions "
-                "(14 on the chip) with the circuit.")
+    g = Drawing(1640, 960, "Ticksplitter architecture",
+                "A host microcontroller talks over SPI to the Ticksplitter chip. Inside, a host interface "
+                "feeds two identical state machines. Each one shifts data out of a TX FIFO through its OSR "
+                "and into an RX FIFO through its ISR, and runs a program whose time registers say when: "
+                "pin writes wait in a queue for their instant, input edges arrive as events with the "
+                "instant they happened at. The time front end turns instants into edges and edges into "
+                "instants, to a tick of 78 ps; the PAU is a codec between bits and instants. A pin-control "
+                "block shares 16 pin positions (14 on the chip) with the circuit.")
     g.add('<g transform="translate(20,-40)">')
     # legend, centred
-    g.arrow([(560, 90), (610, 90)], "data"); g.text(620, 95, "data")
-    g.arrow([(720, 90), (770, 90)], "ctl"); g.text(780, 95, "control, settings")
+    g.arrow([(520, 90), (570, 90)], "data"); g.text(580, 95, "data")
+    g.arrow([(680, 90), (730, 90)], "ctl"); g.text(740, 95, "control, settings")
+    g.add('<rect x="910" y="80" width="34" height="20" rx="4" class="time"/>')
+    g.text(954, 95, "new in Ticksplitter: time as data")
     # host
     g.box(20, 330, 200, 250, "Your microcontroller", ["(the host)", "", "loads the programs", "sets the options",
                                                       "sends and receives data", "is told when to act"])
+    g.box(20, 640, 200, 150, "Gone from openPIO", ["clock divider,", "delays, side-set,", "waits on edges:",
+                                                   "instants replace them"], cls="legend", gap=19, tcls="group")
     # chip
-    g.add('<rect x="300" y="120" width="880" height="800" rx="14" class="chip"/>')
+    g.add('<rect x="300" y="120" width="1035" height="800" rx="14" class="chip"/>')
     g.arrow([(220, 425), (318, 425)], "ctl", both=True)
     g.text(262, 412, "SPI", "lc", "middle"); g.text(262, 446, "4 wires", "small", "middle")
     g.arrow([(318, 500), (222, 500)], "ctl")
     g.text(262, 487, "interrupt", "lc", "middle"); g.text(262, 521, "HOST_IRQ", "small", "middle")
-    g.text(322, 150, "openPIO chip", "chiptitle")
+    g.text(322, 150, "Ticksplitter chip", "chiptitle")
     g.box(320, 170, 130, 730, "Host interface", ["SPI + registers", "", "write program", "set options",
                                                  "start / stop / step", "move FIFO data", "read status"],
           cls="bar", gap=19)
-    g.box(1030, 170, 130, 730, "Pin control", ["16 pins, shared", "", "direction", "(in or out)", "open drain",
+    g.box(1030, 170, 135, 730, "Time front end", ["now: the chip's", "time, ticks of 78 ps", "", "4 inputs:",
+                                                  "delay line, two", "latch banks", "", "4 outputs:",
+                                                  "edge placers", "", "reference line:", "calibrates both",
+                                                  "in every corner"], cls="time", gap=19)
+    g.box(1195, 170, 120, 730, "Pin control", ["16 pins, shared", "", "direction", "(in or out)", "open drain",
                                                "input sync", "(2 clocks)"], cls="bar", gap=19)
+    g.arrow([(1167, 470), (1193, 470)], "data", both=True)
+    # state machine 0
     g.add('<rect x="475" y="182" width="530" height="560" rx="12" class="sm"/>')
     g.text(495, 210, "State machine 0", "smtitle")
-    g.text(985, 210, "runs one program, one instruction per step", "small", "end")
+    g.text(985, 210, "one instruction a clock: computes, schedules ahead", "small", "end")
     g.box(495, 232, 130, 76, "TX FIFO", ["data to send", "13 to 253 words"], cls="q", gap=18)
     g.box(665, 232, 130, 76, "OSR", ["shifts the bits", "out, one by one"], cls="q", gap=18)
     g.arrow([(452, 270), (493, 270)]); g.arrow([(625, 270), (663, 270)])
-    g.arrow([(795, 270), (1028, 270)], "data", "OUT: bits to the pins", (910, 260))
+    g.box(835, 232, 150, 76, "Timed writes", ["pins at instant T", "4 queued"], cls="time", gap=18)
+    g.arrow([(795, 270), (833, 270)])
+    g.arrow([(985, 270), (1028, 270)], "data", "edges", (1006, 260))
     g.box(495, 634, 130, 76, "RX FIFO", ["data received", "13 to 253 words"], cls="q", gap=18)
     g.box(665, 634, 130, 76, "ISR", ["collects the bits", "in, one by one"], cls="q", gap=18)
-    g.arrow([(1028, 682), (797, 682)], "data", "IN: bits from the pins", (912, 702))
+    g.arrow([(1028, 692), (797, 692)], "data", "IN @t: the pins at instant T", (912, 712))
     g.arrow([(663, 672), (627, 672)]); g.arrow([(493, 672), (452, 672)])
-    g.box(835, 360, 150, 206, "PAU", ["optional helper", "on the line:", "line codes,", "bit clock,", "bit stuffing,", "CRC"],
-          cls="pau", gap=19)
-    g.arrow([(870, 270), (870, 358)])
-    g.text(878, 320, "or through", "ld"); g.text(878, 336, "the PAU", "ld")
-    g.arrow([(985, 420), (1028, 420)]); g.arrow([(1028, 505), (987, 505)])
-    g.arrow([(870, 566), (870, 656), (797, 656)])
+    # PAU: a codec between bits and instants
+    g.box(835, 352, 150, 172, "PAU", ["codec: bits", "and instants;", "line codes,", "stuffing, CRC,",
+                                       "exact baud rate"], cls="pau", gap=19)
+    g.arrow([(815, 270), (815, 385), (833, 385)])
+    g.text(822, 345, "or", "ld")
+    g.arrow([(985, 410), (1028, 410)]); g.arrow([(1028, 470), (987, 470)])
+    g.arrow([(835, 500), (815, 500), (815, 652), (797, 652)])
+    # events
+    g.box(835, 546, 150, 66, "Events A, B", ["edge + its instant"], cls="time", gap=19)
+    g.arrow([(1028, 579), (987, 579)], "data", "edges", (1006, 569))
+    # core
     g.add('<rect x="495" y="330" width="310" height="280" rx="10" class="core"/>')
     g.text(510, 352, "Core: executes your program", "group")
     g.box(510, 366, 135, 66, "Program", ["256 instructions"], gap=19)
-    g.box(660, 366, 130, 66, "Control", ["decodes, steps"], gap=19)
-    g.box(510, 446, 135, 66, "Clock divider", ["sets the step rate"], gap=19)
+    g.box(660, 366, 130, 66, "Control", ["decodes, waits"], gap=19)
+    g.box(510, 446, 135, 66, "Time", ["T when, E what"], cls="time", gap=19)
     g.box(660, 446, 130, 66, "X, Y + ALU", ["counters, math"], gap=19)
     g.box(510, 526, 135, 66, "Conditions", ["4 tests: pins, flags"], gap=19)
     g.box(660, 526, 130, 66, "IRQ flags", ["8 signals"], gap=19)
     g.arrow([(645, 399), (658, 399)], "ctl"); g.arrow([(452, 399), (508, 399)], "ctl")
     g.arrow([(730, 330), (730, 310)], "ctl"); g.text(738, 324, "out", "lc")
     g.arrow([(730, 610), (730, 632)], "ctl"); g.text(738, 626, "in", "lc")
-    g.add('<rect x="475" y="790" width="500" height="96" rx="12" class="sm"/>')
+    g.arrow([(833, 590), (807, 590)], "ctl")
+    # state machine 1
+    g.add('<rect x="475" y="790" width="510" height="96" rx="12" class="sm"/>')
     g.text(495, 818, "State machine 1", "smtitle")
-    g.text(495, 842, "Identical to state machine 0. The two run side by side, on the same pins,")
-    g.text(495, 862, "and can start on the same clock (4 state machines in a larger build).")
+    g.text(495, 842, "Identical to state machine 0, on the same pins and the same time:")
+    g.text(495, 862, "two writes at one instant change their pins together, to a tick.")
     g.arrow([(740, 744), (740, 788)], "ctl", both=True)
     g.text(752, 763, "peer link: IRQ flags", "ld")
-    g.arrow([(977, 838), (1028, 838)], both=True); g.arrow([(452, 838), (473, 838)], "ctl")
-    g.arrow([(1160, 470), (1258, 470)], "data", both=True)
-    g.text(1209, 457, "14 pins", "ld", "middle"); g.text(1209, 491, "uio, uo, ui", "small", "middle")
-    g.box(1260, 350, 160, 240, "Your circuit", ["", "LEDs, sensors,", "displays, radios,", "buses: UART, SPI,",
+    g.arrow([(987, 838), (1028, 838)], both=True); g.arrow([(452, 838), (473, 838)], "ctl")
+    g.arrow([(1315, 470), (1413, 470)], "data", both=True)
+    g.text(1364, 457, "14 pins", "ld", "middle"); g.text(1364, 491, "uio, uo, ui", "small", "middle")
+    g.box(1415, 350, 160, 240, "Your circuit", ["", "LEDs, sensors,", "displays, radios,", "buses: UART, SPI,",
                                                 "I2C, USB, CAN, …"])
     g.add("</g>")
     return g
