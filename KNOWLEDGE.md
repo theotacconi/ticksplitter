@@ -56,6 +56,16 @@ fact names where it was measured; the commits are in this repository's history.
 - Register wide comparisons (CRC == CRC_RES) and the prescaler strobe one clock ahead. No ripple
   chains over the bits of a word (v1's NRZI/stuffing encoder was rewritten as parallel per-bit
   windows, c797771).
+- Yosys' `share` pass (LibreLane 3.1 runs it always: `SYNTH_SHARE_RESOURCES` is declared but
+  unused) merges `<<` / `>>` cells used under exclusive conditions. In ts_sm it merged the
+  measure's `>> UNIT` with IN's shifters and `<< UNIT` with OUT's: the 32-bit time adder landed
+  in front of ISR, OSR and the queue (17.9 ns from the SRAM). Shifts by a register are written
+  as mux stages (`delta`, `measure`); adders are not shared.
+- ABC sees the SRAM's outputs as arriving at 0 ns, so it maps instruction paths for area: what
+  depends only on registers must be computed from registers and picked by the instruction at
+  the end (WAIT event's drops and A/B order, the measure, "time at least" as delta - (T - now)).
+  `scripts/sta.sh` (pre-layout, slow corner) found each; v3 measured 13.3 ns worst there,
+  Ticksplitter's core went 17.9 -> 14.7 ns.
 - The resizer repairs the typical corner; the slow corner is about 1.57x slower. A looser plain
   clock made the slow corner worse. What worked: place and route at 16.667 ns, sign off with
   `src/signoff.sdc`; 50 MHz in every corner came from a 2-clock multicycle path on the 16 flops
@@ -185,3 +195,16 @@ What each program had to get right (programs/*/test_*.py hold the details):
   twin chains correlate at 0.973. A reference line launched by the clock cancels it (191 -> 106
   ps on real edges) and measures the tap delay continuously. Pico vs Tang Nano crystal: -2.17
   ppm, drift visible at 0.001 ppm over 1.5 s.
+
+## Ticksplitter area, 2026-11-24 (synthesis, typical corner)
+
+- Whole top 684k um^2 with the PAU stub (~735k with real PAUs) against ~650k that v3's 8x4
+  floorplan routed comfortably: core 537k (each ts_sm ~190k, 1129 flip-flops), five tick lines
+  122k, four placers ~24k. Measured cuts: the 8 event-offset multipliers are 38.6k; WAIT event
+  `after t` comparing only the heads saves 12.7k per SM; the queues' shift muxes ~17k per SM
+  (upper bound for circular buffers).
+- Edge placer: 512 taps (one clock in the fast corner is ~440), coarse every 16 then a 16-tap
+  line, explicit mux2_1 trees (IHP's mux2 is an AOI with an internal select inverter: when both
+  inputs agree its output node floats briefly but never flips). Open question for gate-level
+  SDF: a select change moves through intermediate taps (mixed old/new bits) that can sit past
+  one clock of delay, where the line may hold an older level.
