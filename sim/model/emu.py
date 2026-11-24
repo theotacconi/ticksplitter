@@ -190,6 +190,7 @@ class StateMachine:
         self.pau_mode, self.crc_cfg = pau_mode & 0x0FFF, crc_cfg & 0x7F
         self.pau_code, self.pau_cfg = pau_code & 0xFFFF, pau_cfg & 0x3
         self.H = pau_half & TICK_MASK
+        self._pau_h = self.H                                # H as the PAU reads it this clock
         self.crc_poly, self.crc_res = crc_poly & 0xFFFFFFFF, crc_res & 0xFFFFFFFF
         self.unit = unit & 0xF
         self.tick_pins = tick_pins & 0x1F1F
@@ -747,7 +748,7 @@ class StateMachine:
             return
         d = max(0, d)
         event_t = self.tx_t
-        self.tx_t = (self.tx_t + self.H) & TICK_MASK
+        self.tx_t = (self.tx_t + self._pau_h) & TICK_MASK
 
         if self.tx_active:
             if self.tx_half == 0:                       # middle of the bit -> second half
@@ -760,7 +761,7 @@ class StateMachine:
         if self._tx_pending:
             self._tx_start_bit()
             if self.tx_monitor:
-                self._tx_mon_pending.append(((event_t + self.H) & TICK_MASK, self.tx_line))
+                self._tx_mon_pending.append(((event_t + self._pau_h) & TICK_MASK, self.tx_line))
             self._schedule_pau_pins(d, driving=True)
         elif not (self.pau_ctl & 1):                    # draining complete: release pins at event_t
             self._schedule_pau_pins(d, driving=False)
@@ -827,7 +828,7 @@ class StateMachine:
             return
         inv = self.pau_mode >> 2 & 1
         horizon = (self.now - 384) & TICK_MASK
-        h = self.H
+        h = self._pau_h
 
         if self._ch_a_delivered:
             self.rx_last_edge = self._ch_a_delivered[-1][0]
@@ -1103,7 +1104,8 @@ class StateMachine:
             self.passed = True
         self._pop_tw_queue()
 
-        # Step 2.2: instruction (or stall re-evaluation)
+        # Step 2.2: instruction (or stall re-evaluation); the PAU keeps H as at the clock start
+        self._pau_h = self.H
         if self.stalled:
             if self.stall_reason == "RETRY":
                 self.stalled = False

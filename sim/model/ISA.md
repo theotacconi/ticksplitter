@@ -586,7 +586,8 @@ a **transition code**.
 ### Bit timing
 
 - **Own clock** (`EXT = 0`): a half-bit lasts `H` ticks, a bit `2H` ticks (`H >= 256`; a new `H`
-  written by `time half` or host `PAU_HALF` applies from the next half-bit). With `PIN2 = clock`,
+  written by `time half` or host `PAU_HALF` applies from the next half-bit that starts in a later
+  clock: the PAU reads `H` as at the clock start). With `PIN2 = clock`,
   pin `(out_base + 1) mod 16` is the bit clock: `CPOL` while no bit is sent, `CPOL ^ CPHA` in a
   bit's first half and its complement in the second (the mid-bit edge is the sampling edge).
 - **External clock** (`EXT = 1`, level codes only): channel B's timed input supplies the bit clock
