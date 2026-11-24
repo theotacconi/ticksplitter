@@ -222,9 +222,9 @@ class Bridge(unittest.TestCase):
 class Explain(unittest.TestCase):
 
     def test_frames_decoded_are_the_ones_learned(self):
-        """demo.py's trace of a real remote's recording: the frames it decodes by what was
-        learned, each with its time, are the frames learn.py learned from (step 5 tells a key
-        in the recording from a new one by them); the repeat codes are not."""
+        """explain.py's trace of a real remote's recording: the frames it decodes by what was
+        learned, each with its time, are the frames learn.py learned from; the repeat codes are
+        not."""
         import explain
         from learn import Capture, infer_pulses
         for name, frames, codes in (("nec_remote.sr", 10, 9), ("midea_ac_remote.sr", 14, 10)):
@@ -235,32 +235,6 @@ class Explain(unittest.TestCase):
             self.assertEqual(sorted(got), sorted(map(list, {tuple(f) for f in p.frames})), name)
             self.assertEqual(sum(" bits " in line for line in lines), frames, name)
             self.assertIn(f"{codes} different codes in {frames} frames", lines[-1], name)
-
-
-class DemoTake(unittest.TestCase):
-
-    def test_the_videos_programs_from_its_recordings(self):
-        """The demo filmed on 2026-11-14 (captures/demo-2026-11-14): learned again from the two
-        recordings it made, without a board, the programs are the ones its log says it wrote
-        on the chip, word for word (their sha256), and the recordings are the ones it made."""
-        import argparse
-        import re
-        from asm import assemble
-        from demo import learn
-        from explain import sha, words_sha
-        from learn import Capture
-        take = HERE / "captures" / "demo-2026-11-14"
-        log = (take / "demo.log").read_text()
-        made = re.findall(r"/(remote[-\w]*\.sr): \d+ bytes, sha256 ([0-9a-f]{16})", log)
-        programs = re.findall(r"machine code \(sha256 ([0-9a-f]{16})\)", log)
-        self.assertEqual([name for name, _ in made], ["remote.sr", "remote-2.sr"])
-        args = argparse.Namespace(pin=0, clock_channel=None, select_channel=None,
-                                  select_pin=None)
-        for (name, digest), program in zip(made, programs, strict=True):
-            self.assertEqual(sha(take / name), digest, name)
-            caps = Capture.from_sigrok(take / name, 27e6)
-            src = learn("pulses", caps, "D0", args)[1]
-            self.assertEqual(words_sha(list(assemble(src))), program, name)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """explain.py - What the learner saw and did, step by step: the recording's pulses as
 measured, how they group, the leader, which pulse carries the bit, each frame's bits with its
-time in the recording, the CRC search, the receiver's timing and its machine code. demo.py
-prints it during the demo; on its own it explains a recording, no board needed:
+time in the recording, the CRC search, the receiver's timing and its machine code. It explains
+a recording, no board needed:
 
     python3 board/explain.py board/captures/nec_remote.sr --channel D0
 """
