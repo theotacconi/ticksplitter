@@ -117,6 +117,8 @@ module ticksplitter #(
     wire [23:0] now_2 = now - 24'd2;
     wire [13:0] c_rise = {r_rise, 1'b0} + {2'd0, r_rise} + 14'd2048;
     wire [13:0] c_fall = {r_fall, 1'b0} + {2'd0, r_fall} + 14'd2048;
+    // converted when delivered (the next clock's start): a TICK_CFG write this clock counts
+    wire        raw_d = h_wr & h_reg == A_TICK_CFG ? h_wdata[0] : raw;
     wire [32*2*NC-1:0] ev_t;
     wire [2*NC-1:0]    ev_l;
     genvar c;
@@ -133,9 +135,9 @@ module ticksplitter #(
             /* verilator lint_on UNUSEDSIGNAL */
             wire [7:0]  o0 = p0[20:12] >= 9'd128 ? 8'd128 : p0[19:12];
             wire [7:0]  o1 = p1[20:12] >= 9'd128 ? 8'd128 : p1[19:12];
-            assign ev_t[64*c +: 32]      = raw ? {23'd0, 1'b0, k0}
+            assign ev_t[64*c +: 32]      = raw_d ? {23'd0, 1'b0, k0}
                                          : o0 == 8'd0 ? {now_1, 8'd0} : {now_2, 8'd0 - o0};
-            assign ev_t[64*c + 32 +: 32] = raw ? {23'd0, 1'b1, k1} : {now_1, 8'd128 - o1};
+            assign ev_t[64*c + 32 +: 32] = raw_d ? {23'd0, 1'b1, k1} : {now_1, 8'd128 - o1};
             assign ev_l[2*c +: 2] = {l1, l0};
         end
     endgenerate
