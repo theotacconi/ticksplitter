@@ -1,9 +1,8 @@
-"""emu.py - Cycle-accurate emulator of one openPIO state machine, ISA v3 (ISA.md).
+"""emu.py - Cycle-accurate emulator of one Ticksplitter state machine, ISA v1 (ISA.md).
 
-step() is one clock. On a strobe (every Nth clock, CLKDIV), in order: the PAU advances (TX line, RX
-sampling), then the SM delays, re-evaluates a stall, or executes the instruction at PC; at the
-end the condition values it saw are kept for WAIT edges. Traces are concise fixed-width rows,
-one per strobe.
+step() is one clock (256 ticks). In order (ISA.md, Timing within a clock): passed and timed-write
+queue head, instruction execution, PAU (TX, RX, monitor, CRC feed), then conditions/peer state.
+Traces are concise fixed-width rows, one per clock.
 """
 
 from __future__ import annotations
@@ -15,22 +14,52 @@ from typing import Sequence
 
 import asm
 from asm import (
-    CS_GPIO, CS_INBASE, CS_IRQ, CS_PEER, CS_STATUS, CS_XBIT, CS_YBIT,
-    COND_RESET, CT_FIFO, CT_IRQ, CT_PAU, CT_WAIT, IMEM_WORDS, PAGE_WORDS,
-    JC_ALWAYS, JC_FAR, JC_XDEC, JC_YDEC,
-    OP_ALU, OP_CTRL, OP_IN, OP_JMP, OP_OUT, OP_SET,
-    R_ISR, R_OSR, R_PINDIRS, R_PINS, R_SPECIAL, R_X, R_Y,
+    COND_RESET, CS_GPIO, CS_INBASE, CS_IRQ, CS_PEER, CS_STATUS, CS_XBIT, CS_YBIT,
+    CT_FIFO, CT_FLUSH, CT_IRQ, CT_PAU, IMEM_WORDS,
+    JC_ALWAYS, JC_XDEC, JC_YDEC,
+    OP_ALU, OP_CTRL, OP_IN, OP_JMP, OP_OUT, OP_SET, OP_TIME, OP_WAIT,
+    R_ISR, R_NULL, R_OSR, R_PINDIRS, R_PINS, R_SPECIAL, R_X, R_Y,
     disassemble,
 )
 
-HEADER = "CYC  | PC | INSTR              | DLY | X      | Y      | OSR    | ISR    | PIN_IN | PIN_OUT | STALL"
-SEPARATOR = "-----+----+--------------------+-----+--------+--------+--------+--------+--------+---------+------"
+HEADER = "CYC  | PC  | INSTR                  | T          | X      | Y      | OSR    | ISR    | PIN_IN | STALL"
+SEPARATOR = "-----+-----+------------------------+------------+--------+--------+--------+--------+--------+------"
 
 PAU_QUEUE_BITS = 16                 # each PAU queue holds one word
 PIN_BITS = 16                       # pin positions (ISA.md, Pins)
 PIN_ALL = (1 << PIN_BITS) - 1
 SRAM_WORDS = 256                    # the FIFO SRAM: both rings (ISA.md, FIFOs)
 SRAM_TX_REFILL, SRAM_TX_STORE, SRAM_RX_STORE, SRAM_RX_FETCH = range(4)   # SRAM port requests
+TICK_MASK = 0xFFFFFFFF
+CLK_TICKS = 256
+TW_QUEUE_DEPTH = 4
+EV_QUEUE_DEPTH = 4
+
+
+def sdiff(a: int, b: int) -> int:
+    """Signed 32-bit difference (a - b) mod 2^32."""
+    d = (a - b) & TICK_MASK
+    return d - 0x100000000 if d & 0x80000000 else d
+
+
+def at_or_after(a: int, b: int) -> bool:
+    """True when instant `a` is at or after `b` mod 2^32 (bit 31 of a - b is 0)."""
+    return ((a - b) & 0x80000000) == 0
+
+
+def after(a: int, b: int) -> bool:
+    """True when instant `a` is strictly after `b` mod 2^32."""
+    return a != b and ((a - b) & 0x80000000) == 0
+
+
+def before(a: int, b: int) -> bool:
+    """True when instant `a` is strictly before `b` mod 2^32."""
+    return a != b and ((b - a) & 0x80000000) == 0
+
+
+def ceil_clk(t: int) -> int:
+    """First rising clock edge (multiple of 256 ticks) at or after `t`."""
+    return ((t + 255) & ~255) & TICK_MASK
 
 
 def _act(action: int, level: int) -> int:
@@ -75,51 +104,34 @@ class _Stuffer:
 
 class PinBus:
     """Pin output and direction latches, shared by the SMs of a chip (ISA.md, Multiple state
-    machines). Writes made during a clock are applied at its end in SM order: the highest SM wins.
-    An SM reads the latches of the clock start with its own writes applied."""
+    machines). Writes made during a clock are applied at its end in SM order: the highest SM wins."""
 
     def __init__(self) -> None:
         self.out = 0
         self.dirs = 0
         self.od_mask = 0
-        self._writes: list[tuple[int, int, int, int]] = []   # (sm, latch: 0 out / 1 dirs, mask, value)
 
-    def view(self, sm: int, latch: int) -> int:
-        v = self.dirs if latch else self.out
-        for i, lt, m, val in self._writes:
-            if i == sm and lt == latch:
-                v = (v & ~m) | (val & m)
-        return v & PIN_ALL
-
-    def write(self, sm: int, latch: int, mask: int, value: int) -> None:
-        self._writes.append((sm, latch, mask & PIN_ALL, value & PIN_ALL))
-
-    def commit(self) -> None:
-        for _, lt, m, val in sorted(self._writes, key=lambda w: w[0]):
-            if lt:
-                self.dirs = (self.dirs & ~m) | (val & m)
-            else:
-                self.out = (self.out & ~m) | (val & m)
-        self._writes.clear()
+    def apply(self, latch: int, mask: int, value: int) -> None:
+        mask &= PIN_ALL
+        if latch:
+            self.dirs = (self.dirs & ~mask) | (value & mask)
+        else:
+            self.out = (self.out & ~mask) | (value & mask)
 
 
-def pin_values(bus: PinBus, sms: Sequence["StateMachine"]) -> int:
-    """Values of the 16 pins: the output latch, PAU TX overrides in SM order."""
-    out = bus.out
-    for sm in sms:
-        out = sm.pau_override(out)
-    return out
-
-
-def pad_outputs(bus: PinBus, sms: Sequence["StateMachine"]) -> tuple[int, int]:
-    """(values, output enables) of 16 bidirectional pins: pin values, then open drain."""
-    out, od = pin_values(bus, sms), bus.od_mask
-    return out & ~od & PIN_ALL, bus.dirs & ~(out & od) & PIN_ALL   # open drain: enabled and 0 pulls low
+def pad_outputs(out: int, dirs: int, od: int, pads_out: int = PIN_ALL,
+                pads_bidir: int = PIN_ALL) -> tuple[int, int]:
+    """(values, output enables) at the output pads, bit = pin. Bidirectional pads apply direction
+    and open drain; output-only pads always drive."""
+    only = pads_out & ~pads_bidir
+    bidir_out, bidir_oe = out & ~od, dirs & ~(out & od)
+    return ((bidir_out & pads_bidir | out & only) & PIN_ALL,
+            (bidir_oe & pads_bidir | only) & PIN_ALL)
 
 
 class StateMachine:
-    """Cycle-accurate emulator of one state machine. Standalone it owns its pins; in a
-    chip.Chip it shares a PinBus and has a peer (ISA.md, Multiple state machines)."""
+    """Cycle-accurate emulator of one state machine. Standalone it owns its pins and clock; in a
+    chip.Chip it shares a PinBus, timebase `now`, and has a peer (ISA.md, Multiple state machines)."""
 
     def __init__(
         self,
@@ -127,17 +139,11 @@ class StateMachine:
         fifo_depth: int = 4,
         wrap_bottom: int = 0,
         wrap_top: int | None = None,
-        side_set_count: int = 0,
-        side_set_opt: bool = False,
-        side_set_pindirs: bool = False,
         open_drain_mask: int = 0,
-        clkdiv_int: int = 1,
-        clkdiv_frac: int = 0,
         in_base: int = 0,
         out_base: int = 0,
         set_base: int = 0,
         set_count: int = 5,
-        sideset_base: int = 0,
         jmp_pin: int | None = None,
         cond_cfg: Sequence[int] | None = None,
         push_thresh: int = 0,
@@ -145,9 +151,13 @@ class StateMachine:
         pau_mode: int = 0,
         pau_code: int = 0x00FA,
         pau_cfg: int = 0,
+        pau_half: int = 256,
         crc_cfg: int = 0,
         crc_poly: int = 0,
         crc_res: int = 0,
+        unit: int = 0,
+        tick_pins: int = 0,
+        out_timed: int = 0,
         pin_mask: int = PIN_ALL,
         bus: PinBus | None = None,
         index: int = 0,
@@ -158,27 +168,27 @@ class StateMachine:
         self._own_bus = bus is None
         self.bus = bus if bus is not None else PinBus()
         self.pin_mask = pin_mask & PIN_ALL
-        self.strobed = False                            # the last step() was a strobe
+        self.now = 0                                      # chip-wide timebase (ticks), not reset by CTRL.RESET
 
-        # Host configuration
+        # Host configuration (kept across CTRL.RESET)
         self.wrap_bottom = wrap_bottom
         self.wrap_top = wrap_top if wrap_top is not None else IMEM_WORDS - 1
-        self.side_set_count = side_set_count
-        self.side_set_opt = side_set_opt
-        self.side_set_pindirs = side_set_pindirs
         if open_drain_mask:
             self.bus.od_mask = open_drain_mask & PIN_ALL
-        self.clkdiv_cfg_int = clkdiv_int & 0xFFFF or 1
-        self.clkdiv_cfg_frac = clkdiv_frac & 0xFF
         self.in_base, self.out_base, self.set_base = in_base, out_base, set_base
-        self.set_count, self.sideset_base = set_count, sideset_base
+        self.set_count = set_count
         self.shift_in_right = True
         self.shift_out_right = True
         self.push_thresh, self.pull_thresh = push_thresh & 0xF, pull_thresh & 0xF
         self.cond_cfg: list[int] = list(cond_cfg if cond_cfg is not None else COND_RESET)
-        self.pau_mode, self.crc_cfg = pau_mode & 0xFFFF, crc_cfg & 0xFFFF
-        self.pau_code, self.pau_cfg = pau_code & 0xFFFF, pau_cfg & 0x7F
+        self.pau_mode, self.crc_cfg = pau_mode & 0x0FFF, crc_cfg & 0x7F
+        self.pau_code, self.pau_cfg = pau_code & 0xFFFF, pau_cfg & 0x3
+        self.H = pau_half & TICK_MASK
         self.crc_poly, self.crc_res = crc_poly & 0xFFFFFFFF, crc_res & 0xFFFFFFFF
+        self.unit = unit & 0xF
+        self.tick_pins = tick_pins & 0x1F1F
+        self.out_timed = out_timed & 0x1F1F
+        self._timed_mask_out = 0                          # pins where a higher SM owns OUT_TIMED
 
         self.fifo_depth = fifo_depth
         self.tx_fifo: deque[int] = deque(maxlen=fifo_depth)     # fronts, next to the SM
@@ -195,10 +205,11 @@ class StateMachine:
         self.peer: StateMachine | None = None
         self.gpio_in = 0
         self.irq_flags = [False] * 8
-        # The peer's IRQ flags (a chip links SM index ^ 1)
         self.peer_irq_flags = [False] * 8                     # the peer's flags at the clock start
-        self.peer_irq_writes: list[tuple[int, bool]] = []     # land at the clock end (end_clock)
+        self.peer_irq_writes: list[tuple[int, bool]] = []     # land at the clock end
         self.history: deque[str] = deque(maxlen=15)
+        self.edges_out: list[tuple[int, int, int, int]] = []
+        self._end_pins = (0, 0)
 
         if program is not None:
             self.load_program(program)
@@ -211,13 +222,13 @@ class StateMachine:
 
     @property
     def gpio_out(self) -> int:
-        """Pin output latch as this SM sees it."""
-        return self.bus.view(self.index, 0)
+        """Pin output latch as at the start of the clock."""
+        return self.bus.out & PIN_ALL
 
     @property
     def pindirs(self) -> int:
-        """Pin direction latch as this SM sees it."""
-        return self.bus.view(self.index, 1)
+        """Pin direction latch as at the start of the clock."""
+        return self.bus.dirs & PIN_ALL
 
     @pindirs.setter
     def pindirs(self, val: int) -> None:
@@ -232,77 +243,84 @@ class StateMachine:
         self.bus.od_mask = val & PIN_ALL
 
     @property
-    def clkdiv_frac(self) -> int:
-        return self._clkdiv_frac
+    def pau_half(self) -> int:
+        return self.H
 
-    @clkdiv_frac.setter
-    def clkdiv_frac(self, val: int) -> None:
-        self._clkdiv_frac = val & 0xFF
+    @pau_half.setter
+    def pau_half(self, val: int) -> None:
+        self.H = val & TICK_MASK
+
+    def _timed_out_pins(self) -> set[int]:
+        """Pins configured as timed outputs of this SM (in PIN_MASK, not overridden by a higher SM)."""
+        pins: set[int] = set()
+        for shift in (0, 8):
+            if self.out_timed >> (shift + 4) & 1:
+                p = self.out_timed >> shift & 15
+                if (self.pin_mask >> p & 1) and not (self._timed_mask_out >> p & 1):
+                    pins.add(p)
+        return pins
 
     @property
     def tx_drives(self) -> bool:
-        """The PAU drives the TX pins: TX on, or off and still draining its queue."""
+        """The PAU drives the TX pins: TX on, or off and still draining."""
         if self.tx_bit_err:
             return False
-        return (bool(self.pau_ctl & 1) or self.tx_active or self._tx_pending)
+        return bool(self.pau_ctl & 1) or self.tx_active or self._tx_pending or bool(self._pau_next)
 
     @property
     def _tx_pending(self) -> bool:
         """Bits still to start: a stuffed bit owed, CRC bits being appended, the queue."""
         return self.tx_stuff_pending is not None or self.tx_append > 0 or bool(self.tx_queue)
 
-    def pau_override(self, out: int) -> int:
-        """Pin values with this SM's PAU TX line on out_base (+1) while it drives, in PIN_MASK."""
-        if not self.tx_drives:
-            return out
-        line = self.tx_line ^ (self.pau_mode >> 2 & 1)
-        val = line << (self.out_base & 15)
-        mask = 1 << (self.out_base & 15)
-        pin2, second = self.pau_mode & 3, (self.out_base + 1) & 15
-        if pin2 == 1:                                   # the complement of the line
-            val |= (1 - line) << second
-            mask |= 1 << second
-        elif pin2 == 2 and not self._ext:               # the bit clock
-            cpol = self.pau_mode >> 5 & 1
-            clk = cpol ^ (self.pau_mode >> 6 & 1) ^ self.tx_half if self.tx_active else cpol
-            val |= clk << second
-            mask |= 1 << second
-        mask &= self.pin_mask
-        return (out & ~mask) | (val & mask)
+    def apply_pau_override(self, out: int, at_now: bool = False) -> int:
+        """Apply this SM's active PAU TX pin levels onto `out`."""
+        table = self._pau_at_now if at_now else self._pau_pin_val
+        for p, v in table.items():
+            if v:
+                out |= 1 << p
+            else:
+                out &= ~(1 << p)
+        return out & PIN_ALL
 
     @property
     def pins(self) -> int:
-        """Pin values driven (standalone SM): latch, PAU TX, open drain."""
-        return pad_outputs(self.bus, [self])[0]
+        """Pin values driven at `now` (standalone SM): latch, PAU TX, open drain."""
+        out = (self.bus.out & ~self._timed_pre_mask) | (self._timed_pre_val & self._timed_pre_mask)
+        out = self.apply_pau_override(out, at_now=True)
+        return pad_outputs(out, self.bus.dirs, self.bus.od_mask)[0]
 
-    def load_program(self, program: Sequence[int], origin: int = 0) -> None:
-        """Load instruction words from address `origin` (a page's first, for a program that
-        runs there) and the configuration an asm.Program sets, its wrap moved with it (its cfg;
-        start, X and Y are for the host to preset after RESET)."""
+    def load_program(self, program: Sequence[int]) -> None:
+        """Load instruction words from address 0 and the configuration an asm.Program sets
+        (start, X and Y are for the host to preset after RESET)."""
         for i, word in enumerate(program):
-            if origin + i < IMEM_WORDS:
-                self.memory[origin + i] = word & 0xFFFF
-        names = {"clkdiv_int": "clkdiv_cfg_int", "clkdiv_frac": "clkdiv_cfg_frac"}
+            if i < IMEM_WORDS:
+                self.memory[i] = word & 0xFFFF
+        names = {"pau_half": "H", "fifo_split": "fifo_split_cfg"}
         for key, val in getattr(program, "cfg", {}).items():
             if key in ("start", "x", "y"):
                 continue
-            if key in ("wrap_bottom", "wrap_top"):
-                val += origin
             setattr(self, names.get(key, key), list(val) if key == "cond_cfg" else val)
 
     def reset(self, pc: int = 0) -> None:
-        """CTRL.RESET: SM registers, IRQ flags, FIFOs, PAU; COND = COND_CFG, PAU_BAUD =
-        PAU_CFG.BAUD, CRC = its initial value."""
+        """CTRL.RESET: SM runtime state, IRQ flags, FIFOs, queues, PAU; COND = COND_CFG,
+        CRC = its initial value. Config (incl. H, UNIT, TICK_PINS, OUT_TIMED) and `now` kept."""
         self.x = self.y = self.isr = self.osr = 0
         self.irq_flags[:] = [False] * 8                 # in place: the peer reads this list
+        self.peer_irq_writes.clear()
         self.isr_count = 0
         self.osr_count = 16                             # OSR empty: autopull loads first
         self.pc = pc % IMEM_WORDS
-        self.delay_counter = 0
+        self.T = 0
+        self.E = 0
+        self.passed = True
+        self.late = False
+        self.overrun = False
+        self.timeout_flag = False
+        self.event_level = 0
+        self.event_channel = 0
         self.stalled = False
         self.stall_reason = ""
         self.stall_info: dict = {}
-        self._stage_next_pc = 0
         self._current_instr_str = "nop"
         self.tx_fifo.clear()
         self.rx_fifo.clear()
@@ -310,52 +328,66 @@ class StateMachine:
         self.rx_back.clear()
         self.tx_in = self.rx_out = self.tx_flight = self.rx_flight = None
         self.sram_turn = 0
-        self.tx_ring = 8 * (self.fifo_split_cfg or 16)          # the rings' words (FIFO_SPLIT)
+        self.tx_ring = 8 * (self.fifo_split_cfg or 16)
         self.rx_ring = SRAM_WORDS - self.tx_ring
         self.prev_gpio_in = self.gpio_in
-        self.timeout_val = self.timeout_counter = 0
-        self.timeout_flag = False
         self.cond = list(self.cond_cfg)
-        self.clkdiv_int, self._clkdiv_frac = self.clkdiv_cfg_int, self.clkdiv_cfg_frac
-        self.dlymul = 1
-        self.clkdiv_counter = self.clkdiv_accum = self._current_clkdiv_period = 0
+        self._pending_cond: tuple[int, int] | None = None
         self.cycle_count = 0
-        self.time = 0                                   # TIME: strobes since RESET, 16 bits
         self.history.clear()
+
+        # Timed-write and event queues
+        self.tw_queue: deque[tuple[int, int, int, int, bool]] = deque()
+        self.ev_a: deque[tuple[int, int]] = deque()
+        self.ev_b: deque[tuple[int, int]] = deque()
+        self._latch_now: list[tuple[int, int, int]] = []
+        self._latch_next: list[tuple[int, int, int]] = []
+        self._timed_edges: dict[int, tuple[int, int]] = {}
+        self._tw_popped_this_clock = False
+        self._timed_pre_mask = 0
+        self._timed_pre_val = 0
+
         # PAU
         self.pau_ctl = 0
-        self.pau_baud = self.pau_cfg & 0x1F
         self.crc = self._crc_mask if self.crc_cfg >> 5 & 1 else 0
         self.tx_queue: deque[tuple[int, bool, bool, bool]] = deque()   # (bit, stuffed, monitored, CRC)
         self.tx_append = 0                              # CRC bits still to send, before the queue
         self.tx_append_flags = (False, False)           # their stuffing and monitor flags
-        self.tx_monitor = False                         # the bit on the line is monitored
+        self.tx_monitor = False
         self.tx_bit_err = False
         self.tx_line = 0
         self.tx_active = False
         self.tx_half = 0
-        self.tx_cnt = 0
         self.tx_bit = 0
+        self.tx_t = 0
         self.tx_stuff = _Stuffer()
         self.tx_stuff_pending: int | None = None
-        self.tx_prev_bit = self.tx_p = 0                # the bit before the one sent, before this
+        self.tx_prev_bit = self.tx_p = 0
+        self._tx_mon_pending: deque[tuple[int, int]] = deque()
+        self._pau_pin_val: dict[int, int] = {}
+        self._pau_at_now: dict[int, int] = {}
+        self._pau_edges: dict[int, tuple[int, int | None]] = {}
+        self._pau_next: dict[int, int | None] = {}
+        self._crc_feed_bit: int | None = None
+
         self.rx_queue: deque[int] = deque()
-        self.rx_prev_in = 0
         self.rx_armed = True
-        self.rx_cnt = 0
-        self.rx_since = 0
-        self.rx_run = 0                                 # transition codes: half-bits since the edge
-        self.rx_thr = 0                                 # 2 x rx_since that takes the next one
-        self.rx_half = self.rx_h0 = self.rx_end = 0
-        self.rx_quiet = 0
+        self.rx_line = 0
         self.rx_last_sample = 0
-        self.rx_p = 0                                   # the previous decoded bit
-        self.ext_prev = (self.gpio_in >> ((self.in_base + 1) & 15)) & 1
-        self.ext_sample = self.ext_shift = False
+        self.rx_t = 0
+        self.rx_run = 0
+        self.rx_half = self.rx_h0 = self.rx_end = 0
+        self.rx_p = 0
+        self.rx_idle = True
+        self.rx_last_edge: int | None = None
         self.rx_stuff = _Stuffer()
         self.rx_stuff_err = False
         self.rx_overrun = False
-        self.cond_prev: list[int] | None = None        # the first strobe sees no WAIT edge
+        self._ch_a_base_level = 0
+        self._ch_a_hist: list[tuple[int, int]] = []
+        self._ch_a_delivered: list[tuple[int, int]] = []
+        self._ch_b_delivered: list[tuple[int, int]] = []
+        self._ch_a_pin_tracked: int | None = None
 
     # ------------------------------------------------------------------ FIFOs (host side)
 
@@ -402,8 +434,7 @@ class StateMachine:
         return word
 
     def end_clock(self) -> None:
-        """End of a clock, after every SM: the writes to the peer's flags land, so SMs act in
-        parallel (ISA.md, Multiple state machines)."""
+        """Step 2.4 commit across SMs: peer IRQ writes land, so SMs act in parallel."""
         target = self.peer.irq_flags if self.peer is not None else self.peer_irq_flags
         for idx, val in self.peer_irq_writes:
             target[idx] = val
@@ -420,7 +451,7 @@ class StateMachine:
                 + (self.rx_out is not None))
 
     def buffer_clock(self) -> None:
-        """End of a clock: SRAM reads land, the SRAM port serves one request (ISA.md, FIFOs)."""
+        """Step 4: SRAM reads land, the SRAM port serves one request (ISA.md, FIFOs)."""
         if not self.buffer:
             return
         if self.tx_flight is not None:
@@ -452,11 +483,43 @@ class StateMachine:
         else:
             self.rx_flight = self.rx_back.popleft()
 
-    # ------------------------------------------------------------------ PAU
+    # ------------------------------------------------------------------ timed input delivery
 
-    @property
-    def _half(self) -> int:
-        return self.pau_baud or 32
+    def deliver_event(self, ch: int, instant: int, level: int) -> None:
+        """Step 1.2: deliver one timed-input event on channel A (0) or B (1)."""
+        instant &= TICK_MASK
+        level &= 1
+        if ch == 0:
+            self._ch_a_hist.append((instant, level))
+            self._ch_a_delivered.append((instant, level))
+            if not (self.pau_ctl & 2):
+                if len(self.ev_a) >= EV_QUEUE_DEPTH:
+                    self.overrun = True
+                else:
+                    self.ev_a.append((instant, level))
+        else:
+            self._ch_b_delivered.append((instant, level))
+            if len(self.ev_b) >= EV_QUEUE_DEPTH:
+                self.overrun = True
+            else:
+                self.ev_b.append((instant, level))
+
+    def _ch_a_level_at(self, t: int) -> int:
+        """Level of channel A at instant `t` (last delivered event at or before `t`)."""
+        lvl = self._ch_a_base_level
+        for e, l in self._ch_a_hist:
+            if at_or_after(t, e):
+                lvl = l
+            else:
+                break
+        return lvl
+
+    def _prune_ch_a_hist(self, horizon: int) -> None:
+        """Keep channel A history compact while preserving any instant needed by monitor/RX."""
+        while len(self._ch_a_hist) > 16 and sdiff(horizon, self._ch_a_hist[0][0]) > 4096:
+            self._ch_a_base_level = self._ch_a_hist.pop(0)[1]
+
+    # ------------------------------------------------------------------ PAU
 
     @property
     def _crc_width(self) -> int:
@@ -484,40 +547,91 @@ class StateMachine:
     @property
     def _level_code(self) -> bool:
         """Every second-half action holds: the line changes only at bit boundaries."""
-        return not self.pau_code >> 8
+        return not (self.pau_code >> 8)
 
     @property
     def _ext(self) -> bool:
         return bool(self.pau_mode >> 4 & 1)
 
-    def _clock_edges(self) -> None:
-        """The external clock's sampling and shift edges this strobe (ISA.md, Bit timing)."""
-        clk = (self.gpio_in >> ((self.in_base + 1) & 15)) & 1
-        edge, self.ext_prev = clk != self.ext_prev, clk
-        cpol, cpha = self.pau_mode >> 5 & 1, self.pau_mode >> 6 & 1
-        rising_samples = cpol == cpha
-        self.ext_sample = edge and clk == rising_samples
-        self.ext_shift = edge and clk != rising_samples
+    def _pau_tx_pins(self, driving: bool) -> list[tuple[int, int | None]]:
+        """Target values for the PAU TX pin(s) in PIN_MASK (`None` = release to gpio_out)."""
+        p0 = self.out_base & 15
+        pin2 = self.pau_mode & 3
+        p1 = (self.out_base + 1) & 15 if (pin2 == 1 or (pin2 == 2 and not self._ext)) else None
+        out: list[tuple[int, int | None]] = []
+        if not driving:
+            if self.pin_mask >> p0 & 1:
+                out.append((p0, None))
+            if p1 is not None and (self.pin_mask >> p1 & 1):
+                out.append((p1, None))
+            for p in list(self._pau_pin_val):
+                if p != p0 and p != p1:
+                    out.append((p, None))
+            return out
+        line = self.tx_line ^ (self.pau_mode >> 2 & 1)
+        if self.pin_mask >> p0 & 1:
+            out.append((p0, line))
+        if p1 is not None and (self.pin_mask >> p1 & 1):
+            if pin2 == 1:
+                v1 = 1 - line
+            else:
+                cpol = self.pau_mode >> 5 & 1
+                v1 = (cpol ^ (self.pau_mode >> 6 & 1) ^ self.tx_half) if self.tx_active else cpol
+            out.append((p1, v1))
+        return out
 
-    def _set_pau_ctl(self, val: int) -> None:
-        draining = self.tx_drives
+    def _schedule_pau_pins(self, mode: int | str, driving: bool) -> None:
+        """Schedule PAU TX pin updates: 'immediate' (now+256), 'next_clock' (now+512), or delay 0..255."""
+        timed = self._timed_out_pins()
+        for p, v in self._pau_tx_pins(driving):
+            if mode == "immediate":
+                self._pau_edges[p] = (0, v)
+            elif mode == "next_clock":
+                self._pau_next[p] = v
+            else:
+                d = int(mode)
+                if p in timed:
+                    self._pau_edges[p] = (d, v)
+                elif d == 0:
+                    self._pau_edges[p] = (0, v)
+                else:
+                    self._pau_next[p] = v
+
+    def _set_pau_ctl(self, val: int, at_t: bool = False) -> None:
+        was_driving = self.tx_drives
         old, self.pau_ctl = self.pau_ctl, val & 0x1F
-        if val & 1 and not old & 1:
+        if val & 1 and not (old & 1):
             self.tx_bit_err = False
-        if val & 1 and not old & 1 and not draining:
-            self.tx_line = ((self.gpio_out >> (self.out_base & 15)) & 1) ^ (self.pau_mode >> 2 & 1)
-            self.tx_stuff = _Stuffer()
-            self.tx_stuff_pending = None
-            self.tx_prev_bit = 0
-        if val & 2 and not old & 2:
+            if not was_driving:
+                self.tx_line = ((self.gpio_out >> (self.out_base & 15)) & 1) ^ (self.pau_mode >> 2 & 1)
+                self.tx_stuff = _Stuffer()
+                self.tx_stuff_pending = None
+                self.tx_prev_bit = 0
+                if at_t:
+                    if not self.passed and sdiff(self.T, self.now) >= 512:
+                        self.tx_t = self.T
+                    else:
+                        self.late = True
+                        self.tx_t = (self.now + 512) & TICK_MASK
+                else:
+                    self.tx_t = (self.now + 512) & TICK_MASK
+                self._schedule_pau_pins("immediate", driving=True)
+        elif not (val & 1) and (old & 1) and not self.tx_drives:
+            self._schedule_pau_pins("immediate", driving=False)
+        if val & 2 and not (old & 2):
             self.rx_queue.clear()
             self.rx_armed = True
-            self.rx_cnt = self.rx_since = self.rx_quiet = 0
-            self.rx_prev_in = self.rx_last_sample = self._rx_input()
             self.rx_p = 0
+            self.rx_run = 0
+            self.rx_half = self.rx_h0 = 0
+            inv = self.pau_mode >> 2 & 1
+            cur = self._ch_a_level_at((self.now - 384) & TICK_MASK) ^ inv
+            self.rx_line = self.rx_last_sample = self.rx_end = cur
+            self.rx_idle = True
+            self.rx_last_edge = None
             self.rx_stuff = _Stuffer()
             self.rx_stuff_err = self.rx_overrun = False
-        if not val & 4:
+        if not (val & 4):
             self.rx_stuff = _Stuffer()
 
     def _tx_start_bit(self) -> None:
@@ -544,55 +658,94 @@ class StateMachine:
             else:
                 self.tx_stuff = _Stuffer()
         self.tx_p, self.tx_prev_bit = self.tx_prev_bit, b
-        self.tx_bit, self.tx_half, self.tx_cnt, self.tx_active = b, 0, self._half, True
+        self.tx_bit, self.tx_half, self.tx_active = b, 0, True
         self.tx_line = _act(self._action(0, b, self.tx_p), self.tx_line)
 
-    def _tx_monitor_fails(self) -> bool:
-        """Monitor: a monitored bit read back different makes the PAU quiet until TX on."""
-        if not self.tx_monitor or self._rx_input() == self.tx_line:
-            return False
+    def _tx_fail_monitor(self) -> None:
+        """Bit error: set sticky flag, discard TX state, release pins immediately."""
         self.tx_bit_err = True
         self.tx_queue.clear()
         self.tx_append = 0
         self.tx_active = False
         self.tx_stuff_pending = None
-        return True
-
-    def _pau_tx_strobe(self) -> None:
-        if not self.tx_drives:
-            return
-        pending = self._tx_pending
-        if self._ext:                                   # bits from shift edge to sampling edge
-            if self.tx_active and self.ext_sample:
-                if self._tx_monitor_fails():
-                    return
-                self.tx_active = False
-            if not self.tx_active and pending and (self.ext_shift or not self.pau_mode >> 6 & 1):
-                self._tx_start_bit()
-            return
-        if self.tx_active:
-            self.tx_cnt -= 1
-            if self.tx_cnt:
-                return
-            if self.tx_half == 0:                       # middle of the bit
-                if self._tx_monitor_fails():
-                    return
-                self.tx_half, self.tx_cnt = 1, self._half
-                self.tx_line = _act(self._action(1, self.tx_bit, self.tx_p), self.tx_line)
-                return
-            self.tx_active = False                      # end of the bit
-        if pending:
-            self._tx_start_bit()
+        self._tx_mon_pending.clear()
+        self._pau_next.clear()
+        self._schedule_pau_pins("immediate", driving=False)
 
     def _tx_abort(self) -> None:
         self.tx_queue.clear()
         self.tx_append = 0
         self.tx_active = False
         self.tx_stuff_pending = None
+        self._tx_mon_pending.clear()
+        self._pau_next.clear()
         self.pau_ctl &= ~1
+        self._schedule_pau_pins("immediate", driving=False)
 
-    def _rx_input(self) -> int:
-        return ((self.gpio_in >> (self.in_base & 15)) & 1) ^ (self.pau_mode >> 2 & 1)
+    def _pau_tx_step(self) -> None:
+        """Step 2.3 (TX): advance tx_t (or EXT clock edges) and check monitor."""
+        inv = self.pau_mode >> 2 & 1
+        horizon = (self.now - 384) & TICK_MASK
+
+        if self._ext:
+            cpol, cpha = self.pau_mode >> 5 & 1, self.pau_mode >> 6 & 1
+            rising_samples = cpol == cpha
+            if self.tx_drives:
+                for e_b, lvl_b in self._ch_b_delivered:
+                    is_sample = (lvl_b == int(rising_samples))
+                    if is_sample and self.tx_active:
+                        if self.tx_monitor and (self._ch_a_level_at(e_b) ^ inv) != self.tx_line:
+                            self._tx_fail_monitor()
+                            return
+                        self.tx_active = False
+                        if not cpha and self._tx_pending:
+                            self._tx_start_bit()
+                            self._schedule_pau_pins("next_clock", driving=True)
+                        elif not (self.pau_ctl & 1) and not self._tx_pending:
+                            self._schedule_pau_pins("immediate", driving=False)
+                    elif not is_sample and not self.tx_active and self._tx_pending:
+                        self._tx_start_bit()
+                        self._schedule_pau_pins("next_clock", driving=True)
+                if not cpha and not self.tx_active and self._tx_pending:
+                    self._tx_start_bit()
+                    self._schedule_pau_pins("next_clock", driving=True)
+            return
+
+        # Monitor checks due at or before horizon (EXT = 0)
+        while self._tx_mon_pending and at_or_after(horizon, self._tx_mon_pending[0][0]):
+            t_mon, exp_line = self._tx_mon_pending.popleft()
+            if (self._ch_a_level_at(t_mon) ^ inv) != exp_line:
+                self._tx_fail_monitor()
+                return
+
+        if not self.tx_drives or self.tx_bit_err:
+            return
+
+        t_next = (self.now + CLK_TICKS) & TICK_MASK
+        d = sdiff(self.tx_t, t_next)
+        if d >= CLK_TICKS:
+            return
+        d = max(0, d)
+        event_t = self.tx_t
+        self.tx_t = (self.tx_t + self.H) & TICK_MASK
+
+        if self.tx_active:
+            if self.tx_half == 0:                       # middle of the bit -> second half
+                self.tx_half = 1
+                self.tx_line = _act(self._action(1, self.tx_bit, self.tx_p), self.tx_line)
+                self._schedule_pau_pins(d, driving=True)
+                return
+            self.tx_active = False                      # end of the bit
+
+        if self._tx_pending:
+            self._tx_start_bit()
+            if self.tx_monitor:
+                self._tx_mon_pending.append(((event_t + self.H) & TICK_MASK, self.tx_line))
+            self._schedule_pau_pins(d, driving=True)
+        elif not (self.pau_ctl & 1):                    # draining complete: release pins at event_t
+            self._schedule_pau_pins(d, driving=False)
+        else:                                           # TX on, queue empty: hold line, clock -> CPOL
+            self._schedule_pau_pins(d, driving=True)
 
     def _rx_decoded(self, b: int) -> None:
         """A decoded bit: destuffing, the CRC, the queue."""
@@ -614,7 +767,7 @@ class StateMachine:
         else:
             self.rx_queue.append(b)
 
-    def _rx_sample(self, level: int) -> None:
+    def _rx_sample_level(self, level: int) -> None:
         """Level codes: a sample is a bit, decoded against the previous sample."""
         b = int(_act(self._action(0, 1, self.rx_p), self.rx_last_sample) == level)
         self.rx_last_sample = level
@@ -625,12 +778,16 @@ class StateMachine:
         l0 = _act(self._action(0, b, self.rx_p), end)
         return l0, _act(self._action(1, b, self.rx_p), l0)
 
-    def _rx_half(self, half: int, level: int) -> None:
-        """Transition codes: a half-bit starts at `level`; a bit is decoded with its second,
-        and halves that are no bit's (a code violation) end the frame."""
-        self.rx_half = half
-        if half == 0:
+    def _rx_sample_transition(self, level: int) -> None:
+        """Transition codes: one sampled half-bit at `level`; run limit and code violations
+        end the frame and re-arm the decoder."""
+        self.rx_run += 1
+        if self.rx_run > (self.pau_cfg & 3) + 2:
+            self.rx_armed = True
+            return
+        if self.rx_half == 0:
             self.rx_h0 = level
+            self.rx_half = 1
             return
         seen = (self.rx_h0, level)
         if seen == self._symbol(1, self.rx_end):
@@ -641,73 +798,86 @@ class StateMachine:
             self.rx_armed = True
             return
         self.rx_end = level
+        self.rx_half = 0
         self._rx_decoded(b)
 
-    def _pau_rx_strobe(self) -> None:
-        if not self.pau_ctl & 2:
+    def _pau_rx_step(self) -> None:
+        """Step 2.3 (RX): process channel A (and B for EXT) events delivered in step 1.2."""
+        if not (self.pau_ctl & 2):
             return
-        inp = self._rx_input()
-        before = self.rx_prev_in
-        edge = inp != before
-        self.rx_prev_in = inp
-        self.rx_quiet = 0 if edge else self.rx_quiet + 1
-        h = self._half
-        if self._ext:                                   # a bit at each sampling edge
-            if self.ext_sample:
-                self._rx_sample(inp)
-            return
-        if self._level_code:                            # sample mid-bit
-            if edge:
-                self.rx_armed, self.rx_cnt = False, h
-                return
-            if self.rx_armed:
-                return
-            self.rx_cnt -= 1
-            if self.rx_cnt:
-                return
-            self.rx_cnt = 2 * h
-            self._rx_sample(inp)
-            return
-        if self.rx_armed:                               # transition codes: half-bits by edges
-            if edge:
-                self.rx_armed, self.rx_since, self.rx_thr, self.rx_run = False, 0, 3 * h - 1, 1
-                self.rx_end = before
-                if self.pau_mode >> 3 & 1:              # ALIGN: the first edge is mid-bit
-                    self.rx_h0 = before
-                    self._rx_half(1, inp)
-                else:
-                    self._rx_half(0, inp)
-            return
-        self.rx_since += 1
-        if edge:
-            self.rx_since, self.rx_thr, self.rx_run = 0, 3 * h - 1, 1
-            self._rx_half(1 - self.rx_half, inp)
-        elif 2 * self.rx_since >= self.rx_thr:          # a half-bit without an edge, (3H-1)/2,
-            self.rx_thr += 2 * h                        # then every H after the edge (H as it
-                                                        # was): the nearest whole half-bits
-            self.rx_run += 1
-            if self.rx_run > (self.pau_cfg >> 5 & 3) + 2:     # longer than the code's run
-                self.rx_armed = True                    # the frame ends
-            else:
-                self._rx_half(1 - self.rx_half, inp)
+        inv = self.pau_mode >> 2 & 1
+        horizon = (self.now - 384) & TICK_MASK
+        h = self.H
+
+        if self._ch_a_delivered:
+            self.rx_last_edge = self._ch_a_delivered[-1][0]
+            self.rx_idle = False
+
+        if self._ext:
+            cpol, cpha = self.pau_mode >> 5 & 1, self.pau_mode >> 6 & 1
+            rising_samples = cpol == cpha
+            for e_b, lvl_b in self._ch_b_delivered:
+                if lvl_b == int(rising_samples):
+                    self._rx_sample_level(self._ch_a_level_at(e_b) ^ inv)
+        elif self._level_code:
+            for e, raw_lvl in self._ch_a_delivered:
+                lvl = raw_lvl ^ inv
+                while not self.rx_armed and before(self.rx_t, e):
+                    self._rx_sample_level(self.rx_line)
+                    self.rx_t = (self.rx_t + 2 * h) & TICK_MASK
+                self.rx_line = lvl
+                self.rx_armed = False
+                self.rx_t = (e + h) & TICK_MASK
+            while not self.rx_armed and at_or_after(horizon, self.rx_t):
+                self._rx_sample_level(self.rx_line)
+                self.rx_t = (self.rx_t + 2 * h) & TICK_MASK
+        else:
+            half_h = h >> 1
+            for e, raw_lvl in self._ch_a_delivered:
+                lvl = raw_lvl ^ inv
+                if not self.rx_armed:
+                    while not self.rx_armed and before(self.rx_t, e):
+                        self._rx_sample_transition(self.rx_line)
+                        self.rx_t = (self.rx_t + h) & TICK_MASK
+                if self.rx_armed:
+                    before_lvl = self.rx_line
+                    self.rx_armed = False
+                    self.rx_end = before_lvl
+                    if self.pau_mode >> 3 & 1:          # ALIGN = 1: first edge is mid-bit
+                        self.rx_h0 = before_lvl
+                        self.rx_half = 1
+                    else:
+                        self.rx_half = 0
+                self.rx_line = lvl
+                self.rx_run = 0
+                self.rx_t = (e + half_h) & TICK_MASK
+            while not self.rx_armed and at_or_after(horizon, self.rx_t):
+                self._rx_sample_transition(self.rx_line)
+                self.rx_t = (self.rx_t + h) & TICK_MASK
+
+        if not self.rx_idle and self.rx_last_edge is not None:
+            if sdiff(horizon, self.rx_last_edge) >= 4 * h:
+                self.rx_idle = True
 
     def _pau_status(self, idx: int) -> int:
         if idx == 0:
-            return int(not self.tx_active and not self._tx_pending)
+            return int(not self.tx_active and not self._tx_pending
+                       and (bool(self.pau_ctl & 1) or (not self._pau_next and not self._pau_pin_val)))
         if idx == 1:
-            return int(not self.pau_ctl & 2 or self.rx_quiet >= 4 * self._half)
+            return int(not (self.pau_ctl & 2) or self.rx_idle)
         if idx == 2:
             return int(len(self.tx_queue) <= PAU_QUEUE_BITS - 16)
         if idx == 3:
             return int(bool(self.rx_queue))
         if idx == 4:
-            return int(self.crc == self.crc_res & self._crc_mask)
+            return int(self.crc == (self.crc_res & self._crc_mask))
         if idx == 6:
             return int(self.rx_stuff_err)
         if idx == 7:
             return int(self.rx_overrun)
         if 8 <= idx <= 11:                              # line state of in_base + 1, in_base
-            pair = ((self.gpio_in >> ((self.in_base + 1) & 15)) & 1) << 1 | (self.gpio_in >> (self.in_base & 15)) & 1
+            pair = (((self.gpio_in >> ((self.in_base + 1) & 15)) & 1) << 1
+                    | ((self.gpio_in >> (self.in_base & 15)) & 1))
             return int(pair == idx - 8)
         if idx == 12:
             return int(self.tx_bit_err)
@@ -716,13 +886,24 @@ class StateMachine:
     # ------------------------------------------------------------------ conditions
 
     def _sm_status(self, idx: int) -> int:
-        return int([
-            self.x == 0, self.y == 0, self.x == self.y, self.timeout_flag,
-            self.osr_count >= (self.pull_thresh or 16), self.isr_count >= (self.push_thresh or 16),
-            self.tx_level == 0,
-            self.rx_level >= self.rx_capacity,
-            self.gpio_in != self.prev_gpio_in,          # a pin changed since the last strobe
-        ][idx] if idx < 9 else 0)
+        if idx < 14:
+            return int((
+                self.x == 0,
+                self.y == 0,
+                self.x == self.y,
+                self.timeout_flag,
+                self.osr_count >= (self.pull_thresh or 16),
+                self.isr_count >= (self.push_thresh or 16),
+                self.tx_level == 0,
+                self.rx_level >= self.rx_capacity,
+                self.gpio_in != self.prev_gpio_in,
+                bool(self.event_level),
+                bool(self.event_channel),
+                self.late,
+                self.overrun,
+                self.passed,
+            )[idx])
+        return 0
 
     def status_word(self) -> int:
         """The STATUS operand: SM status [7:0], PAU status [15:8] (ISA.md)."""
@@ -749,114 +930,189 @@ class StateMachine:
             v = self._pau_status(idx)
         return v ^ (c >> 7)
 
-    def _wait_met(self, pol: int, edge: int, slot: int) -> bool:
-        cur = self._cond_value(slot)
-        if not edge:
-            return cur == pol
-        return self.cond_prev is not None and self.cond_prev[slot] == 1 - pol and cur == pol
+    # ------------------------------------------------------------------ timed writes
 
-    # ------------------------------------------------------------------ pins
+    def _pop_tw_queue(self) -> None:
+        """Step 2.1: pop consecutive timed writes due in [now + 256, now + 512) (or past it)."""
+        t_next = (self.now + CLK_TICKS) & TICK_MASK
+        timed_pins = self._timed_out_pins()
+        armed: dict[int, int] = {}
+        popped = False
 
-    def _write_pins(self, mask: int, value: int) -> None:
-        self.bus.write(self.index, 0, mask & self.pin_mask, value)
+        while self.tw_queue:
+            t_entry, latch, mask, val, forced_late = self.tw_queue[0]
+            d = sdiff(t_entry, t_next)
+            if forced_late or d < 0:
+                if popped:                              # queued behind earlier entry: wait 1 clock
+                    break
+                self.tw_queue.popleft()
+                self.late = True
+                self._latch_now.append((latch, mask, val))
+                popped = True
+                break
+            if d >= CLK_TICKS:
+                break
+            if latch == 0:                              # conflict on same timed output at different d
+                conflict = any((mask >> p & 1) and p in armed and armed[p] != d for p in timed_pins)
+                if conflict:
+                    self.late = True
+                    break
+            self.tw_queue.popleft()
+            popped = True
+            timed_mask = 0
+            if latch == 0:
+                for p in timed_pins:
+                    if mask >> p & 1:
+                        timed_mask |= 1 << p
+                        armed[p] = d
+                        self._timed_edges[p] = (d, val >> p & 1)
+            plain_mask = mask & ~timed_mask
+            if plain_mask:
+                if d == 0:
+                    self._latch_now.append((latch, plain_mask, val & plain_mask))
+                else:
+                    self._latch_next.append((latch, plain_mask, val & plain_mask))
 
-    def _write_dirs(self, mask: int, value: int) -> None:
-        self.bus.write(self.index, 1, mask & self.pin_mask, value)
+        self._tw_popped_this_clock = popped
 
-    def _decode_delay_sideset(self, delay_ss: int) -> tuple[int, int | None]:
-        if self.side_set_count == 0:
-            return delay_ss & 0x1F, None
-        delay_bits = 5 - self.side_set_count - (1 if self.side_set_opt else 0)
-        delay = delay_ss & ((1 << delay_bits) - 1)
-        ss_field = delay_ss >> delay_bits
-        if self.side_set_opt and not (ss_field >> self.side_set_count) & 1:
-            return delay, None
-        return delay, ss_field & ((1 << self.side_set_count) - 1)
-
-    def _apply_sideset(self, side_val: int | None) -> None:
-        if side_val is None or self.side_set_count == 0:
-            return
-        mask = _group((1 << self.side_set_count) - 1, self.sideset_base)
-        val = _group(side_val, self.sideset_base) & mask
-        if self.side_set_pindirs:
-            self._write_dirs(mask, val)
+    def _issue_timed_write(self, latch: int, mask: int, val: int) -> None:
+        """Enqueue an on-time write, or apply/queue a late write (caller already checked len < 4)."""
+        mask &= self.pin_mask
+        val &= mask
+        if not self.passed and sdiff(self.T, self.now) >= 512:
+            self.tw_queue.append((self.T, latch, mask, val, False))
         else:
-            self._write_pins(mask, val)
+            self.late = True
+            if not self.tw_queue and not self._tw_popped_this_clock:
+                self._latch_now.append((latch, mask, val))
+            else:
+                self.tw_queue.append((self.T, latch, mask, val, True))
+
+    def _issue_untimed_write(self, latch: int, mask: int, val: int) -> None:
+        mask &= self.pin_mask
+        self._latch_now.append((latch, mask, val & mask))
 
     # ------------------------------------------------------------------ execution
 
-    def _end_strobe(self, trace_pc: int) -> None:
-        self.cond_prev = self._cond_seen
-        self.time = (self.time + 1) & 0xFFFF
-        self.prev_gpio_in = self.gpio_in & PIN_ALL
-        self.history.append(self._format_trace_row(trace_pc, self._current_instr_str))
-
     def step(self) -> None:
-        """Advance the state machine by exactly one clock cycle."""
-        self.strobed = False
+        """Advance the state machine by one clock cycle (256 ticks)."""
         self._clock()
         if self._own_bus:
             self.end_clock()
-            self.bus.commit()
+            self._commit_standalone()
             self.buffer_clock()
+            self.now = (self.now + CLK_TICKS) & TICK_MASK
+
+    def _commit_standalone(self) -> None:
+        """Step 3 for a standalone StateMachine (not inside Chip)."""
+        t_next = (self.now + CLK_TICKS) & TICK_MASK
+        self.edges_out = []
+        prev_val, prev_oe = self._end_pins
+        for latch, mask, val in self._latch_now:
+            self.bus.apply(latch, mask, val)
+        self._latch_now.clear()
+        self._timed_pre_mask = 0
+        self._timed_pre_val = 0
+        delays: set[int] = set()
+        for p, (d, v) in self._timed_edges.items():
+            if d == 0:
+                self.bus.apply(0, 1 << p, v << p)
+            else:
+                self._timed_pre_mask |= 1 << p
+                if self.bus.out >> p & 1:
+                    self._timed_pre_val |= 1 << p
+                delays.add(d)
+        for p, (d, v) in self._pau_edges.items():
+            if d == 0:
+                if v is None:
+                    self._pau_pin_val.pop(p, None)
+                else:
+                    self._pau_pin_val[p] = v
+            else:
+                delays.add(d)
+        self._pau_at_now = dict(self._pau_pin_val)
+        out0 = self.apply_pau_override(self.bus.out)
+        val0, oe0 = pad_outputs(out0, self.bus.dirs, self.bus.od_mask)
+        for p in range(PIN_BITS):
+            if ((val0 >> p & 1), (oe0 >> p & 1)) != ((prev_val >> p & 1), (prev_oe >> p & 1)):
+                self.edges_out.append((t_next, p, val0 >> p & 1, oe0 >> p & 1))
+        cur_val, cur_oe = val0, oe0
+        for d in sorted(delays):
+            for p, (pd, v) in self._timed_edges.items():
+                if pd == d:
+                    self.bus.apply(0, 1 << p, v << p)
+            for p, (pd, v) in self._pau_edges.items():
+                if pd == d:
+                    if v is None:
+                        self._pau_pin_val.pop(p, None)
+                    else:
+                        self._pau_pin_val[p] = v
+            out_d = self.apply_pau_override(self.bus.out)
+            val_d, oe_d = pad_outputs(out_d, self.bus.dirs, self.bus.od_mask)
+            t_d = (t_next + d) & TICK_MASK
+            for p in range(PIN_BITS):
+                if ((val_d >> p & 1), (oe_d >> p & 1)) != ((cur_val >> p & 1), (cur_oe >> p & 1)):
+                    self.edges_out.append((t_d, p, val_d >> p & 1, oe_d >> p & 1))
+            cur_val, cur_oe = val_d, oe_d
+        self._timed_edges.clear()
+        self._pau_edges.clear()
+        self._end_pins = (cur_val, cur_oe)
 
     def _clock(self) -> None:
+        """Step 2 of ISA.md Timing within a clock."""
         self.cycle_count += 1
         trace_pc = self.pc
+        self._crc_feed_bit = None
 
-        # Fractional prescaler: only every Nth clock is a strobe
-        if self.clkdiv_int > 1 or self._clkdiv_frac > 0:
-            if self.clkdiv_counter == 0:
-                self.clkdiv_accum += self._clkdiv_frac
-                carry = int(self.clkdiv_accum >= 256)
-                self.clkdiv_accum -= 256 * carry
-                self._current_clkdiv_period = self.clkdiv_int + carry
-            self.clkdiv_counter += 1
-            if self.clkdiv_counter < self._current_clkdiv_period:
-                return
-            self.clkdiv_counter = 0
+        # Promote deferred writes from the previous clock to due at now + 256
+        self._latch_now = self._latch_next
+        self._latch_next = []
+        self._timed_edges.clear()
+        self._pau_edges = {p: (0, v) for p, v in self._pau_next.items()}
+        self._pau_next.clear()
 
-        self.strobed = True
-        self._clock_edges()
-        self._pau_tx_strobe()
-        self._pau_rx_strobe()
-        self._cond_seen = [self._cond_value(s) for s in range(4)]   # what this strobe sees
+        # Step 2.1: passed flag and timed-write queue head
+        if at_or_after(self.now, self.T):
+            self.passed = True
+        self._pop_tw_queue()
 
-        if self.delay_counter > 0:
-            self.delay_counter -= 1
-            if self.delay_counter == 0:
-                self.pc = self._stage_next_pc
-            self._end_strobe(trace_pc)
-            return
-
+        # Step 2.2: instruction (or stall re-evaluation)
         if self.stalled:
-            if self.stall_reason == "RETRY":            # blocked without effect: issue again
+            if self.stall_reason == "RETRY":
                 self.stalled = False
+                self._execute()
             else:
-                self._stall_strobe()
-                self._end_strobe(trace_pc)
-                return
-
-        self._execute()
-        self._end_strobe(trace_pc)
-
-    def _finish(self, delay: int, next_pc: int) -> None:
-        if delay > 0:
-            self.delay_counter = delay
-            self._stage_next_pc = next_pc
+                self._stall_step()
         else:
-            self.pc = next_pc
+            self._execute()
 
-    def _stall_strobe(self) -> None:
+        # Step 2.3: PAU (TX, RX, monitor, then CRC feed)
+        self._pau_tx_step()
+        self._pau_rx_step()
+        if self._crc_feed_bit is not None:
+            self._crc_feed(self._crc_feed_bit)
+        self._ch_a_delivered.clear()
+        self._ch_b_delivered.clear()
+        self._prune_ch_a_hist((self.now - 384) & TICK_MASK)
+
+        # Step 2.4: conditions state for the next clock
+        self.prev_gpio_in = self.gpio_in & PIN_ALL
+        if self._pending_cond is not None:
+            slot, val = self._pending_cond
+            self.cond[slot] = val
+            self._pending_cond = None
+        self.history.append(self._format_trace_row(trace_pc, self._current_instr_str))
+
+    def _stall_step(self) -> None:
         info, done = self.stall_info, False
-        if self.stall_reason == "WAIT":
-            if info["t_en"]:
-                if self.timeout_counter > 0:
-                    self.timeout_counter -= 1
-                if self.timeout_counter == 0:
-                    self.timeout_flag = True
-                    done = True
-            done = done or self._wait_met(info["pol"], info["edge"], info["slot"])
+        if self.stall_reason == "WAIT_COND":
+            if self._cond_value(info["slot"]) == info["pol"]:
+                done = True
+            elif info["u"] and self.passed:
+                self.timeout_flag = True
+                done = True
+        elif self.stall_reason == "WAIT_EVENT":
+            done = self._eval_wait_event(info["ch"], info["u"], info["after"])
         elif self.stall_reason == "PULL":
             word = self._pull_word()
             if word is not None:
@@ -866,7 +1122,7 @@ class StateMachine:
                 self.isr = self.isr_count = 0
                 done = True
         elif self.stall_reason == "FEED":
-            self._crc_feed(self.isr >> info["bits"].pop(0) & 1)
+            self._crc_feed_bit = self.isr >> info["bits"].pop(0) & 1
             done = not info["bits"]
         elif self.stall_reason == "IRQ":
             flags = self.peer_irq_flags if info["peer"] else self.irq_flags
@@ -874,7 +1130,7 @@ class StateMachine:
         if done:
             self.stalled = False
             self.stall_reason = ""
-            self._finish(info["delay"], info["next_pc"])
+            self.pc = info["next_pc"]
 
     def _pull_word(self) -> int | None:
         """PULL: the oldest word of the TX front, or None."""
@@ -900,27 +1156,22 @@ class StateMachine:
                 R_ISR: self.isr, R_OSR: self.osr}.get(code, 0)
 
     def _execute(self) -> None:
-        """One instruction: each opcode's method returns the next PC, or None when the instruction
-        stalls (or is retried at the next strobe)."""
+        """Execute instruction at PC; updates PC unless stalled."""
         word = self.memory[self.pc]
-        self._current_instr_str = disassemble(word, self.side_set_count, self.side_set_opt)
-        opcode, args = word >> 13, word & 0xFF
-        delay, side_val = self._decode_delay_sideset((word >> 8) & 0x1F)
-        self._apply_sideset(side_val)
-        delay *= self.dlymul
-
+        self._current_instr_str = disassemble(word)
+        opcode = word >> 13
         next_pc = self.wrap_bottom if self.pc == self.wrap_top else (self.pc + 1) % IMEM_WORDS
-        next_pc = self.OPCODES[opcode](self, opcode, args, delay, next_pc)
-        if next_pc is not None:                         # None: stalled, or to be retried
-            self._finish(delay, next_pc)
+        result = self.OPCODES[opcode](self, word, next_pc)
+        if result is not None:
+            self.pc = result
 
-    def _jmp(self, opcode: int, args: int, delay: int, next_pc: int) -> int | None:
-        """JMP: a condition (X-- and Y-- decrement), a target in the JMP's page."""
-        cond = (args >> 5) & 7
-        target = ((opcode & 1) << 5) | (args & 0x1F)
+    def _jmp(self, word: int, next_pc: int) -> int | None:
+        if word & 0x0300:                               # reserved bits -> NOP
+            return next_pc
+        cond, target = (word >> 10) & 7, word & 0xFF
         if cond == JC_ALWAYS:
             taken = True
-        elif cond == JC_FAR:                        # reserved (FAR of a paged IMEM): a NOP
+        elif cond == 1:                                 # reserved -> NOP
             taken = False
         elif cond == JC_XDEC:
             taken, self.x = self.x != 0, (self.x - 1) & 0xFFFF
@@ -928,26 +1179,96 @@ class StateMachine:
             taken, self.y = self.y != 0, (self.y - 1) & 0xFFFF
         else:
             taken = bool(self._cond_value(cond - 4))
-        if taken:
-            next_pc = self.pc & -PAGE_WORDS | target        # in the page of the JMP
+        return target if taken else next_pc
+
+    def _time(self, word: int, next_pc: int) -> int | None:
+        op = (word >> 10) & 7
+        if op == 7:
+            return next_pc
+        if op == 6:                                     # measure
+            if word & 0x0277:
+                return next_pc
+            ref = (word >> 7) & 3
+            if ref >= 2:
+                return next_pc
+            ref_val = self.now if ref == 1 else self.E
+            diff = (ref_val - self.T) & TICK_MASK
+            res = 0 if (diff & 0x80000000) else min(diff >> self.unit, 0xFFFF)
+            if word & 8:
+                self.y = res
+            else:
+                self.x = res
+            return next_pc
+        if word & (1 << 9):                             # I = 1: 9-bit immediate
+            d = word & 0x1FF
+        else:
+            if word & 0x01F8:
+                return next_pc
+            src = word & 7
+            if src == R_X:
+                d = self.x
+            elif src == R_Y:
+                d = self.y
+            elif src == R_OSR:
+                d = self.osr
+            elif src == R_NULL:
+                d = 0
+            else:
+                return next_pc                          # reserved -> NOP
+        delta = (d << self.unit) & TICK_MASK
+        if op == 0:                                     # time + d
+            self.T = (self.T + delta) & TICK_MASK
+            self.passed = False
+        elif op == 1:                                   # time - d
+            self.T = (self.T - delta) & TICK_MASK
+            self.passed = False
+        elif op == 2:                                   # time now + d
+            self.T = (self.now + delta) & TICK_MASK
+            self.passed = False
+        elif op == 3:                                   # time event + d
+            self.T = (self.E + delta) & TICK_MASK
+            self.passed = False
+        elif op == 4:                                   # time at least now + d
+            cand = (self.now + delta) & TICK_MASK
+            if self.passed or after(cand, self.T):
+                self.T = cand
+                self.passed = False
+        elif op == 5:                                   # time half d
+            self.H = delta
         return next_pc
 
-    def _in(self, opcode: int, args: int, delay: int, next_pc: int) -> int | None:
-        """IN: bits from the pins (or the PAU's RX queue), TIME, a register or STATUS into the ISR."""
-        src, auto = (args >> 5) & 7, (args >> 4) & 1
-        count = (args & 0xF) or 16
+    def _in(self, word: int, next_pc: int) -> int | None:
+        if word & 0x0F00:
+            return next_pc
+        at_t = (word >> 12) & 1
+        src, auto = (word >> 5) & 7, (word >> 4) & 1
+        count = (word & 0xF) or 16
         mask = (1 << count) - 1
-        if src == R_PINS and self.pau_ctl & 2:
+        if at_t and src != R_PINS:                      # reserved -> NOP
+            return next_pc
+        if src == R_PINS and (self.pau_ctl & 2):        # PAU RX on (@t ignored)
             if len(self.rx_queue) < count:
                 return self._stall("RETRY")
             bits = [self.rx_queue.popleft() for _ in range(count)]
             if not self.shift_in_right:
                 bits.reverse()
             val = sum(b << i for i, b in enumerate(bits))
+        elif src == R_PINS and at_t:                    # Sampling @t (ISA.md, Sampling @t)
+            s_t = ceil_clk(self.T)
+            target = (s_t + 512) & TICK_MASK
+            wait_for_target = (not self.passed) or (self.now in (s_t, (s_t + 256) & TICK_MASK))
+            if wait_for_target:
+                return self._stall("RETRY")
+            will_push = auto and min(16, self.isr_count + count) >= (self.push_thresh or 16)
+            if will_push and len(self.rx_fifo) >= self.fifo_depth:
+                return self._stall("RETRY")
+            if not (self.passed and self.now == target):
+                self.late = True
+            val = (self.gpio_in >> (self.in_base & 15)) & mask
         elif src == R_PINS:
             val = (self.gpio_in >> (self.in_base & 15)) & mask
-        elif src == R_PINDIRS:                      # TIME
-            val = self.time & mask
+        elif src == R_PINDIRS:                          # reserved: reads 0
+            val = 0
         else:
             val = self._operand(src) & mask
         if self.shift_in_right:
@@ -959,21 +1280,33 @@ class StateMachine:
             if self._push_word():
                 self.isr = self.isr_count = 0
             else:
-                return self._stall("PUSH", delay=delay, next_pc=next_pc)
+                return self._stall("PUSH", next_pc=next_pc)
         return next_pc
 
-    def _out(self, opcode: int, args: int, delay: int, next_pc: int) -> int | None:
-        """OUT: bits of the OSR to the pins (or the PAU's TX queue), a register, PAU_BAUD or the PC."""
-        dest, auto = (args >> 5) & 7, (args >> 4) & 1
-        count = (args & 0xF) or 16
+    def _out(self, word: int, next_pc: int) -> int | None:
+        if word & 0x0F00:
+            return next_pc
+        at_t = (word >> 12) & 1
+        dest, auto = (word >> 5) & 7, (word >> 4) & 1
+        count = (word & 0xF) or 16
         mask = (1 << count) - 1
+        if at_t and dest not in (R_PINS, R_PINDIRS):    # reserved -> NOP
+            return next_pc
         pull_at = self.pull_thresh or 16
         if auto and self.osr_count >= pull_at:
-            if (word := self._pull_word()) is not None:
-                self.osr, self.osr_count = word, 0
+            if (w := self._pull_word()) is not None:
+                self.osr, self.osr_count = w, 0
             return self._stall("RETRY")
-        if dest == R_PINS and self.pau_ctl & 1 and PAU_QUEUE_BITS - len(self.tx_queue) < count:
-            return self._stall("RETRY")
+        pau_tx_on = dest == R_PINS and bool(self.pau_ctl & 1)
+        if pau_tx_on:
+            if PAU_QUEUE_BITS - len(self.tx_queue) < count:
+                return self._stall("RETRY")
+        elif dest in (R_PINS, R_PINDIRS):
+            if at_t:
+                if len(self.tw_queue) >= TW_QUEUE_DEPTH:
+                    return self._stall("RETRY")
+            elif self.tw_queue or self._tw_popped_this_clock:
+                return self._stall("RETRY")
         if self.shift_out_right:
             val = self.osr & mask
             self.osr = (self.osr >> count) & 0xFFFF
@@ -983,55 +1316,122 @@ class StateMachine:
         self.osr_count = min(16, self.osr_count + count)
         if auto and self.osr_count >= pull_at and self.tx_fifo:
             self.osr, self.osr_count = self._pull_word(), 0
-        if dest == R_PINS and self.pau_ctl & 1:
+        if pau_tx_on:
             order = range(count) if self.shift_out_right else range(count - 1, -1, -1)
             for i in order if not self.tx_bit_err else ():
                 b = (val >> i) & 1
                 self.tx_queue.append((b, bool(self.pau_ctl & 4), bool(self.pau_ctl & 16),
                                       bool(self.pau_ctl & 8)))
-        elif dest == R_PINS:
-            self._write_pins(_group(mask, self.out_base), _group(val, self.out_base))
-        elif dest == R_PINDIRS:
-            self._write_dirs(_group(mask, self.out_base), _group(val, self.out_base))
+        elif dest in (R_PINS, R_PINDIRS):
+            latch = 1 if dest == R_PINDIRS else 0
+            m, v = _group(mask, self.out_base), _group(val, self.out_base)
+            if at_t:
+                self._issue_timed_write(latch, m, v)
+            else:
+                self._issue_untimed_write(latch, m, v)
         elif dest == R_X:
             self.x = val
         elif dest == R_Y:
             self.y = val
         elif dest == R_ISR:
             self.isr, self.isr_count = val, count
-        elif dest == R_OSR:                         # PAU_BAUD
-            self.pau_baud = val & 0x1F
-        elif dest == R_SPECIAL:                     # in the page of the OUT
-            next_pc = self.pc & -PAGE_WORDS | val % PAGE_WORDS
+        elif dest == R_SPECIAL:                         # OUT PC: 8-bit target
+            next_pc = val & 0xFF
         return next_pc
 
-    def _alu(self, opcode: int, args: int, delay: int, next_pc: int) -> int | None:
-        """ALU: an operation of a destination and a source, into the destination."""
-        op = ((opcode & 1) << 2) | ((args >> 3) & 3)
-        dest, src = (args >> 5) & 7, args & 7
+    def _alu(self, word: int, next_pc: int) -> int | None:
+        if word & 0x0318:
+            return next_pc
+        op, dest, src = (word >> 10) & 7, (word >> 5) & 7, word & 7
+        if dest in (R_PINS, R_PINDIRS) and (self.tw_queue or self._tw_popped_this_clock):
+            return self._stall("RETRY")
         s = self._operand(src)
         d = {R_PINS: self.gpio_out, R_PINDIRS: self.pindirs, R_X: self.x, R_Y: self.y,
              R_ISR: self.isr, R_OSR: self.osr}.get(dest, 0)
-        res = [s, _rev16(s), d & s, d | s, d ^ s, ~(d ^ s), d + s, d - s][op] & 0xFFFF
+        res = (s, _rev16(s), d & s, d | s, d ^ s, ~(d ^ s), d + s, d - s)[op] & 0xFFFF
         if dest == R_PINS:
-            self._write_pins(PIN_ALL, res)
+            self._issue_untimed_write(0, PIN_ALL, res)
         elif dest == R_PINDIRS:
-            self._write_dirs(PIN_ALL, res)
+            self._issue_untimed_write(1, PIN_ALL, res)
         elif dest == R_X:
             self.x = res
         elif dest == R_Y:
             self.y = res
         elif dest == R_ISR:
-            self.isr, self.isr_count = res, 0          # empty, as the OSR is full
+            self.isr, self.isr_count = res, 0
         elif dest == R_OSR:
             self.osr, self.osr_count = res, 0
         elif dest == R_SPECIAL:
-            self.cond[(res >> 8) & 3] = res & 0xFF
+            self._pending_cond = ((res >> 8) & 3, res & 0xFF)
         return next_pc
 
-    def _ctrl(self, opcode: int, args: int, delay: int, next_pc: int) -> int | None:
-        """IRQ, PUSH / PULL, WAIT, PAU actions (ISA.md, Control)."""
-        ctype, a = args >> 6, args & 0x3F
+    def _eval_wait_event(self, ch: int, u: int, after_t: int) -> bool:
+        """Evaluate wait event; returns True if completed, False if stalled."""
+        if after_t:
+            if ch in (0, 2):
+                while self.ev_a and at_or_after(self.T, self.ev_a[0][0]):
+                    self.ev_a.popleft()
+            if ch in (1, 2):
+                while self.ev_b and at_or_after(self.T, self.ev_b[0][0]):
+                    self.ev_b.popleft()
+        ev: tuple[int, int] | None = None
+        got_ch = 0
+        if ch == 0 and self.ev_a:
+            ev, got_ch = self.ev_a.popleft(), 0
+        elif ch == 1 and self.ev_b:
+            ev, got_ch = self.ev_b.popleft(), 1
+        elif ch == 2:
+            if self.ev_a and self.ev_b:
+                if before(self.ev_b[0][0], self.ev_a[0][0]):
+                    ev, got_ch = self.ev_b.popleft(), 1
+                else:
+                    ev, got_ch = self.ev_a.popleft(), 0
+            elif self.ev_a:
+                ev, got_ch = self.ev_a.popleft(), 0
+            elif self.ev_b:
+                ev, got_ch = self.ev_b.popleft(), 1
+        if ev is not None:
+            self.E, self.event_level = ev
+            self.event_channel = got_ch
+            return True
+        if u and self.passed:
+            self.timeout_flag = True
+            return True
+        return False
+
+    def _wait(self, word: int, next_pc: int) -> int | None:
+        u, kind = (word >> 12) & 1, (word >> 10) & 3
+        if kind == 0:                                   # wait until t
+            if word & 0x13FF:
+                return next_pc
+            return next_pc if self.passed else self._stall("RETRY")
+        if kind == 1:                                   # wait event
+            ch, after_t = (word >> 8) & 3, (word >> 7) & 1
+            if ch == 3 or (u and after_t) or (word & 0x7F):
+                return next_pc
+            if u:
+                self.timeout_flag = False
+            if self._eval_wait_event(ch, u, after_t):
+                return next_pc
+            return self._stall("WAIT_EVENT", ch=ch, u=u, after=after_t, next_pc=next_pc)
+        if kind == 2:                                   # wait condition (level)
+            if word & 0x037C:
+                return next_pc
+            pol, slot = (word >> 7) & 1, word & 3
+            if u:
+                self.timeout_flag = False
+            if self._cond_value(slot) == pol:
+                return next_pc
+            if u and self.passed:
+                self.timeout_flag = True
+                return next_pc
+            return self._stall("WAIT_COND", pol=pol, slot=slot, u=u, next_pc=next_pc)
+        return next_pc
+
+    def _ctrl(self, word: int, next_pc: int) -> int | None:
+        if word & 0x1F00:
+            return next_pc
+        ctype, a = (word >> 6) & 3, word & 0x3F
         if ctype == CT_IRQ:
             clear, wait, peer, idx = a >> 5 & 1, a >> 4 & 1, a >> 3 & 1, a & 7
             if peer:
@@ -1039,18 +1439,18 @@ class StateMachine:
             else:
                 self.irq_flags[idx] = not clear
             if wait and not clear:
-                return self._stall("IRQ", peer=peer, idx=idx, delay=delay, next_pc=next_pc)
-        elif ctype == CT_FIFO and not a & 7:
+                return self._stall("IRQ", peer=peer, idx=idx, next_pc=next_pc)
+        elif ctype == CT_FIFO and not (a & 7):
             is_pull, block, ifcond = a >> 5 & 1, a >> 4 & 1, a >> 3 & 1
             if is_pull:
                 if ifcond and self.osr_count < (self.pull_thresh or 16):
                     pass
-                elif (word := self._pull_word()) is not None:
-                    self.osr, self.osr_count = word, 0
+                elif (w := self._pull_word()) is not None:
+                    self.osr, self.osr_count = w, 0
                 elif not block:
                     self.osr, self.osr_count = self.x, 0
                 else:
-                    return self._stall("PULL", delay=delay, next_pc=next_pc)
+                    return self._stall("PULL", next_pc=next_pc)
             else:
                 if ifcond and self.isr_count < (self.push_thresh or 16):
                     pass
@@ -1059,68 +1459,74 @@ class StateMachine:
                 elif not block:
                     self.isr = self.isr_count = 0
                 else:
-                    return self._stall("PUSH", delay=delay, next_pc=next_pc)
-        elif ctype == CT_WAIT and not a & 4:
-            pol, edge, t_en, slot = a >> 5 & 1, a >> 4 & 1, a >> 3 & 1, a & 3
-            if t_en:                                # TIMEOUT_VAL x DLYMUL strobes from now
-                self.timeout_counter = self.timeout_val * self.dlymul
-                self.timeout_flag = False
-            if not self._wait_met(pol, edge, slot):
-                return self._stall("WAIT", pol=pol, edge=edge, t_en=t_en, slot=slot,
-                                   delay=delay, next_pc=next_pc)
-        elif ctype == CT_PAU and (a >> 4 == 3 or not a & 0xF):
+                    return self._stall("PUSH", next_pc=next_pc)
+        elif ctype == CT_FLUSH and not (a & 0x38):
+            if a & 1:
+                self.tw_queue.clear()
+            if a & 2:
+                self.ev_a.clear()
+            if a & 4:
+                self.ev_b.clear()
+        elif ctype == CT_PAU and (a >> 4 == 3 or not (a & 0xF)):
             action = a >> 4
-            if action != 2 and self.tx_append:      # the CRC is busy: it is being sent
+            if action != 2 and self.tx_append:
                 return self._stall("RETRY")
-            if action == 3:                         # CRC feed: last bits into the ISR, oldest first
+            if action == 3:                             # CRC feed: 1 bit/clock, fed in step 2.3
                 n = (a & 0xF) or 16
                 order = list(range(16 - n, 16) if self.shift_in_right else range(n - 1, -1, -1))
-                self._crc_feed(self.isr >> order[0] & 1)    # a bit a strobe
+                self._crc_feed_bit = self.isr >> order[0] & 1
                 if n > 1:
-                    return self._stall("FEED", bits=order[1:], delay=delay, next_pc=next_pc)
-            elif action == 0:                       # CRC reset: a new frame, no RX errors
+                    return self._stall("FEED", bits=order[1:], next_pc=next_pc)
+            elif action == 0:                           # CRC reset
                 self.crc = self._crc_mask if self.crc_cfg >> 5 & 1 else 0
                 self.rx_stuff_err = self.rx_overrun = False
-            elif action == 2:
+            elif action == 2:                           # TX abort
                 self._tx_abort()
-            elif action == 1:                       # after the data bits: the CRC is complete
+            elif action == 1:                           # CRC append
                 if self.tx_queue:
                     return self._stall("RETRY")
-                if not self.tx_bit_err:             # sent from the CRC register, MSB first
+                if not self.tx_bit_err:
                     self.tx_append = self._crc_width
                     self.tx_append_flags = bool(self.pau_ctl & 4), bool(self.pau_ctl & 16)
         return next_pc
 
-    def _set(self, opcode: int, args: int, delay: int, next_pc: int) -> int | None:
-        """SET: a 5-bit value into pins, directions, X, Y or a PAU / timing register."""
-        dest, val = (args >> 5) & 7, args & 0x1F
+    def _set(self, word: int, next_pc: int) -> int | None:
+        if word & 0x0800:
+            return next_pc
+        at_t, dest, val = (word >> 12) & 1, (word >> 8) & 7, word & 0xFF
+        if dest > 4 or (at_t and dest in (2, 3)):       # reserved -> NOP
+            return next_pc
         if dest in (0, 1):
-            m = _group(((1 << self.set_count) - 1) & 0x1F, self.set_base)
-            (self._write_dirs if dest else self._write_pins)(m, _group(val, self.set_base))
+            if at_t:
+                if len(self.tw_queue) >= TW_QUEUE_DEPTH:
+                    return self._stall("RETRY")
+            elif self.tw_queue or self._tw_popped_this_clock:
+                return self._stall("RETRY")
+            m = _group((1 << self.set_count) - 1, self.set_base)
+            v = _group(val, self.set_base)
+            if at_t:
+                self._issue_timed_write(dest, m, v)
+            else:
+                self._issue_untimed_write(dest, m, v)
         elif dest == 2:
             self.x = val
         elif dest == 3:
             self.y = val
-        elif dest == 4:
-            self.dlymul = val or 1
-        elif dest == 5:
-            self.timeout_val = val
-            self.timeout_flag = False
-        elif dest == 6:
-            self.pau_baud = val
         else:
-            self._set_pau_ctl(val)
+            self._set_pau_ctl(val, at_t=bool(at_t))
         return next_pc
 
-    OPCODES = {OP_JMP: _jmp, OP_JMP | 1: _jmp, OP_IN: _in, OP_OUT: _out,      # JMP and ALU: two
-               OP_ALU: _alu, OP_ALU | 1: _alu, OP_CTRL: _ctrl, OP_SET: _set}   # opcodes each
+    OPCODES = {
+        OP_JMP: _jmp, OP_TIME: _time, OP_IN: _in, OP_OUT: _out,
+        OP_ALU: _alu, OP_WAIT: _wait, OP_CTRL: _ctrl, OP_SET: _set,
+    }
 
     # ------------------------------------------------------------------ traces
 
     def _format_trace_row(self, pc: int, instr_str: str) -> str:
-        return (f"{self.cycle_count:4d} | {pc:2d} | {instr_str:<18} | {self.delay_counter:3d} | "
+        return (f"{self.cycle_count:4d} | {pc:3d} | {instr_str:<22} | 0x{self.T:08x} | "
                 f"0x{self.x:04x} | 0x{self.y:04x} | 0x{self.osr:04x} | 0x{self.isr:04x} | "
-                f"0x{self.gpio_in:04x} |  0x{self.pins:04x} | {'1' if self.stalled else '0':^5}")
+                f"0x{self.gpio_in:04x} | {'1' if self.stalled else '0':^5}")
 
     def get_trace_table(self, last_n: int = 15) -> str:
         """Compact rolling window trace table."""
@@ -1129,7 +1535,7 @@ class StateMachine:
 
 def main() -> None:
     """CLI entry point for emu.py."""
-    parser = argparse.ArgumentParser(description="openPIO emulator (ISA v3)")
+    parser = argparse.ArgumentParser(description="Ticksplitter emulator (ISA v1)")
     parser.add_argument("input", help="Binary (.bin) or Assembly (.asm) file")
     parser.add_argument("-c", "--cycles", type=int, default=32, help="Number of cycles to run")
     args = parser.parse_args()
