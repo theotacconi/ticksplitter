@@ -7,38 +7,47 @@ and the reference devices of test/shared/devices.py on the PIO pins. test/lockst
 same RTL against the model clock by clock; these tests check the chip as a host and a board
 see it.
 
-    test_id_and_registers   ID, reset values, write and read back, the header's MISO
+    test_id_and_registers   ID (0x1154), reset values (0x01..0x1F, 0x30..0x3F), write and read
+                            back, IMEM_RD, the header's MISO
+    test_cs_n_timing        HOST.md's CS_N setup/idle limits (5 clocks before SCLK, 2 idle)
     test_fifo_echo          TX FIFO -> SM -> RX FIFO through the SRAM rings, RX_POP's count,
-                            at three splits of the memory (FIFO_SPLIT 16, 1, 31)
+                            at three splits of the memory (FIFO_SPLIT 0/16, 1, 31)
     test_uart_tx            programs/uart/uart_tx.asm judged by the reference UART receiver
     test_uart_rx            programs/uart/uart_rx.asm fed by the reference UART transmitter
-    test_alu_and_timing     every ALU operation, IN TIME, DLYMUL, a timed WAIT, a condition
-                            the program writes (ALU dest COND)
-    test_pins_10_to_15      side-set and SET on pins 11-15, read back through ui_in by the
-                            other SM, woken by a peer IRQ; a flag on HOST_IRQ
-    test_loopback_*         board/loopback.py's checks, unchanged: a transmitter on SM 0, the
-                            receiver on SM 1 through the chip's pads (the PAU's line codes,
-                            stuffing, CRCs and monitor, open drain, FIFO_SPLIT, IN TIME)
+    test_alu_and_timing     every ALU operation, runtime COND write, TIME (T, S, U, measure
+                            into X, wait until t), timed SET @t / @t+ edges on the pins
+    test_timed_input        sub-clock edges on a uio pin after reference calibration settles,
+                            checked against the true instant within 2 taps
+    test_timed_output       sub-clock edges on a timed uo_out pin (OUT_TIMED), measured in ps
+                            relative to the clock edge and checked against T within 2 taps
+    test_pins_10_to_15      SET on pins 10-15 (uo_out[2..7]), read back through ui_in[3..7]
+                            by SM 0, and flag 0 on HOST_IRQ
 """
 import sys
 from pathlib import Path
 
 import cocotb
-from cocotb._bridge import bridge, resume       # cocotb 2.0.1's names for them (public in 2.1)
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, RisingEdge
+from cocotb.triggers import ClockCycles, RisingEdge, Timer
+from cocotb.utils import get_sim_time
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "sim" / "model"), str(ROOT / "test" / "shared"), str(ROOT / "board")]
+sys.path[:0] = [str(ROOT / "sim" / "model"), str(ROOT / "test" / "shared")]
 from asm import assemble                                       # noqa: E402
-from chip import (CTRL, ID, OP_IMEM_RD, OP_REG_RD, OP_REG_WR, OP_RX_POP, OP_TX_PUSH, PADS_BIDIR,  # noqa: E402
-                  PC, STATUS, WRAP, Chip, header, sm_register)
+from chip import (CTRL, E_HI, E_LO, ID, IRQ, OP_IMEM_RD, OP_REG_RD, OP_REG_WR, OP_RX_POP,  # noqa: E402
+                  OP_TX_PUSH, OUT_TIMED, PADS_BIDIR, PADS_IN, PADS_OUT, PC, PINBASE, PINS_OE,
+                  REF_FALL, REF_RISE, STATUS, T_HI, T_LO, TICK_CFG, TICK_PINS, UNIT, WRAP,
+                  Chip, header, sm_register)
 from devices import UartRx, UartTx                             # noqa: E402
 from host import Host                                          # noqa: E402
-import loopback                                                # noqa: E402
-from seeds import seeded                                 # noqa: E402
+from seeds import seeded                                       # noqa: E402
 
 HALF = 3                    # clocks of each SCLK phase: SCLK = clk / 6, HOST.md's limit
+CLK_NS = 20.0               # 50 MHz system clock
+CLK_PS = 20_000.0
+CLK_FS = 20_000_000
+TICK_PS = CLK_PS / 256.0    # 78.125 ps per tick
+TAP_PS = 68.3               # tick_line.v default TAP (typical corner, 0.0683 ns)
 
 
 class Recorder:
@@ -64,8 +73,11 @@ class Board:
         self.devices = []
         self.pullups = 0
         self.t = 0
+        self.t0_fs = 0                              # sim time (fs) of the rising edge where now = 0
         self.spi_pins = 0b100                       # CS_N high
         self.ui_loop = False                        # uo_out[7:3] wired to ui_in[7:3]
+        self.uio_force_mask = 0                     # pins driven directly (e.g. sub-clock edges)
+        self.uio_force_val = 0
 
     async def start(self) -> None:
         dut = self.dut
@@ -76,7 +88,19 @@ class Board:
         dut.rst_n.value = 0
         await ClockCycles(dut.clk, 10)
         dut.rst_n.value = 1
+        self.t0_fs = get_sim_time("fs")
         cocotb.start_soon(self._pins())
+
+    def set_uio_pin(self, pin: int, val: int) -> None:
+        """Drive a uio input pin immediately (at any sub-clock instant) and hold it across clocks."""
+        bit = 1 << pin
+        self.uio_force_mask |= bit
+        if val:
+            self.uio_force_val |= bit
+        else:
+            self.uio_force_val &= ~bit
+        cur = int(self.dut.uio_in.value)
+        self.dut.uio_in.value = (cur & ~bit) | ((val & 1) << pin)
 
     async def _pins(self) -> None:
         """Every clock: resolve pins 0..7 (chip, devices, pull-ups), let the devices see them."""
@@ -94,6 +118,7 @@ class Board:
             low |= oe & ~out
             high |= oe & out
             levels = ~low & (high | self.pullups) & 0xFF
+            levels = (levels & ~self.uio_force_mask) | (self.uio_force_val & self.uio_force_mask)
             for d in self.devices:
                 d.tick(self.t, levels)
             dut.uio_in.value = levels
@@ -139,20 +164,27 @@ class Board:
 async def test_id_and_registers(dut):
     board = Board(dut)
     await board.start()
-    assert await board.read(0, ID) == [0x3250], "ISA v3, 2 SMs, 'P'"
-    model = Chip(2)
-    for sm in range(2):
-        got = await board.read(sm, 1, 31)                     # registers 0x01..0x1F
-        want = [sm_register(model.sms[sm], a, 0xFF) for a in range(1, 32)]
-        assert got == want, f"SM {sm} after reset: {[hex(v) for v in got]}"
-    await board.load(1, "loop:\njmp loop")                      # SM 1 runs only words written
-    await board.write(1, WRAP, 0x2A05, 0x0F1B)                 # WRAP, SIDESET
-    assert await board.read(1, WRAP, 2) == [0x2A05, 0x0F1B]
-    assert await board.read(0, WRAP) == [0xFF00], "SM 0 untouched"
-    await board.write(0, CTRL, 0b10)                           # SM 1 runs: STATUS bit 5
-    # the header's MISO is the STATUS of the previous transaction's SM
-    assert (await board.spi(header(OP_REG_RD, 1, PC), [0]))[0] >> 5 & 1 == 0, "SM 0's"
-    assert (await board.spi(header(OP_REG_RD, 1, STATUS), [0]))[0] >> 5 & 1 == 1, "SM 1's"
+    assert await board.read(0, ID) == [0x1154], "ISA v1, 1 SM, 'T'"
+    assert await board.read(0, PADS_OUT, 3) == [0xFCFF, 0xF8FF, 0x00FF]
+    assert await board.read(0, PINS_OE) == [0xFC00]
+    assert await board.read(0, TICK_CFG) == [0x0000]
+    model = Chip(1)
+    got_lo = await board.read(0, 1, 31)                         # registers 0x01..0x1F
+    want_lo = [sm_register(model.sms[0], a, 0xFF) for a in range(1, 32)]
+    assert got_lo == want_lo, f"SM 0 0x01..0x1F after reset: {[hex(v) for v in got_lo]}"
+    got_hi = await board.read(0, 0x30, 16)                      # registers 0x30..0x3F
+    want_hi = [sm_register(model.sms[0], a, 0xFF) for a in range(0x30, 0x40)]
+    assert got_hi == want_hi, f"SM 0 0x30..0x3F after reset: {[hex(v) for v in got_hi]}"
+    prog = "loop:\njmp loop"
+    await board.load(0, prog)
+    assert (await board.spi(header(OP_IMEM_RD, 0), [0, 0]))[2:] == list(assemble(prog))
+    await board.write(0, WRAP, 0x2A05, 0xFFFF, 0x3421)          # WRAP, reserved 0x02, PINBASE
+    assert await board.read(0, WRAP, 3) == [0x2A05, 0x0000, 0x3421]
+    await board.write(0, UNIT, 0x0005, 0x1312, 0x1B1A)          # UNIT, TICK_PINS, OUT_TIMED
+    assert await board.read(0, UNIT, 3) == [0x0005, 0x1312, 0x1B1A]
+    # the header's MISO is STATUS at CS_N fall: bit 5 = enabled (0 before CTRL=1, 1 after)
+    assert (await board.spi(header(OP_REG_WR, 0, CTRL), [0b01]))[0] >> 5 & 1 == 0
+    assert (await board.spi(header(OP_REG_RD, 0, STATUS), [0]))[0] >> 5 & 1 == 1
 
 
 @cocotb.test()
@@ -171,30 +203,6 @@ async def test_cs_n_timing(dut):
         await board.write(0, PC, 0x3C)                         # a write, then a read 2 clocks on
         await board.spi(header(OP_REG_WR, 0, PC), [0xA5], idle=2)
         assert await board.read(0, PC) == [0xA5]
-
-
-@cocotb.test()
-async def test_pages(dut):
-    """Two programs in pages 0 and 3 of SM 0's IMEM: JMP and OUT PC stay in page 3, then the
-    host switches to page 0 without reloading it (ISA.md, Pages)."""
-    board = Board(dut)
-    await board.start()
-    table = (".y 1\n.start start\njmp even\njmp odd\nstart:\npull block\nmov x, osr\n"
-             "out pc, 1\neven:\nadd x, y\nodd:\nadd x, y\nmov isr, x\npush block\njmp start")
-    await board.load(0, ".wrap_target\npull block\nmov isr, osr\npush block\n.wrap")
-    await board.load(0, table, page=3)
-    assert (await board.spi(header(OP_IMEM_RD, 0), [0xC0, 0, 0]))[2:] == list(assemble(table))[:2]
-    await board.write(0, CTRL, 0b01)
-    await board.spi(header(OP_TX_PUSH, 0), [4, 5, 6, 7])
-    await ClockCycles(dut.clk, 300)
-    assert (await board.spi(header(OP_RX_POP, 0, 4), [0] * 4))[1:] == [6, 6, 8, 8], "page 3"
-    assert (await board.read(0, PC))[0] >> 6 == 3, "PC stayed in page 3"
-    await board.write(0, CTRL, 1 << 4)                         # stop, RESET
-    await board.write(0, WRAP, 0x0200)                         # the echo's wrap, PC 0
-    await board.write(0, CTRL, 0b01)
-    await board.spi(header(OP_TX_PUSH, 0), [4, 5])
-    await ClockCycles(dut.clk, 200)
-    assert (await board.spi(header(OP_RX_POP, 0, 2), [0] * 2))[1:] == [4, 5], "page 0: the echo"
 
 
 @cocotb.test()
@@ -226,15 +234,18 @@ async def test_uart_tx(dut):
     board = Board(dut)
     board.pullups = 1
     await board.start()
-    rx = UartRx(0, 24)                                         # CLKDIV 3, 8 strobes a bit
+    bit_clocks = 24
+    rx = UartRx(0, bit_clocks)
     board.devices.append(rx)
-    await board.load(0, (ROOT / "programs/uart/uart_tx.asm").read_text(), clkdiv_int=3)
+    # uart_tx.asm has .unit 1 (2 ticks/unit): X = bit_clocks * 256 / 2
+    await board.load(0, (ROOT / "programs/uart/uart_tx.asm").read_text(), x=bit_clocks * 128)
     data = seeded(2).choices(range(256), k=12)
     await board.spi(header(OP_TX_PUSH, 0), data)
     await board.write(0, CTRL, 0b01)
-    await ClockCycles(dut.clk, 24 * 10 * (len(data) + 2))
+    await ClockCycles(dut.clk, bit_clocks * 10 * (len(data) + 2))
     assert rx.frames == data, rx.frames
     assert rx.errors == []
+    assert (await board.read(0, STATUS))[0] >> 6 & 1 == 0, "no late timed write"
 
 
 @cocotb.test()
@@ -242,20 +253,29 @@ async def test_uart_rx(dut):
     board = Board(dut)
     board.pullups = 1 << 3
     await board.start()
-    await board.load(0, (ROOT / "programs/uart/uart_rx.asm").read_text(), clkdiv_int=4)
+    bit_clocks = 32
+    # uart_rx.asm has .unit 1 (2 ticks/unit): X = bit, Y = half-bit
+    await board.load(0, (ROOT / "programs/uart/uart_rx.asm").read_text(),
+                     x=bit_clocks * 128, y=bit_clocks * 64)
     await board.write(0, CTRL, 0b01)
     data = seeded(3).choices(range(256), k=12)
-    tx = UartTx(3, 32, data, start=board.t + 20)
+    tx = UartTx(3, bit_clocks, data, start=board.t + 20)
     board.devices.append(tx)
     await ClockCycles(dut.clk, tx.end - board.t + 100)
     got = (await board.spi(header(OP_RX_POP, 0, len(data)), [0] * len(data)))[1:]
     assert [w >> 8 for w in got] == data
     assert int(dut.uo_out.value) >> 1 & 1 == 0, "no framing error: HOST_IRQ low"
+    status = (await board.read(0, STATUS))[0]
+    assert status >> 6 & 3 == 0, f"no late or overrun: STATUS={status:#06x}"
 
 
 ALU_AND_TIMING = """
+.unit 4
+.set_pins 0 1
 .x 0x1234
 .y 0x00F0
+    set pindirs, 1
+    set pins, 0
     mov isr, x
     push
     rev isr, x
@@ -278,21 +298,27 @@ ALU_AND_TIMING = """
     mov isr, x
     sub isr, y
     push
-    in time, 16             ; strobe 22
+    time now + 0            ; T = c0 * 256 (U = 4 -> 16 units/clock)
+    nop
+    nop
+    nop
+    time x, now             ; (4 clocks) >> 4 = 64
+    mov isr, x
     push
-    set dlymul, 3
-    nop [4]                 ; 1 + 4 x 3 strobes
-    in time, 16             ; 22 + 16
+    time + 320              ; T = (c0 + 20) * 256
+    time - 64               ; T = (c0 + 16) * 256
+    wait until t            ; completes at c0 + 16
+    time x, now             ; next clock c0 + 17 -> (1 clock) >> 4 = 16
+    mov isr, x
     push
-    set timeout_val, 5      ; 5 x 3 strobes
-    wait 1 irq 7 timeout    ; never set: issued at 41, ends 15 strobes later
-    in time, 16             ; 57
-    push
-    jmp timeout, late
-    set x, 1
-late:
+    time step 160           ; S = 160 units = 10 clocks
+    time at least now + 80  ; T = now + 5 clocks
+    set pins, 1 @t+         ; rising edge at T0, T += 10 clocks
+    set pins, 0 @t+         ; falling edge at T0 + 10, T += 10 clocks
+    set pins, 1 @t          ; rising edge at T0 + 20
     pull block
-    mov cond, osr           ; slot 1 = the word the host sent
+    mov cond, osr           ; slot 1 = bit 0 of Y (0x0150)
+    set x, 0x42
     set y, 1
     jmp cond1, one
     set x, 2
@@ -310,39 +336,197 @@ halt:
 """
 
 
+class PinWatcher:
+    """Minimal device that records (clock, level) transitions on one pin."""
+
+    def __init__(self, pin: int) -> None:
+        self.pin = pin
+        self.drive = {}
+        self.edges: list[tuple[int, int]] = []
+        self._prev: int | None = None
+
+    def tick(self, t: int, levels: int) -> None:
+        lv = levels >> self.pin & 1
+        if self._prev is not None and lv != self._prev:
+            self.edges.append((t, lv))
+        self._prev = lv
+
+
 @cocotb.test()
 async def test_alu_and_timing(dut):
-    """What the PAU loopbacks do not reach: the eight ALU operations on X = 0x1234 and Y =
-    0x00F0, IN TIME across a delay times DLYMUL and a timed WAIT, the timeout flag, and a
-    condition the program writes (slot 1 = bit 0 of Y, sent by the host: 0x0150)."""
+    """Eight ALU ops on X = 0x1234 and Y = 0x00F0, TIME (T, S, U = 4, measure into X, wait
+    until t), timed SET @t / @t+ edges judged on pin 0 by clock count, and a runtime COND write."""
     board = Board(dut)
+    watcher = PinWatcher(0)
+    board.devices.append(watcher)
     await board.start()
     await board.load(0, ALU_AND_TIMING)
+    await board.spi(header(OP_TX_PUSH, 0), [0x0150])            # COND1 = bit 0 of Y
     await board.write(0, CTRL, 0b01)
-    await board.spi(header(OP_TX_PUSH, 0), [0x0150])
-    await ClockCycles(dut.clk, 400)
-    got = (await board.spi(header(OP_RX_POP, 0, 13), [0] * 13))[1:]
+    await ClockCycles(dut.clk, 200)
+    got = (await board.spi(header(OP_RX_POP, 0, 12), [0] * 12))[1:]
     assert got == [0x1234, 0x2C48, 0x0030, 0x12F4, 0x12C4, 0xED3B, 0x1324, 0x1144,
-                   22, 38, 57, 0x1234, 3], [hex(w) for w in got]
+                   64, 16, 0x0042, 3], [hex(w) for w in got]
+    assert len(watcher.edges) == 3, watcher.edges
+    t0 = watcher.edges[0][0]
+    rel = [(t - t0, lv) for t, lv in watcher.edges]
+    assert rel == [(0, 1), (10, 0), (20, 1)], f"timed SET @t/@t+ edges: {rel}"
+    assert (await board.read(0, STATUS))[0] >> 6 & 1 == 0, "no late timed write"
 
 
-PINS_OUT = """
-.sideset_pins 11
-.side_set 1 opt
-.set_pins 12 4
-    set pins, 0b1010 side 1     ; pins 15..11 = 1, 0, 1, 0, 1
-    irq peer 2                  ; wake SM 1
-halt:
-    jmp halt
+TIMED_IN_PROG = """
+.unit 0
+.tick_a 4
+loop:
+    pull block              ; host arms one measurement window
+    time now + 0            ; T = exact rising clock edge
+    wait event a            ; capture next edge on channel A into E
+    time x                  ; X = (E - T) in ticks (U = 0)
+    mov isr, x
+    push block
+    jmp loop
 """
 
-PINS_IN = """
+
+@cocotb.test()
+async def test_timed_input(dut):
+    """Sub-clock rising and falling edges on uio[4] across both clock halves after >= 2 reference
+    windows settle; check E and the SM's measured (E - T) against the true instant within 2 taps."""
+    board = Board(dut)
+    await board.start()
+    board.set_uio_pin(4, 0)
+    await board.load(0, TIMED_IN_PROG)
+    # Wait >= 2 reference windows (2 x 256 clocks) + 40 clocks for divider settlement
+    await ClockCycles(dut.clk, 2 * 256 + 40)
+    ref_r, ref_f = await board.read(0, REF_RISE, 2)
+    assert ref_r == 0x9100 and ref_f == 0x9100, f"REF_RISE={ref_r:#06x} REF_FALL={ref_f:#06x}"
+    await board.write(0, CTRL, 0b01)
+
+    # Offsets (ns) spanning both halves of the 20 ns clock, alternating rising/falling edges
+    offsets_ns = [1.35, 4.80, 8.75, 11.40, 15.25, 18.90]
+    level = 0
+    max_err_ps = 0.0
+    tol_ps = 2.0 * TAP_PS
+    for off_ns in offsets_ns:
+        await board.spi(header(OP_TX_PUSH, 0), [0])             # arm T = now
+        await ClockCycles(dut.clk, 8)
+        await RisingEdge(dut.clk)
+        await Timer(round(off_ns * 1000), unit="ps")
+        level ^= 1
+        board.set_uio_pin(4, level)
+        true_fs = get_sim_time("fs")
+        true_ticks = (true_fs - board.t0_fs) * 256.0 / CLK_FS
+        await ClockCycles(dut.clk, 10)
+        meas = (await board.spi(header(OP_RX_POP, 0, 1), [0]))[1]
+        t_lo, t_hi, e_lo, e_hi = await board.read(0, T_LO, 4)
+        t_cur = t_lo | (t_hi << 16)
+        e_cur = e_lo | (e_hi << 16)
+        assert ((e_cur - t_cur) & 0xFFFFFFFF) == meas, f"E-T mismatch: {e_cur - t_cur} vs {meas}"
+        err_ticks = e_cur - true_ticks
+        err_ps = abs(err_ticks) * TICK_PS
+        max_err_ps = max(max_err_ps, err_ps)
+        cocotb.log.info(
+            f"timed_input off={off_ns:5.2f}ns lvl={level}: E={e_cur} true={true_ticks:.2f} "
+            f"err={err_ticks:+.2f} ticks ({err_ticks * TICK_PS:+.1f} ps)"
+        )
+        assert err_ps <= tol_ps, f"off={off_ns}ns: error {err_ps:.1f} ps > 2 taps ({tol_ps:.1f} ps)"
+    assert (await board.read(0, STATUS))[0] >> 7 & 1 == 0, "no event overrun"
+    cocotb.log.info(f"timed_input max error: {max_err_ps:.1f} ps (limit {tol_ps:.1f} ps)")
+
+
+TIMED_OUT_PROG = """
+.unit 0
+.set_pins 10 1
+.timed_out 10
+    set pins, 0
+    pull block              ; initial delay from now (ticks)
+    time now + osr          ; T = now + d0
+loop:
+    set pins, 1 @t          ; rising edge at T
+    pull block
+    time + osr              ; next T (falling)
+    set pins, 0 @t          ; falling edge at T
+    pull block
+    time + osr              ; next T (rising)
+    jmp loop
+"""
+
+
+@cocotb.test()
+async def test_timed_output(dut):
+    """Sub-clock rising and falling edges on pin 10 (uo_out[2], OUT_TIMED) across 0..255 ticks;
+    measure each edge time in ps relative to the rising clock edge and check against T within 2 taps."""
+    board = Board(dut)
+    await board.start()
+    await board.load(0, TIMED_OUT_PROG)
+    # Wait >= 2 reference windows so REF_RISE / REF_FALL have settled
+    await ClockCycles(dut.clk, 2 * 256 + 40)
+
+    # Target sub-clock tick positions (0..255), alternating rising and falling edges
+    fracs = [0, 17, 64, 128, 191, 239, 255, 93]
+    # Build tick deltas (>= 4 clocks each so every write is well ahead and line settles cleanly)
+    deltas = [4 * 256 + fracs[0]]
+    for prev_f, cur_f in zip(fracs, fracs[1:]):
+        deltas.append(4 * 256 + ((cur_f - prev_f) & 0xFF))
+    await board.spi(header(OP_TX_PUSH, 0), deltas)
+
+    # Record every edge on uo_out[2] (pin 10) with sub-ps resolution
+    edges: list[tuple[float, int]] = []
+
+    async def watch_uo():
+        prev = int(dut.uo_out.value) >> 2 & 1
+        while True:
+            await dut.uo_out.value_change
+            cur = int(dut.uo_out.value) >> 2 & 1
+            if cur != prev:
+                edges.append((get_sim_time("fs") / 1000.0, cur))
+                prev = cur
+
+    watcher = cocotb.start_soon(watch_uo())
+    await board.write(0, CTRL, 0b01)
+    await ClockCycles(dut.clk, 6 * len(fracs) + 40)
+    watcher.cancel()
+
+    assert len(edges) == len(fracs), f"expected {len(fracs)} edges, got {len(edges)}: {edges}"
+    t0_ps = board.t0_fs / 1000.0
+    max_err_ps = 0.0
+    tol_ps = 2.0 * TAP_PS
+    for i, ((t_edge_ps, lv), f) in enumerate(zip(edges, fracs)):
+        assert lv == ((i + 1) & 1), f"edge {i}: expected level {(i + 1) & 1}, got {lv}"
+        want_off_ps = f * TICK_PS
+        # Launch rising clock edge is the nearest clock multiple to (t_edge - want_off)
+        launch_clk = round((t_edge_ps - want_off_ps - t0_ps) / CLK_PS)
+        got_off_ps = t_edge_ps - (t0_ps + launch_clk * CLK_PS)
+        err_ps = abs(got_off_ps - want_off_ps)
+        max_err_ps = max(max_err_ps, err_ps)
+        cocotb.log.info(
+            f"timed_output[{i}] T[7:0]={f:3d} lvl={lv}: got={got_off_ps:8.2f}ps "
+            f"want={want_off_ps:8.2f}ps err={got_off_ps - want_off_ps:+.2f}ps"
+        )
+        assert err_ps <= tol_ps, (
+            f"edge {i} (f={f}): error {err_ps:.2f} ps > 2 taps ({tol_ps:.1f} ps)"
+        )
+        if i > 0:
+            got_dt_ps = t_edge_ps - edges[i - 1][0]
+            want_dt_ps = deltas[i] * TICK_PS
+            assert abs(got_dt_ps - want_dt_ps) <= 2.0 * tol_ps, (
+                f"interval {i}: got {got_dt_ps:.2f}ps vs want {want_dt_ps:.2f}ps"
+            )
+    assert (await board.read(0, STATUS))[0] >> 6 & 1 == 0, "no late timed write"
+    cocotb.log.info(f"timed_output max error: {max_err_ps:.2f} ps (limit {tol_ps:.1f} ps)")
+
+
+PINS_10_TO_15 = """
+.unit 4
+.set_pins 10 6
 .in_pins 11
 .shift_in left
-    wait 1 irq 2 [7]            ; the wire out and in, and the synchronizer: a few clocks
-    in pins, 5                  ; pins 11..15, through ui_in[3..7]
-    push
-    irq 0                       ; HOST_IRQ
+    set pins, 0b101011      ; pin 10 = 1, pins 11..15 = 1, 0, 1, 0, 1 (uo_out[7:2])
+    time now + 1024ticks    ; wait 4 clocks through ui_loop + 2-FF synchronizer
+    wait until t
+    in pins, 5              ; pins 11..15 through ui_in[3..7]
+    push block
+    irq 0                   ; HOST_IRQ
 halt:
     jmp halt
 """
@@ -350,39 +534,18 @@ halt:
 
 @cocotb.test()
 async def test_pins_10_to_15(dut):
-    """Pins 11-15 are uo_out[3..7] and ui_in[3..7]: wired out to in here. SM 0 sets them by
-    side-set and SET and wakes SM 1 with a peer IRQ; SM 1 reads them and raises HOST_IRQ."""
+    """Pins 10-15 are uo_out[2..7] and pins 11-15 read from ui_in[3..7] (wired out to in here).
+    SM 0 sets them, reads pins 11-15 back through ui_in, and raises HOST_IRQ."""
     board = Board(dut)
     board.ui_loop = True
     await board.start()
-    await board.load(0, PINS_OUT)
-    await board.load(1, PINS_IN)
+    await board.load(0, PINS_10_TO_15)
     assert int(dut.uo_out.value) >> 1 & 1 == 0, "HOST_IRQ low"
-    await board.write(0, CTRL, 0b11)
+    await board.write(0, CTRL, 0b01)
     await ClockCycles(dut.clk, 40)
-    assert int(dut.uo_out.value) >> 3 == 0b10101, f"uo_out {int(dut.uo_out.value):#04x}"
-    assert (await board.spi(header(OP_RX_POP, 1, 1), [0]))[1:] == [0b10101]
-    assert int(dut.uo_out.value) >> 1 & 1 == 1, "SM 1's flag 0 on HOST_IRQ"
-
-
-class Blocking:
-    """Board.spi for code that blocks (host.Host, board/loopback.py), run in a thread by
-    bridge(): each call waits for the transaction on the pins."""
-
-    def __init__(self, board: Board) -> None:
-        self._spi = resume(board.spi)
-
-    def spi(self, hdr: int, words=()) -> list[int]:
-        return self._spi(hdr, list(words))
-
-
-@cocotb.test()
-@cocotb.parametrize(check=loopback.CHECKS)
-async def test_loopback(dut, check):
-    """A check of board/loopback.py on the pins, as on the FPGA board: pins 0-7 pulled up when
-    nothing drives them (tang_top.v), the host at SCLK = clk / 6."""
-    board = Board(dut)
-    board.pullups = 0xFF
-    await board.start()
-    error = await bridge(check)(Host(Blocking(board)))
-    assert error is None, f"{check.__name__}: {error}"
+    assert int(dut.uo_out.value) >> 2 == 0b101011, f"uo_out {int(dut.uo_out.value):#04x}"
+    assert (await board.spi(header(OP_RX_POP, 0, 1), [0]))[1:] == [0b10101]
+    assert int(dut.uo_out.value) >> 1 & 1 == 1, "SM 0's flag 0 on HOST_IRQ"
+    await board.write(0, IRQ, 0x0001)
+    await ClockCycles(dut.clk, 10)
+    assert int(dut.uo_out.value) >> 1 & 1 == 0, "HOST_IRQ cleared"

@@ -1,5 +1,5 @@
 `default_nettype none
-`timescale 1ns / 1ps
+`timescale 1ns / 1fs
 
 // cocotb testbench wrapper (Tiny Tapeout template): instantiates the chip and
 // exposes its pins as plain regs/wires that test.py drives and checks.
