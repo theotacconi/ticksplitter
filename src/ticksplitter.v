@@ -83,7 +83,7 @@ module ticksplitter #(
                A_REF_FALL = 6'h2C, A_NOW_LO = 6'h2D, A_NOW_HI = 6'h2E, A_PIN_INV = 6'h2F;
 
     localparam [3:0] N4 = N_SM[3:0];
-    wire [1:0]  hsm = N_SM == 2 ? {1'b0, |h_sm} : h_sm;    // chip.py spi(): at most the last SM
+    wire [1:0]  hsm = N_SM == 4 ? h_sm : N_SM == 2 ? {1'b0, |h_sm} : 2'd0;   // at most the last SM
 
     // ------------------------------------------------------------------ chip state
     reg  [15:0] sync1, gpio_in;            // 2-flip-flop input synchronizer
@@ -183,6 +183,9 @@ module ticksplitter #(
             wire sel = h_valid & hsm == i;
             wire tx_fifo_empty = tx_level[8*i +: 8] == 8'd0;
             wire [4:0] fifo_split;
+            // the peer (ISA.md, Multiple state machines): none for the last SM of an odd count
+            localparam P = (i ^ 1) < N_SM ? i ^ 1 : i;
+            localparam HAS_P = (i ^ 1) < N_SM;
 
             ts_sm u_sm (
                 .clk           (clk),
@@ -229,13 +232,13 @@ module ticksplitter #(
                 .tx_fifo_empty (tx_fifo_empty),
                 .rx_fifo_full  (rx_fifo_full[i]),
                 .irq           (irq[8*i +: 8]),
-                .peer_irq      (irq[8*(i ^ 1) +: 8]),
+                .peer_irq      (HAS_P ? irq[8*P +: 8] : 8'd0),
                 .peer_we       (peer_we[i]),
                 .peer_idx      (peer_idx[3*i +: 3]),
                 .peer_val      (peer_val[i]),
-                .in_we         (peer_we[i ^ 1]),
-                .in_idx        (peer_idx[3*(i ^ 1) +: 3]),
-                .in_val        (peer_val[i ^ 1]),
+                .in_we         (HAS_P & peer_we[P]),
+                .in_idx        (peer_idx[3*P +: 3]),
+                .in_val        (peer_val[P]),
                 .irq_mask      (irq_mask[10*i +: 10]),
                 .fifo_split    (fifo_split),
                 .pc            (pc[8*i +: 8]),

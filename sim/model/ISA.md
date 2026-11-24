@@ -737,10 +737,12 @@ RX: PUSH -> front (4) -> SRAM ring -> OUT register -> host
 
 ## Multiple state machines
 
-- **Chip resources**: 2 SMs (SM 0 and SM 1), 4 timed input channels (A and B per SM) plus 1
-  reference line, 4 timed outputs (2 per SM).
-- **Peer**: SM `i` and SM `i XOR 1` are peers (0 and 1). Peer IRQ flags are the peer's own flags.
-  Peers act in parallel: an SM reads its peer's flags as at the start of the clock, and its writes
+- **Chip resources**: per SM two timed input channels (A and B) and 2 timed outputs, plus 1
+  reference line for the chip. The number of SMs is a build parameter (`HOST.md` `ID`): the Tiny
+  Tapeout chip has 1 (its area), the FPGA build 2.
+- **Peer**: SM `i` and SM `i XOR 1` are peers when both exist (0 and 1). Peer IRQ flags are the
+  peer's own flags; an SM without a peer reads them as 0 and its writes to them are lost. Peers act
+  in parallel: an SM reads its peer's flags as at the start of the clock, and its writes
   to them land at the end (after the peer's own write to the same flag in that clock).
 - **Shared timebase**: all SMs share `now`. Two SMs that schedule timed writes at the same instant
   `T` change their pins together to a tick.
@@ -986,4 +988,4 @@ OpenPIO's earlier history stays in git (tag `openpio-v3`) and `KNOWLEDGE.md`.
 - **Host (`HOST.md`)**: removed `SIDESET`, `CLKDIV`, `CLKDIV_FRAC`, `TIME`, `PAU_CFG.BAUD`; added
   per-SM `UNIT`, `TICK_PINS`, `OUT_TIMED`, `PAU_HALF_LO/HI`, `T_LO/HI`, `E_LO/HI`, `STATUS`
   `late`/`overrun` bits, and chip `TICK_CFG`, `REF_RISE`, `REF_FALL`, `NOW_LO/HI`; `ID` updated for
-  Ticksplitter ISA v1 (2 SMs).
+  Ticksplitter ISA v1 and the number of SMs.

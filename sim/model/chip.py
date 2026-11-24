@@ -116,12 +116,12 @@ class Chip:
         """spi_word_clocks: clocks a 16-bit SPI word takes (SCLK = clk / 6: 96). pads: masks of
         the pins with an output pad, an input pad, and both on one bidirectional line. tap: tap
         delay of the ideal delay lines in ticks."""
-        assert n_sm in (2, 4), "an even number of SMs, at most 4 (CTRL has 4 bits per field)"
+        assert n_sm in (1, 2, 4), "1, 2 or 4 SMs (CTRL has 4 bits per field)"
         self.bus = PinBus()
         self.sms = [StateMachine(bus=self.bus, index=i, fifo_depth=fifo_depth, buffer=True)
                     for i in range(n_sm)]
         for sm in self.sms:
-            sm.peer = self.sms[sm.index ^ 1]
+            sm.peer = self.sms[sm.index ^ 1] if sm.index ^ 1 < n_sm else None
         self.irq_mask = [0xFF] * n_sm
         self.spi_word_clocks = spi_word_clocks
         self.pads_out, self.pads_in, self.pads_bidir = pads
@@ -401,7 +401,7 @@ class Chip:
         for sm in self.sms:
             sm.now = self.now
             sm.gpio_in = gpio_in
-            sm.peer_irq_flags = list(sm.peer.irq_flags)
+            sm.peer_irq_flags = list(sm.peer.irq_flags) if sm.peer else [False] * 8
 
         # Step 2: each enabled (or stepping) SM in parallel
         for sm in self.sms:

@@ -239,13 +239,16 @@ def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random, tick
               pin_inv=rng.randrange(1 << 16) if rng.random() < .3 else 0)
 
 
+N_SM = 2                                                 # --n-sm
+
+
 def run(seed: int, cycles: int) -> None:
     rng = random.Random(seed)
-    chip = LockstepChip(spi_word_clocks=rng.choice([2, 3, 7]))
+    chip = LockstepChip(N_SM, spi_word_clocks=rng.choice([2, 3, 7]))
     host = Host(chip)
     for n in range(len(chip.sms)):
         random_load(chip, host, n, rng)
-    host.start(rng.choice([1, 2, 3]))
+    host.start(rng.randrange(1, 1 << len(chip.sms)))
     loop = rng.random() < .5
     pop = rng.choice([.2, .2, .02])                      # a slow host fills the RX rings
     while chip.cycle < cycles:
@@ -301,7 +304,9 @@ def main(run=run, runs: int = 40, cycles: int = 4000) -> None:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--runs", type=int, default=runs)
     ap.add_argument("--cycles", type=int, default=cycles)
+    ap.add_argument("--n-sm", type=int, default=N_SM, choices=(1, 2, 4))
     args = ap.parse_args()
+    globals()["N_SM"] = args.n_sm
     t0, fails = time.time(), 0
     for i in range(args.runs):
         try:
