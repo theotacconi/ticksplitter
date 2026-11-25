@@ -16,6 +16,9 @@
   "//": "53: the density of the 6x4 run that detail-routed to 0 violations (at 50, 4 global-route",
   "//": "overflows after repair and a slower detailed route).",
   "PL_TARGET_DENSITY_PCT": 53,
+  "//": "Timing-driven global placement (off in TT's template): with it the slow corner went from",
+  "//": "-5.1 ns (ts8) to +1.1 ns (ts12) at 20 ns, the IMEM's paths no longer crossing the die.",
+  "PL_TIMING_DRIVEN": true,
 
   "//": "Built for 16.667 ns (60 MHz), signed off at 20 ns (50 MHz) in every corner (signoff.sdc,",
   "//": "with the multicycle path of the host's write data, proved by test/formal/host_wdata_top.ys):",
