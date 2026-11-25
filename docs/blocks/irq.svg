@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 560" width="1240" height="560" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 590" width="1240" height="590" role="img" aria-labelledby="t d">
 <title id="t">IRQ flags</title>
-<desc id="d">Eight flags per state machine, set and cleared by the program, by the other state machine and by the host; they are tested by conditions and, through IRQ_MASK, raise the HOST_IRQ pin, as do the FIFO levels.</desc>
+<desc id="d">Eight flags per state machine, set and cleared by the program and by the host over SPI; they are tested by conditions and, through IRQ_MASK along with RX/TX FIFO levels, raise the HOST_IRQ pin. Peer IRQ flags exist only in multi-SM (2 or 4 SM) builds.</desc>
 <style>
 .bg { fill: #ffffff; }
 text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2933; }
@@ -32,20 +32,21 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 .cell { fill: #ffffff; stroke: #b7791f; stroke-width: 1.3; }
 </style>
 <defs><marker id="data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-data"/></marker><marker id="datas" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-data"/></marker><marker id="ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-ctl"/></marker><marker id="ctls" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-ctl"/></marker><marker id="dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-dash"/></marker><marker id="dashs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-dash"/></marker></defs>
-<rect x="0" y="0" width="1240" height="560" rx="18" class="bg"/>
-<text x="40" y="70" class="term" text-anchor="start">irq n / irq clear n</text>
-<text x="40" y="88" class="small" text-anchor="start">this state machine</text>
-<polyline points="240,74 338,74" class="ctl" marker-end="url(#ctl)"/>
-<text x="40" y="130" class="term" text-anchor="start">irq peer n</text>
-<text x="40" y="148" class="small" text-anchor="start">the other state machine</text>
-<polyline points="240,134 338,134" class="ctl" marker-end="url(#ctl)"/>
-<text x="40" y="190" class="term" text-anchor="start">IRQ register</text>
-<text x="40" y="208" class="small" text-anchor="start">the host sets or clears</text>
-<polyline points="240,194 338,194" class="ctl" marker-end="url(#ctl)"/>
-<text x="40" y="250" class="term" text-anchor="start">RESET</text>
-<text x="40" y="268" class="small" text-anchor="start">clears all</text>
-<polyline points="240,254 338,254" class="ctl" marker-end="url(#ctl)"/>
-<rect x="340" y="50" width="300" height="230" rx="8" class="b"/>
+<rect x="0" y="0" width="1240" height="590" rx="18" class="bg"/>
+<text x="40" y="78" class="term" text-anchor="start">irq n / irq clear n</text>
+<text x="40" y="96" class="small" text-anchor="start">program (this SM)</text>
+<polyline points="240,82 338,82" class="ctl" marker-end="url(#ctl)"/>
+<text x="40" y="146" class="term" text-anchor="start">IRQ register</text>
+<text x="40" y="164" class="small" text-anchor="start">host sets or clears over SPI</text>
+<polyline points="240,150 338,150" class="ctl" marker-end="url(#ctl)"/>
+<text x="40" y="214" class="term" text-anchor="start">CTRL.RESET</text>
+<text x="40" y="232" class="small" text-anchor="start">clears all 8 flags</text>
+<polyline points="240,218 338,218" class="ctl" marker-end="url(#ctl)"/>
+<rect x="40" y="276" width="260" height="74" rx="8" class="legend"/>
+<text x="170.0" y="301.0" class="group" text-anchor="middle">Peer flags (2/4-SM builds)</text>
+<text x="170.0" y="318.0" class="d" text-anchor="middle">irq peer n / peer_irq n exist only</text>
+<text x="170.0" y="335.0" class="d" text-anchor="middle">with &gt; 1 SM (read 0 on 1-SM chip)</text>
+<rect x="340" y="50" width="300" height="224" rx="8" class="b"/>
 <text x="490" y="80" class="h" text-anchor="middle">IRQ flags: 8 signals, 0 … 7</text>
 <rect x="362" y="110" width="27" height="40" rx="4" class="cell"/>
 <text x="375.5" y="135" class="d" text-anchor="middle">0</text>
@@ -63,34 +64,36 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 <text x="573.5" y="135" class="d" text-anchor="middle">6</text>
 <rect x="593" y="110" width="27" height="40" rx="4" class="cell"/>
 <text x="606.5" y="135" class="d" text-anchor="middle">7</text>
-<text x="490" y="186" class="d" text-anchor="middle">each one: set or clear</text>
-<text x="490" y="206" class="small" text-anchor="middle">the other machine sees them too</text>
-<polyline points="640,100 738,100" class="ctl" marker-end="url(#ctl)"/>
-<text x="746" y="96" class="d" text-anchor="start">conditions: irq n, peer_irq n</text>
-<text x="746" y="114" class="small" text-anchor="start">(JMP, WAIT)</text>
-<polyline points="640,160 738,160" class="ctl" marker-end="url(#ctl)"/>
-<text x="746" y="156" class="d" text-anchor="start">irq wait n: the program pauses</text>
-<text x="746" y="174" class="small" text-anchor="start">until someone clears flag n</text>
-<polyline points="640,240 680,240 680,330 738,330" class="ctl" marker-end="url(#ctl)"/>
-<rect x="740" y="300" width="160" height="60" rx="8" class="b"/>
-<text x="820.0" y="326.5" class="h" text-anchor="middle">IRQ_MASK</text>
-<text x="820.0" y="343.5" class="d" text-anchor="middle">chooses what counts</text>
-<text x="560" y="382" class="d" text-anchor="end">RX FIFO not empty  (mask bit 8)</text>
-<polyline points="570,378 700,378 700,350 738,350" class="ctl" marker-end="url(#ctl)"/>
-<text x="560" y="412" class="d" text-anchor="end">TX FIFO ≤ 64 words  (mask bit 9)</text>
-<polyline points="570,408 720,408 720,356 738,356" class="ctl" marker-end="url(#ctl)"/>
-<polyline points="900,330 978,330" class="ctl" marker-end="url(#ctl)"/>
-<rect x="980" y="300" width="210" height="60" rx="8" class="b"/>
-<text x="1085.0" y="326.5" class="h" text-anchor="middle">Any of them</text>
-<text x="1085.0" y="343.5" class="d" text-anchor="middle">(and the other machine&#x27;s)</text>
-<polyline points="1085,360 1085,418" class="ctl" marker-end="url(#ctl)"/>
-<text x="1085" y="438" class="term" text-anchor="middle">HOST_IRQ pin → the host</text>
+<text x="490" y="186" class="d" text-anchor="middle">each one: set (1) or clear (0)</text>
+<text x="490" y="208" class="small" text-anchor="middle">host reads &amp; clears via IRQ reg</text>
+<polyline points="640,98 738,98" class="ctl" marker-end="url(#ctl)"/>
+<text x="746" y="94" class="d" text-anchor="start">conditions: irq n  (JMP, WAIT)</text>
+<text x="746" y="112" class="small" text-anchor="start">peer_irq n reads 0 on the 1-SM chip</text>
+<polyline points="640,158 738,158" class="ctl" marker-end="url(#ctl)"/>
+<text x="746" y="154" class="d" text-anchor="start">irq wait n: sets flag n, then stalls</text>
+<text x="746" y="172" class="small" text-anchor="start">until cleared by the host (or peer SM)</text>
+<polyline points="640,236 685,236 685,322 738,322" class="ctl" marker-end="url(#ctl)"/>
+<text x="685" y="226" class="lc" text-anchor="middle">flags 0..7</text>
+<rect x="740" y="294" width="170" height="68" rx="8" class="b"/>
+<text x="825.0" y="316.0" class="h" text-anchor="middle">IRQ_MASK</text>
+<text x="825.0" y="333.0" class="d" text-anchor="middle">host reg 0x1D</text>
+<text x="825.0" y="350.0" class="d" text-anchor="middle">bits 0 … 9 enable</text>
+<text x="560" y="386" class="d" text-anchor="end">RX FIFO not empty  (mask bit 8)</text>
+<polyline points="570,382 704,382 704,342 738,342" class="ctl" marker-end="url(#ctl)"/>
+<text x="560" y="416" class="d" text-anchor="end">TX FIFO ≤ 64 words  (mask bit 9)</text>
+<polyline points="570,412 722,412 722,352 738,352" class="ctl" marker-end="url(#ctl)"/>
+<polyline points="910,328 978,328" class="ctl" marker-end="url(#ctl)"/>
+<rect x="980" y="294" width="220" height="68" rx="8" class="b"/>
+<text x="1090.0" y="324.5" class="h" text-anchor="middle">Any enabled source</text>
+<text x="1090.0" y="341.5" class="d" text-anchor="middle">(OR&#x27;d across SMs in 2/4-SM)</text>
+<polyline points="1090,362 1090,418" class="ctl" marker-end="url(#ctl)"/>
+<text x="1090" y="438" class="term" text-anchor="middle">HOST_IRQ pin (uo_out[1]) → host</text>
 <rect x="40" y="470" width="1160" height="100" rx="8" class="legend"/>
 <text x="56" y="494" class="group" text-anchor="start">Legend</text>
 <polyline points="130,490 164,490" class="ctl" marker-end="url(#ctl)"/>
 <text x="174" y="494" class="def" text-anchor="start">control signals</text>
 <text x="56.0" y="524" class="def"><tspan class="term">IRQ</tspan>  Interrupt ReQuest: a flag that asks for attention</text>
-<text x="56.0" y="545" class="def"><tspan class="term">IRQ_MASK</tspan>  host register: which requests reach HOST_IRQ</text>
-<text x="620.0" y="524" class="def"><tspan class="term">HOST_IRQ</tspan>  the chip&#x27;s interrupt pin to the host</text>
+<text x="56.0" y="545" class="def"><tspan class="term">IRQ_MASK</tspan>  host register: which sources raise HOST_IRQ</text>
+<text x="620.0" y="524" class="def"><tspan class="term">HOST_IRQ</tspan>  the chip&#x27;s interrupt pin to the host (uo_out[1])</text>
 <text x="620.0" y="545" class="def"><tspan class="term">FIFO</tspan>  First In, First Out queue of data words</text>
 </svg>

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 900" width="1240" height="900" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1045" width="1240" height="1045" role="img" aria-labelledby="t d">
 <title id="t">X, Y and the ALU</title>
-<desc id="d">X and Y are two 16-bit registers with a selector for what they load; comparisons feed the conditions. The ALU combines the destination&#x27;s current value with a source and writes the result back to the destination.</desc>
+<desc id="d">X and Y are two 16-bit working registers loaded by SET 0..255, ALU, OUT, JMP decrement, TIME measure, or host write. The ALU combines destination D and source S in one clock. The TIME instruction computes 32-bit cursor instants T, sets step S or PAU half-bit H, and measures intervals into X or Y.</desc>
 <style>
 .bg { fill: #ffffff; }
 text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2933; }
@@ -32,133 +32,164 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 .cell { fill: #ffffff; stroke: #b7791f; stroke-width: 1.3; }
 </style>
 <defs><marker id="data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-data"/></marker><marker id="datas" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-data"/></marker><marker id="ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-ctl"/></marker><marker id="ctls" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-ctl"/></marker><marker id="dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-dash"/></marker><marker id="dashs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-dash"/></marker></defs>
-<rect x="0" y="0" width="1240" height="900" rx="18" class="bg"/>
-<text x="40" y="36" class="group" text-anchor="start">X and Y: two 16-bit working registers (counters, constants, temporary values)</text>
-<polygon points="260,60 290,74 290,216 260,230" class="sel"/>
-<text x="275.0" y="52" class="small" text-anchor="middle">what X loads</text>
-<text x="250" y="76.0" class="d" text-anchor="end">SET: a constant 0 … 31</text>
-<polyline points="252,72.0 259,72.0" class="ctl"/>
-<text x="250" y="112.5" class="d" text-anchor="end">ALU result</text>
-<polyline points="252,108.5 259,108.5" class="ctl"/>
-<text x="250" y="149.0" class="d" text-anchor="end">bits taken by OUT</text>
-<polyline points="252,145.0 259,145.0" class="ctl"/>
-<text x="250" y="185.5" class="d" text-anchor="end">X − 1 (JMP X--: count down)</text>
-<polyline points="252,181.5 259,181.5" class="ctl"/>
-<text x="250" y="222.0" class="d" text-anchor="end">host (machine stopped)</text>
-<polyline points="252,218.0 259,218.0" class="ctl"/>
-<polyline points="290,145.0 358,145.0" class="data" marker-end="url(#data)"/>
-<rect x="360" y="110" width="90" height="70" rx="8" class="b"/>
-<text x="405.0" y="141.5" class="h" text-anchor="middle">X</text>
-<text x="405.0" y="158.5" class="d" text-anchor="middle">16 bits</text>
-<text x="405" y="206" class="small" text-anchor="middle">Y: same selector</text>
-<polyline points="450,145 538,145" class="data" marker-end="url(#data)"/>
-<rect x="540" y="70" width="230" height="150" rx="8" class="b"/>
-<text x="655.0" y="117.0" class="h" text-anchor="middle">Comparisons</text>
-<text x="655.0" y="139.0" class="d" text-anchor="middle">X == 0,  Y == 0</text>
-<text x="655.0" y="161.0" class="d" text-anchor="middle">X == Y</text>
-<text x="655.0" y="183.0" class="d" text-anchor="middle">bit n of X or of Y</text>
-<polyline points="770,145 898,145" class="ctl" marker-end="url(#ctl)"/>
-<text x="834" y="135" class="lc" text-anchor="middle">to the conditions</text>
-<rect x="900" y="110" width="300" height="70" rx="8" class="b"/>
-<text x="1050.0" y="133.0" class="d" text-anchor="middle">used by JMP and WAIT, e.g.</text>
-<text x="1050.0" y="150.0" class="d" text-anchor="middle">jmp x--, loop   ·   wait 1 x 3</text>
-<text x="40" y="270" class="group" text-anchor="start">ALU: Arithmetic Logic Unit, one operation per instruction:  destination = D  op  S</text>
-<polygon points="260,300 290,314 290,486 260,500" class="sel"/>
-<text x="275.0" y="292" class="small" text-anchor="middle">D: current value of the destination</text>
-<text x="250" y="316.0" class="d" text-anchor="end">pins (outputs)</text>
-<polyline points="252,312.0 259,312.0" class="ctl"/>
-<text x="250" y="341.14285714285717" class="d" text-anchor="end">pin directions</text>
-<polyline points="252,337.14285714285717 259,337.14285714285717" class="ctl"/>
-<text x="250" y="366.2857142857143" class="d" text-anchor="end">X</text>
-<polyline points="252,362.2857142857143 259,362.2857142857143" class="ctl"/>
-<text x="250" y="391.42857142857144" class="d" text-anchor="end">Y</text>
-<polyline points="252,387.42857142857144 259,387.42857142857144" class="ctl"/>
-<text x="250" y="416.57142857142856" class="d" text-anchor="end">ISR</text>
-<polyline points="252,412.57142857142856 259,412.57142857142856" class="ctl"/>
-<text x="250" y="441.7142857142857" class="d" text-anchor="end">OSR</text>
-<polyline points="252,437.7142857142857 259,437.7142857142857" class="ctl"/>
-<text x="250" y="466.8571428571429" class="d" text-anchor="end">NULL → 0</text>
-<polyline points="252,462.8571428571429 259,462.8571428571429" class="ctl"/>
-<text x="250" y="492.0" class="d" text-anchor="end">COND → 0</text>
-<polyline points="252,488.0 259,488.0" class="ctl"/>
-<polyline points="290,400.0 330,400.0 330,460 398,460" class="data" marker-end="url(#data)"/>
-<polygon points="260,540 290,554 290,726 260,740" class="sel"/>
-<text x="275.0" y="532" class="small" text-anchor="middle">S: the source</text>
-<text x="250" y="556.0" class="d" text-anchor="end">pins (inputs)</text>
-<polyline points="252,552.0 259,552.0" class="ctl"/>
-<text x="250" y="581.1428571428571" class="d" text-anchor="end">pin directions</text>
-<polyline points="252,577.1428571428571 259,577.1428571428571" class="ctl"/>
-<text x="250" y="606.2857142857143" class="d" text-anchor="end">X</text>
-<polyline points="252,602.2857142857143 259,602.2857142857143" class="ctl"/>
-<text x="250" y="631.4285714285714" class="d" text-anchor="end">Y</text>
-<polyline points="252,627.4285714285714 259,627.4285714285714" class="ctl"/>
-<text x="250" y="656.5714285714286" class="d" text-anchor="end">ISR</text>
-<polyline points="252,652.5714285714286 259,652.5714285714286" class="ctl"/>
-<text x="250" y="681.7142857142857" class="d" text-anchor="end">OSR</text>
-<polyline points="252,677.7142857142857 259,677.7142857142857" class="ctl"/>
-<text x="250" y="706.8571428571429" class="d" text-anchor="end">NULL → 0</text>
-<polyline points="252,702.8571428571429 259,702.8571428571429" class="ctl"/>
-<text x="250" y="732.0" class="d" text-anchor="end">STATUS</text>
-<polyline points="252,728.0 259,728.0" class="ctl"/>
-<polyline points="290,640.0 330,640.0 330,580 398,580" class="data" marker-end="url(#data)"/>
-<polygon points="400,420 500,470 500,570 400,620 400,540 422,520 400,500" class="sel"/>
-<text x="458" y="525" class="h" text-anchor="middle">ALU</text>
-<polyline points="450,690 450,600" class="ctl" marker-end="url(#ctl)"/>
-<text x="450" y="708" class="small" text-anchor="middle">operation (from the instruction)</text>
-<polyline points="500,520 578,520" class="data" marker-end="url(#data)"/>
-<text x="539" y="510" class="ld" text-anchor="middle">result</text>
-<line x1="580" y1="400" x2="580" y2="660" class="data"/>
-<polyline points="580,410 608,410" class="data" marker-end="url(#data)"/>
-<text x="614" y="414" class="d" text-anchor="start">X or Y</text>
-<polyline points="580,458 608,458" class="data" marker-end="url(#data)"/>
-<text x="614" y="462" class="d" text-anchor="start">ISR (then counted as empty)</text>
-<polyline points="580,506 608,506" class="data" marker-end="url(#data)"/>
-<text x="614" y="510" class="d" text-anchor="start">OSR (then counted as full)</text>
-<polyline points="580,554 608,554" class="data" marker-end="url(#data)"/>
-<text x="614" y="558" class="d" text-anchor="start">pins or directions (all 16, within PIN_MASK)</text>
-<polyline points="580,602 608,602" class="data" marker-end="url(#data)"/>
-<text x="614" y="606" class="d" text-anchor="start">COND: rewrites one condition</text>
-<polyline points="580,650 608,650" class="data" marker-end="url(#data)"/>
-<text x="614" y="654" class="d" text-anchor="start">NULL: thrown away</text>
-<rect x="900" y="300" width="300" height="330" rx="8" class="b"/>
-<text x="1050" y="332" class="h" text-anchor="middle">Operations</text>
-<text x="0" y="368" class="def" text-anchor="start"></text>
-<text x="924" y="368" class="term" text-anchor="start">MOV</text>
-<text x="990" y="368" class="def" text-anchor="start">copy S</text>
-<text x="0" y="394" class="def" text-anchor="start"></text>
-<text x="924" y="394" class="term" text-anchor="start">REV</text>
-<text x="990" y="394" class="def" text-anchor="start">S, bit order reversed</text>
-<text x="0" y="420" class="def" text-anchor="start"></text>
-<text x="924" y="420" class="term" text-anchor="start">AND</text>
-<text x="990" y="420" class="def" text-anchor="start">D and S, bit by bit</text>
-<text x="0" y="446" class="def" text-anchor="start"></text>
-<text x="924" y="446" class="term" text-anchor="start">OR</text>
-<text x="990" y="446" class="def" text-anchor="start">D or S</text>
-<text x="0" y="472" class="def" text-anchor="start"></text>
-<text x="924" y="472" class="term" text-anchor="start">XOR</text>
-<text x="990" y="472" class="def" text-anchor="start">D xor S</text>
-<text x="0" y="498" class="def" text-anchor="start"></text>
-<text x="924" y="498" class="term" text-anchor="start">XNOR</text>
-<text x="990" y="498" class="def" text-anchor="start">not (D xor S)</text>
-<text x="0" y="524" class="def" text-anchor="start"></text>
-<text x="924" y="524" class="term" text-anchor="start">ADD</text>
-<text x="990" y="524" class="def" text-anchor="start">D + S</text>
-<text x="0" y="550" class="def" text-anchor="start"></text>
-<text x="924" y="550" class="term" text-anchor="start">SUB</text>
-<text x="990" y="550" class="def" text-anchor="start">D − S</text>
-<text x="924" y="590" class="small" text-anchor="start">NOT d is written as XNOR d, NULL</text>
-<rect x="40" y="775" width="1160" height="100" rx="8" class="legend"/>
-<text x="56" y="799" class="group" text-anchor="start">Legend</text>
-<polyline points="130,795 164,795" class="data" marker-end="url(#data)"/>
-<text x="174" y="799" class="def" text-anchor="start">data</text>
-<polyline points="232.8,795 266.8,795" class="ctl" marker-end="url(#ctl)"/>
-<text x="276.8" y="799" class="def" text-anchor="start">control, settings</text>
-<polygon points="429.20000000000005,785 445.20000000000005,791 445.20000000000005,799 429.20000000000005,805" class="sel"/>
-<text x="453.20000000000005" y="799" class="def" text-anchor="start">selector: passes one input, chosen by the instruction</text>
-<text x="56.0" y="829" class="def"><tspan class="term">ISR / OSR</tspan>  Input / Output Shift Register</text>
-<text x="56.0" y="850" class="def"><tspan class="term">NULL</tspan>  nothing: reads 0, a write is lost</text>
-<text x="432.0" y="829" class="def"><tspan class="term">COND</tspan>  the 4 programmable conditions</text>
-<text x="432.0" y="850" class="def"><tspan class="term">STATUS</tspan>  16 status bits (conditions page)</text>
-<text x="808.0" y="829" class="def"><tspan class="term">PIN_MASK</tspan>  the pins this state machine may change</text>
-<text x="808.0" y="850" class="def"><tspan class="term">16 bits</tspan>  all values are 16-bit numbers</text>
+<rect x="0" y="0" width="1240" height="1045" rx="18" class="bg"/>
+<text x="40" y="36" class="group" text-anchor="start">X and Y: two 16-bit working registers (counters, durations, temporary values)</text>
+<polygon points="290,58 320,72 320,222 290,236" class="sel"/>
+<text x="305.0" y="50" class="small" text-anchor="middle">what X loads</text>
+<text x="280" y="74.0" class="d" text-anchor="end">SET: constant 0 … 255</text>
+<polyline points="282,70.0 289,70.0" class="ctl"/>
+<text x="280" y="104.8" class="d" text-anchor="end">ALU result</text>
+<polyline points="282,100.8 289,100.8" class="ctl"/>
+<text x="280" y="135.6" class="d" text-anchor="end">bits taken by OUT</text>
+<polyline points="282,131.6 289,131.6" class="ctl"/>
+<text x="280" y="166.4" class="d" text-anchor="end">X − 1 (JMP X--: count down)</text>
+<polyline points="282,162.4 289,162.4" class="ctl"/>
+<text x="280" y="197.2" class="d" text-anchor="end">TIME measure: (E or now − T) &gt;&gt; U</text>
+<polyline points="282,193.2 289,193.2" class="ctl"/>
+<text x="280" y="228.0" class="d" text-anchor="end">host write (SM stopped)</text>
+<polyline points="282,224.0 289,224.0" class="ctl"/>
+<polyline points="320,147.0 378,147.0" class="data" marker-end="url(#data)"/>
+<rect x="380" y="112" width="90" height="70" rx="8" class="b"/>
+<text x="425.0" y="143.5" class="h" text-anchor="middle">X</text>
+<text x="425.0" y="160.5" class="d" text-anchor="middle">16 bits</text>
+<text x="425" y="204" class="small" text-anchor="middle">Y: same selector</text>
+<text x="425" y="220" class="small" text-anchor="middle">also TIME duration d</text>
+<polyline points="470,147 548,147" class="data" marker-end="url(#data)"/>
+<rect x="550" y="74" width="230" height="146" rx="8" class="b"/>
+<text x="665.0" y="119.0" class="h" text-anchor="middle">Comparisons</text>
+<text x="665.0" y="141.0" class="d" text-anchor="middle">X == 0,  Y == 0</text>
+<text x="665.0" y="163.0" class="d" text-anchor="middle">X == Y</text>
+<text x="665.0" y="185.0" class="d" text-anchor="middle">bit n of X or Y</text>
+<polyline points="780,147 898,147" class="ctl" marker-end="url(#ctl)"/>
+<text x="839" y="137" class="lc" text-anchor="middle">to conditions</text>
+<rect x="900" y="112" width="300" height="70" rx="8" class="b"/>
+<text x="1050.0" y="135.0" class="d" text-anchor="middle">used by JMP and WAIT, e.g.</text>
+<text x="1050.0" y="152.0" class="d" text-anchor="middle">jmp y--, bit   ·   wait 1 cond0</text>
+<text x="40" y="268" class="group" text-anchor="start">ALU: Arithmetic Logic Unit, one operation per instruction:  destination = D  op  S</text>
+<polygon points="260,294 290,308 290,454 260,468" class="sel"/>
+<text x="275.0" y="286" class="small" text-anchor="middle">D: current value of destination</text>
+<text x="250" y="310.0" class="d" text-anchor="end">pins (outputs)</text>
+<polyline points="252,306.0 259,306.0" class="ctl"/>
+<text x="250" y="331.42857142857144" class="d" text-anchor="end">pin directions</text>
+<polyline points="252,327.42857142857144 259,327.42857142857144" class="ctl"/>
+<text x="250" y="352.85714285714283" class="d" text-anchor="end">X</text>
+<polyline points="252,348.85714285714283 259,348.85714285714283" class="ctl"/>
+<text x="250" y="374.2857142857143" class="d" text-anchor="end">Y</text>
+<polyline points="252,370.2857142857143 259,370.2857142857143" class="ctl"/>
+<text x="250" y="395.7142857142857" class="d" text-anchor="end">ISR</text>
+<polyline points="252,391.7142857142857 259,391.7142857142857" class="ctl"/>
+<text x="250" y="417.1428571428571" class="d" text-anchor="end">OSR</text>
+<polyline points="252,413.1428571428571 259,413.1428571428571" class="ctl"/>
+<text x="250" y="438.57142857142856" class="d" text-anchor="end">NULL → 0</text>
+<polyline points="252,434.57142857142856 259,434.57142857142856" class="ctl"/>
+<text x="250" y="460.0" class="d" text-anchor="end">COND → 0</text>
+<polyline points="252,456.0 259,456.0" class="ctl"/>
+<polyline points="290,381.0 330,381.0 330,444 398,444" class="data" marker-end="url(#data)"/>
+<polygon points="260,496 290,510 290,656 260,670" class="sel"/>
+<text x="275.0" y="488" class="small" text-anchor="middle">S: the source</text>
+<text x="250" y="512.0" class="d" text-anchor="end">pins (gpio_in)</text>
+<polyline points="252,508.0 259,508.0" class="ctl"/>
+<text x="250" y="533.4285714285714" class="d" text-anchor="end">pin directions</text>
+<polyline points="252,529.4285714285714 259,529.4285714285714" class="ctl"/>
+<text x="250" y="554.8571428571429" class="d" text-anchor="end">X</text>
+<polyline points="252,550.8571428571429 259,550.8571428571429" class="ctl"/>
+<text x="250" y="576.2857142857142" class="d" text-anchor="end">Y</text>
+<polyline points="252,572.2857142857142 259,572.2857142857142" class="ctl"/>
+<text x="250" y="597.7142857142857" class="d" text-anchor="end">ISR</text>
+<polyline points="252,593.7142857142857 259,593.7142857142857" class="ctl"/>
+<text x="250" y="619.1428571428571" class="d" text-anchor="end">OSR</text>
+<polyline points="252,615.1428571428571 259,615.1428571428571" class="ctl"/>
+<text x="250" y="640.5714285714286" class="d" text-anchor="end">NULL → 0</text>
+<polyline points="252,636.5714285714286 259,636.5714285714286" class="ctl"/>
+<text x="250" y="662.0" class="d" text-anchor="end">STATUS</text>
+<polyline points="252,658.0 259,658.0" class="ctl"/>
+<polyline points="290,583.0 330,583.0 330,544 398,544" class="data" marker-end="url(#data)"/>
+<polygon points="400,394 500,444 500,544 400,594 400,514 422,494 400,474" class="sel"/>
+<text x="458" y="499" class="h" text-anchor="middle">ALU</text>
+<polyline points="450,646 450,574" class="ctl" marker-end="url(#ctl)"/>
+<text x="450" y="663" class="small" text-anchor="middle">operation (opcode 100)</text>
+<polyline points="500,494 578,494" class="data" marker-end="url(#data)"/>
+<text x="539" y="484" class="ld" text-anchor="middle">result</text>
+<line x1="580" y1="372" x2="580" y2="622" class="data"/>
+<polyline points="580,382 608,382" class="data" marker-end="url(#data)"/>
+<text x="614" y="386" class="d" text-anchor="start">X or Y</text>
+<polyline points="580,428 608,428" class="data" marker-end="url(#data)"/>
+<text x="614" y="432" class="d" text-anchor="start">ISR (count = 0, empty)</text>
+<polyline points="580,474 608,474" class="data" marker-end="url(#data)"/>
+<text x="614" y="478" class="d" text-anchor="start">OSR (count = 0, full)</text>
+<polyline points="580,520 608,520" class="data" marker-end="url(#data)"/>
+<text x="614" y="524" class="d" text-anchor="start">pins / pindirs (all 16, untimed, PIN_MASK)</text>
+<polyline points="580,566 608,566" class="data" marker-end="url(#data)"/>
+<text x="614" y="570" class="d" text-anchor="start">COND: rewrites 1 slot from next clock</text>
+<polyline points="580,612 608,612" class="data" marker-end="url(#data)"/>
+<text x="614" y="616" class="d" text-anchor="start">NULL: discarded</text>
+<rect x="900" y="294" width="300" height="326" rx="8" class="b"/>
+<text x="1050" y="324" class="h" text-anchor="middle">ALU operations</text>
+<text x="0" y="356" class="def" text-anchor="start"></text>
+<text x="922" y="356" class="term" text-anchor="start">MOV</text>
+<text x="988" y="356" class="def" text-anchor="start">copy S</text>
+<text x="0" y="381" class="def" text-anchor="start"></text>
+<text x="922" y="381" class="term" text-anchor="start">REV</text>
+<text x="988" y="381" class="def" text-anchor="start">S, bit-reversed (16b)</text>
+<text x="0" y="406" class="def" text-anchor="start"></text>
+<text x="922" y="406" class="term" text-anchor="start">AND</text>
+<text x="988" y="406" class="def" text-anchor="start">D &amp; S, bit by bit</text>
+<text x="0" y="431" class="def" text-anchor="start"></text>
+<text x="922" y="431" class="term" text-anchor="start">OR</text>
+<text x="988" y="431" class="def" text-anchor="start">D | S</text>
+<text x="0" y="456" class="def" text-anchor="start"></text>
+<text x="922" y="456" class="term" text-anchor="start">XOR</text>
+<text x="988" y="456" class="def" text-anchor="start">D ^ S</text>
+<text x="0" y="481" class="def" text-anchor="start"></text>
+<text x="922" y="481" class="term" text-anchor="start">XNOR</text>
+<text x="988" y="481" class="def" text-anchor="start">~(D ^ S)</text>
+<text x="0" y="506" class="def" text-anchor="start"></text>
+<text x="922" y="506" class="term" text-anchor="start">ADD</text>
+<text x="988" y="506" class="def" text-anchor="start">D + S (16b wrap)</text>
+<text x="0" y="531" class="def" text-anchor="start"></text>
+<text x="922" y="531" class="term" text-anchor="start">SUB</text>
+<text x="988" y="531" class="def" text-anchor="start">D − S (16b wrap)</text>
+<text x="922" y="576" class="small" text-anchor="start">NOT d is written as XNOR d, NULL</text>
+<text x="922" y="596" class="small" text-anchor="start">pins/pindirs stall if timed-write queue ≠ 0</text>
+<text x="40" y="700" class="group" text-anchor="start">TIME (opcode 001): 32-bit cursor and duration operations  —  d = 9-bit imm (0 … 511) or X, Y, OSR, NULL (0)</text>
+<rect x="40" y="714" width="1160" height="176" rx="8" class="time"/>
+<text x="62" y="746" class="def" text-anchor="start">000</text>
+<text x="108" y="746" class="term" text-anchor="start">time + d</text>
+<text x="250" y="746" class="def" text-anchor="start">T = T + (d &lt;&lt; U)   (clears passed)</text>
+<text x="62" y="775" class="def" text-anchor="start">001</text>
+<text x="108" y="775" class="term" text-anchor="start">time - d</text>
+<text x="250" y="775" class="def" text-anchor="start">T = T − (d &lt;&lt; U)   (clears passed)</text>
+<text x="62" y="804" class="def" text-anchor="start">010</text>
+<text x="108" y="804" class="term" text-anchor="start">time now + d</text>
+<text x="250" y="804" class="def" text-anchor="start">T = now + (d &lt;&lt; U)   (clears passed)</text>
+<text x="62" y="833" class="def" text-anchor="start">011</text>
+<text x="108" y="833" class="term" text-anchor="start">time event + d</text>
+<text x="250" y="833" class="def" text-anchor="start">T = E + (d &lt;&lt; U)   (clears passed)</text>
+<text x="608" y="746" class="def" text-anchor="start">100</text>
+<text x="654" y="746" class="term" text-anchor="start">time at least now + d</text>
+<text x="846" y="746" class="def" text-anchor="start">catch up T if passed or behind</text>
+<text x="608" y="775" class="def" text-anchor="start">101</text>
+<text x="654" y="775" class="term" text-anchor="start">time half d</text>
+<text x="846" y="775" class="def" text-anchor="start">H = d &lt;&lt; U  (PAU half-bit)</text>
+<text x="608" y="804" class="def" text-anchor="start">110</text>
+<text x="654" y="804" class="term" text-anchor="start">time [now] x / y</text>
+<text x="846" y="804" class="def" text-anchor="start">clamp((E or now − T) &gt;&gt; U, 0..65535)</text>
+<text x="608" y="833" class="def" text-anchor="start">111</text>
+<text x="654" y="833" class="term" text-anchor="start">time step d</text>
+<text x="846" y="833" class="def" text-anchor="start">S = d  (cadence for @t+)</text>
+<text x="620" y="874" class="small" text-anchor="middle">OSR as TIME source reads OSR without shifting or pulling · measure stores 0 if ref is before T · U = host UNIT (0 … 15)</text>
+<rect x="40" y="912" width="1160" height="100" rx="8" class="legend"/>
+<text x="56" y="936" class="group" text-anchor="start">Legend</text>
+<polyline points="130,932 164,932" class="data" marker-end="url(#data)"/>
+<text x="174" y="936" class="def" text-anchor="start">data</text>
+<polyline points="232.8,932 266.8,932" class="ctl" marker-end="url(#ctl)"/>
+<text x="276.8" y="936" class="def" text-anchor="start">control, settings</text>
+<polygon points="429.20000000000005,922 445.20000000000005,928 445.20000000000005,936 429.20000000000005,942" class="sel"/>
+<text x="453.20000000000005" y="936" class="def" text-anchor="start">selector: passes one input, chosen by the instruction</text>
+<text x="56.0" y="966" class="def"><tspan class="term">ISR / OSR</tspan>  Input / Output Shift Register</text>
+<text x="56.0" y="987" class="def"><tspan class="term">NULL</tspan>  reads 0; writes are discarded</text>
+<text x="432.0" y="966" class="def"><tspan class="term">COND</tspan>  the 4 programmable conditions</text>
+<text x="432.0" y="987" class="def"><tspan class="term">STATUS</tspan>  SM[7:0] and PAU[7:0] status bits</text>
+<text x="808.0" y="966" class="def"><tspan class="term">PIN_MASK</tspan>  pins this state machine may write</text>
+<text x="808.0" y="987" class="def"><tspan class="term">T / E / S / H</tspan>  cursor / event / step / PAU half-bit</text>
 </svg>

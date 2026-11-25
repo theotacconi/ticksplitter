@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 790" width="1240" height="790" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 775" width="1240" height="775" role="img" aria-labelledby="t d">
 <title id="t">PAU: Protocol Acceleration Unit</title>
-<desc id="d">An optional serial engine between the shift registers and the pins. Transmitting, it queues the bits, inserts stuffing bits and encodes the line; receiving, it recovers the bit timing, removes the stuffing bits and queues the bits. The bits are timed by the PAU&#x27;s own clock or by an external clock pin. A CRC unit checks or appends a checksum; a monitor stops sending if the line disagrees.</desc>
+<desc id="d">An optional parametric line layer between OUT/IN pins and the pins, timed in ticks. Transmitting, it queues bits, stuffs, encodes by PAU_CODE, and places edges at tx_t += H through the timed outputs. Receiving, it consumes Channel A events to recover timing; Channel A also feeds the wired-AND monitor, and Channel B supplies an external bit clock.</desc>
 <style>
 .bg { fill: #ffffff; }
 text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2933; }
@@ -32,85 +32,101 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 .cell { fill: #ffffff; stroke: #b7791f; stroke-width: 1.3; }
 </style>
 <defs><marker id="data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-data"/></marker><marker id="datas" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-data"/></marker><marker id="ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-ctl"/></marker><marker id="ctls" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-ctl"/></marker><marker id="dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-dash"/></marker><marker id="dashs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-dash"/></marker></defs>
-<rect x="0" y="0" width="1240" height="790" rx="18" class="bg"/>
+<rect x="0" y="0" width="1240" height="775" rx="18" class="bg"/>
 <text x="40" y="36" class="group" text-anchor="start">Transmit (when TX is on)</text>
-<text x="40" y="84" class="term" text-anchor="start">OUT pins, n</text>
-<text x="40" y="102" class="small" text-anchor="start">bits from the OSR</text>
-<polyline points="170,90 218,90" class="data" marker-end="url(#data)"/>
-<rect x="220" y="60" width="170" height="60" rx="8" class="q"/>
-<text x="305.0" y="86.5" class="h" text-anchor="middle">TX queue</text>
-<text x="305.0" y="103.5" class="d" text-anchor="middle">16 bits waiting</text>
-<polyline points="390,90 438,90" class="data" marker-end="url(#data)"/>
-<rect x="440" y="55" width="220" height="70" rx="8" class="pau"/>
-<text x="550.0" y="78.0" class="h" text-anchor="middle">Stuffing</text>
-<text x="550.0" y="95.0" class="d" text-anchor="middle">adds a bit after a run</text>
-<text x="550.0" y="112.0" class="d" text-anchor="middle">of N bits (USB, CAN)</text>
-<polyline points="660,90 708,90" class="data" marker-end="url(#data)"/>
-<rect x="710" y="55" width="230" height="70" rx="8" class="pau"/>
-<text x="825.0" y="78.0" class="h" text-anchor="middle">Encoder</text>
-<text x="825.0" y="95.0" class="d" text-anchor="middle">bit → line, by a table:</text>
-<text x="825.0" y="112.0" class="d" text-anchor="middle">NRZ, NRZI, Manchester, …</text>
-<polyline points="940,90 1008,90" class="data" marker-end="url(#data)"/>
-<text x="1016" y="86" class="term" text-anchor="start">pin out_base</text>
-<text x="1016" y="104" class="small" text-anchor="start">(+1: complement or clock)</text>
-<text x="40" y="196" class="group" text-anchor="start">Receive (when RX is on)</text>
-<text x="1016" y="244" class="term" text-anchor="start">pin in_base</text>
-<text x="1016" y="262" class="small" text-anchor="start">(+1: external clock)</text>
-<polyline points="1008,250 942,250" class="data" marker-end="url(#data)"/>
-<rect x="710" y="215" width="230" height="70" rx="8" class="pau"/>
-<text x="825.0" y="238.0" class="h" text-anchor="middle">Decoder</text>
-<text x="825.0" y="255.0" class="d" text-anchor="middle">finds the bit timing</text>
-<text x="825.0" y="272.0" class="d" text-anchor="middle">from the line&#x27;s edges</text>
-<polyline points="708,250 662,250" class="data" marker-end="url(#data)"/>
-<rect x="440" y="215" width="220" height="70" rx="8" class="pau"/>
-<text x="550.0" y="238.0" class="h" text-anchor="middle">Destuffing</text>
-<text x="550.0" y="255.0" class="d" text-anchor="middle">removes the added bit;</text>
-<text x="550.0" y="272.0" class="d" text-anchor="middle">a wrong one: stuff_err</text>
-<polyline points="438,250 392,250" class="data" marker-end="url(#data)"/>
-<rect x="220" y="220" width="170" height="60" rx="8" class="q"/>
-<text x="305.0" y="246.5" class="h" text-anchor="middle">RX queue</text>
-<text x="305.0" y="263.5" class="d" text-anchor="middle">16 bits waiting</text>
-<polyline points="218,250 172,250" class="data" marker-end="url(#data)"/>
-<text x="40" y="244" class="term" text-anchor="start">IN pins, n</text>
-<text x="40" y="262" class="small" text-anchor="start">bits to the ISR</text>
-<rect x="220" y="330" width="440" height="80" rx="8" class="b"/>
-<text x="440.0" y="358.0" class="h" text-anchor="middle">CRC: checksum, 1 to 32 bits</text>
-<text x="440.0" y="375.0" class="d" text-anchor="middle">fed a bit a step: data bits sent or received, or the ISR</text>
-<text x="440.0" y="392.0" class="d" text-anchor="middle">appends it when sending · checks it when receiving</text>
-<polyline points="415,90 415,328" class="ctl" marker-end="url(#ctl)"/>
-<polyline points="560,287 560,328" class="ctl" marker-end="url(#ctl)"/>
-<rect x="710" y="330" width="230" height="80" rx="8" class="b"/>
-<text x="825.0" y="358.0" class="h" text-anchor="middle">Monitor</text>
-<text x="825.0" y="375.0" class="d" text-anchor="middle">compares each bit sent with</text>
-<text x="825.0" y="392.0" class="d" text-anchor="middle">pin in_base: bit_err, stop</text>
-<rect x="970" y="330" width="230" height="80" rx="8" class="b"/>
-<text x="1085.0" y="358.0" class="h" text-anchor="middle">Bit clock</text>
-<text x="1085.0" y="375.0" class="d" text-anchor="middle">own: PAU_BAUD steps a half bit</text>
-<text x="1085.0" y="392.0" class="d" text-anchor="middle">or external: pin in_base + 1</text>
-<rect x="40" y="450" width="560" height="110" rx="8" class="b"/>
-<text x="320.0" y="477.0" class="h" text-anchor="middle">The program controls it</text>
-<text x="320.0" y="499.0" class="d" text-anchor="middle">SET pau_ctl: tx, rx, stuff, crc, monitor (on / off)</text>
-<text x="320.0" y="521.0" class="d" text-anchor="middle">SET pau_baud: H = steps per half bit (OUT: a measured H)</text>
-<text x="320.0" y="543.0" class="d" text-anchor="middle">pau crc_reset · crc_append · tx_abort · crc_feed n</text>
-<rect x="640" y="450" width="560" height="110" rx="8" class="b"/>
-<text x="920.0" y="477.0" class="h" text-anchor="middle">The host sets it up</text>
-<text x="920.0" y="499.0" class="d" text-anchor="middle">PAU_CODE: the line code · PAU_CFG: the first H</text>
-<text x="920.0" y="521.0" class="d" text-anchor="middle">PAU_MODE: second pin, invert, external clock, stuffing</text>
-<text x="920.0" y="543.0" class="d" text-anchor="middle">CRC_CFG, CRC_POLY, CRC_RES: which checksum</text>
-<text x="1200" y="436" class="small" text-anchor="end">12 status bits go to the conditions</text>
-<rect x="40" y="590" width="1160" height="163" rx="8" class="legend"/>
-<text x="56" y="614" class="group" text-anchor="start">Legend</text>
-<polyline points="130,610 164,610" class="data" marker-end="url(#data)"/>
-<text x="174" y="614" class="def" text-anchor="start">data</text>
-<polyline points="232.8,610 266.8,610" class="ctl" marker-end="url(#ctl)"/>
-<text x="276.8" y="614" class="def" text-anchor="start">control, settings</text>
-<text x="56.0" y="644" class="def"><tspan class="term">PAU</tspan>  Protocol Acceleration Unit</text>
-<text x="56.0" y="665" class="def"><tspan class="term">TX / RX</tspan>  transmit / receive</text>
-<text x="56.0" y="686" class="def"><tspan class="term">NRZ</tspan>  Non-Return-to-Zero: the line is the bit</text>
-<text x="56.0" y="707" class="def"><tspan class="term">NRZI</tspan>  NRZ Inverted: a 0 flips the line (USB)</text>
-<text x="56.0" y="728" class="def"><tspan class="term">Manchester</tspan>  two halves per bit, 1 = low→high (Ethernet)</text>
-<text x="620.0" y="644" class="def"><tspan class="term">BMC</tspan>  Biphase Mark Code: a flip every bit, two for a 1</text>
-<text x="620.0" y="665" class="def"><tspan class="term">Miller</tspan>  MFM (floppy disks): a 1 flips mid-bit, a 0 after a 0 at its start</text>
-<text x="620.0" y="686" class="def"><tspan class="term">+1</tspan>  the next pin: out_base + 1, in_base + 1</text>
-<text x="620.0" y="707" class="def"><tspan class="term">CRC</tspan>  Cyclic Redundancy Check: a checksum</text>
+<text x="40" y="82" class="term" text-anchor="start">OUT pins, n</text>
+<text x="40" y="100" class="small" text-anchor="start">bits from OSR</text>
+<polyline points="138,88 173,88" class="data" marker-end="url(#data)"/>
+<rect x="175" y="58" width="140" height="62" rx="8" class="q"/>
+<text x="245.0" y="85.5" class="h" text-anchor="middle">TX queue</text>
+<text x="245.0" y="102.5" class="d" text-anchor="middle">16 bits waiting</text>
+<polyline points="315,88 353,88" class="data" marker-end="url(#data)"/>
+<rect x="355" y="53" width="175" height="72" rx="8" class="pau"/>
+<text x="442.5" y="77.0" class="h" text-anchor="middle">Stuffing</text>
+<text x="442.5" y="94.0" class="d" text-anchor="middle">adds bit after</text>
+<text x="442.5" y="111.0" class="d" text-anchor="middle">STUFF_LEN bits</text>
+<polyline points="530,88 568,88" class="data" marker-end="url(#data)"/>
+<rect x="570" y="53" width="195" height="72" rx="8" class="pau"/>
+<text x="667.5" y="77.0" class="h" text-anchor="middle">Encoder</text>
+<text x="667.5" y="94.0" class="d" text-anchor="middle">PAU_CODE table:</text>
+<text x="667.5" y="111.0" class="d" text-anchor="middle">NRZ, NRZI, Manch…</text>
+<polyline points="765,88 803,88" class="data" marker-end="url(#data)"/>
+<rect x="805" y="53" width="195" height="72" rx="8" class="time"/>
+<text x="902.5" y="77.0" class="h" text-anchor="middle">Timed outputs</text>
+<text x="902.5" y="94.0" class="d" text-anchor="middle">tx_t += H ticks</text>
+<text x="902.5" y="111.0" class="d" text-anchor="middle">(OUT_TIMED or s(tx_t))</text>
+<polyline points="1000,88 1048,88" class="data" marker-end="url(#data)"/>
+<text x="1056" y="84" class="term" text-anchor="start">pin out_base</text>
+<text x="1056" y="102" class="small" text-anchor="start">(+1: comp or clk)</text>
+<text x="40" y="176" class="group" text-anchor="start">Receive (when RX is on)</text>
+<text x="1056" y="224" class="term" text-anchor="start">RX pin (ch A)</text>
+<text x="1056" y="242" class="small" text-anchor="start">(TICK_PINS)</text>
+<polyline points="1048,230 1002,230" class="data" marker-end="url(#data)"/>
+<rect x="805" y="194" width="195" height="72" rx="8" class="time"/>
+<text x="902.5" y="218.0" class="h" text-anchor="middle">Channel A events</text>
+<text x="902.5" y="235.0" class="d" text-anchor="middle">{instant, level}</text>
+<text x="902.5" y="252.0" class="d" text-anchor="middle">up to now − 384</text>
+<polyline points="803,230 767,230" class="data" marker-end="url(#data)"/>
+<rect x="570" y="194" width="195" height="72" rx="8" class="pau"/>
+<text x="667.5" y="218.0" class="h" text-anchor="middle">Decoder</text>
+<text x="667.5" y="235.0" class="d" text-anchor="middle">rx_t phase accum:</text>
+<text x="667.5" y="252.0" class="d" text-anchor="middle">e + H or e + H/2</text>
+<polyline points="568,230 532,230" class="data" marker-end="url(#data)"/>
+<rect x="355" y="194" width="175" height="72" rx="8" class="pau"/>
+<text x="442.5" y="218.0" class="h" text-anchor="middle">Destuffing</text>
+<text x="442.5" y="235.0" class="d" text-anchor="middle">drops stuffed bit;</text>
+<text x="442.5" y="252.0" class="d" text-anchor="middle">bad → stuff_err</text>
+<polyline points="353,230 317,230" class="data" marker-end="url(#data)"/>
+<rect x="175" y="200" width="140" height="62" rx="8" class="q"/>
+<text x="245.0" y="227.5" class="h" text-anchor="middle">RX queue</text>
+<text x="245.0" y="244.5" class="d" text-anchor="middle">16 bits waiting</text>
+<polyline points="173,230 140,230" class="data" marker-end="url(#data)"/>
+<text x="40" y="224" class="term" text-anchor="start">IN pins, n</text>
+<text x="40" y="242" class="small" text-anchor="start">bits to ISR</text>
+<rect x="40" y="314" width="455" height="96" rx="8" class="b"/>
+<text x="267.5" y="347.0" class="h" text-anchor="middle">CRC: checksum, 1 to 32 bits</text>
+<text x="267.5" y="367.0" class="d" text-anchor="middle">1 bit/clk: TX (before stuffing), RX (after destuffing), or ISR</text>
+<text x="267.5" y="387.0" class="d" text-anchor="middle">pau crc_append sends it · CRC == CRC_RES → crc_ok</text>
+<polyline points="328,88 328,312" class="ctl" marker-end="url(#ctl)"/>
+<polyline points="344,230 344,312" class="ctl" marker-end="url(#ctl)"/>
+<rect x="520" y="314" width="275" height="96" rx="8" class="b"/>
+<text x="657.5" y="347.0" class="h" text-anchor="middle">Monitor (wired-AND)</text>
+<text x="657.5" y="367.0" class="d" text-anchor="middle">checks TX bit vs ch A at t_start + H</text>
+<text x="657.5" y="387.0" class="d" text-anchor="middle">(or ch B edge): bit_err releases pins</text>
+<polyline points="860,266 860,290 658,290 658,312" class="ctl" marker-end="url(#ctl)"/>
+<text x="760" y="283" class="lc" text-anchor="middle">ch A</text>
+<rect x="820" y="314" width="380" height="96" rx="8" class="time"/>
+<text x="1010.0" y="347.0" class="h" text-anchor="middle">Bit timing (H in ticks)</text>
+<text x="1010.0" y="367.0" class="d" text-anchor="middle">EXT = 0: own clock, H ≥ 256 ticks / half-bit</text>
+<text x="1010.0" y="387.0" class="d" text-anchor="middle">EXT = 1: Channel B events (CPOL / CPHA)</text>
+<polyline points="1022,314 1022,152 902,152 902,127" class="ctl" marker-end="url(#ctl)"/>
+<polyline points="902,152 667,152 667,192" class="ctl" marker-end="url(#ctl)"/>
+<text x="785" y="144" class="lc" text-anchor="middle">H / ch B</text>
+<polyline points="820,362 797,362" class="ctl" marker-end="url(#ctl)"/>
+<text x="1200" y="434" class="small" text-anchor="end">12 PAU status bits go to conditions</text>
+<rect x="40" y="448" width="565" height="112" rx="8" class="b"/>
+<text x="322.5" y="476.0" class="h" text-anchor="middle">The program controls it</text>
+<text x="322.5" y="498.0" class="d" text-anchor="middle">SET pau_ctl [@t]: tx, rx, stuff, crc, monitor</text>
+<text x="322.5" y="520.0" class="d" text-anchor="middle">time half d: H = d &lt;&lt; U ticks (live autobaud)</text>
+<text x="322.5" y="542.0" class="d" text-anchor="middle">pau crc_reset · crc_append · tx_abort · crc_feed n</text>
+<rect x="635" y="448" width="565" height="112" rx="8" class="b"/>
+<text x="917.5" y="476.0" class="h" text-anchor="middle">The host sets it up</text>
+<text x="917.5" y="498.0" class="d" text-anchor="middle">PAU_CODE (line code) · PAU_HALF_LO/HI (H in ticks)</text>
+<text x="917.5" y="520.0" class="d" text-anchor="middle">PAU_MODE (PIN2, INV, ALIGN, EXT, CPOL, CPHA, stuffing)</text>
+<text x="917.5" y="542.0" class="d" text-anchor="middle">PAU_CFG (RUN) · TICK_PINS (ch A/B) · OUT_TIMED · CRC_*</text>
+<rect x="40" y="586" width="1160" height="163" rx="8" class="legend"/>
+<text x="56" y="610" class="group" text-anchor="start">Legend</text>
+<polyline points="130,606 164,606" class="data" marker-end="url(#data)"/>
+<text x="174" y="610" class="def" text-anchor="start">data</text>
+<polyline points="232.8,606 266.8,606" class="ctl" marker-end="url(#ctl)"/>
+<text x="276.8" y="610" class="def" text-anchor="start">control, settings</text>
+<text x="56.0" y="640" class="def"><tspan class="term">PAU</tspan>  Protocol Acceleration Unit</text>
+<text x="56.0" y="661" class="def"><tspan class="term">TX / RX</tspan>  transmit / receive</text>
+<text x="56.0" y="682" class="def"><tspan class="term">H</tspan>  half-bit duration in ticks (≥ 256; 1 tick = 78 ps)</text>
+<text x="56.0" y="703" class="def"><tspan class="term">ch A / ch B</tspan>  timed input channels: RX &amp; monitor / EXT clock</text>
+<text x="56.0" y="724" class="def"><tspan class="term">NRZ / NRZI</tspan>  level / toggle on 0 (USB, HDLC)</text>
+<text x="620.0" y="640" class="def"><tspan class="term">Manchester</tspan>  two halves per bit, 1 = low→high (10BASE-T)</text>
+<text x="620.0" y="661" class="def"><tspan class="term">BMC / FM0</tspan>  biphase mark / space (USB PD)</text>
+<text x="620.0" y="682" class="def"><tspan class="term">Miller</tspan>  MFM: 1 flips mid-bit, 0 after 0 at start</text>
+<text x="620.0" y="703" class="def"><tspan class="term">CRC</tspan>  Cyclic Redundancy Check (1 to 32 bits)</text>
 </svg>

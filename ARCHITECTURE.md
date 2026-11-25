@@ -402,6 +402,8 @@ a ready word in its OUT register, while the SM only touches its 4-word fronts.
 
 ## Timed outputs
 
+![Timed outputs](docs/blocks/timed_out.svg)
+
 Each SM has **2 timed outputs** (edge placers) — **2 on the Tiny Tapeout chip**. The SM's
 `OUT_TIMED` register assigns each placer to any of the 16 pin positions (within `PIN_MASK`) and
 turns it on. Any timed `pins` write or PAU TX edge targeting that pin uses the placer instead
@@ -440,6 +442,8 @@ Example: at 115200 baud, consecutive UART edges fall 434.03125 clocks apart. Fro
 clock period instead of snapping it to 434 or 435 clocks.
 
 ## Timed inputs
+
+![Timed inputs](docs/blocks/timed_in.svg)
 
 Each SM has **2 timed input channels**, **A** and **B** (**2 on the Tiny Tapeout chip**), plus
 **1 shared reference line** for the chip ([src/tt_um_theotacconi_ticksplitter.v](src/tt_um_theotacconi_ticksplitter.v)).

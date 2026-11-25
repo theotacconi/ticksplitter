@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 620" width="1240" height="620" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 675" width="1240" height="675" role="img" aria-labelledby="t d">
 <title id="t">OSR: the output path</title>
-<desc id="d">The OSR loads a word from the TX FIFO (or another source); each OUT shifts n bits out of it to a destination: the pins, the PAU, a register, the program counter or the PAU bit rate. A counter tells when the OSR is used up so it can reload by itself.</desc>
+<desc id="d">The OSR loads a 16-bit word from the TX FIFO or another source; each OUT shifts 1 to 16 bits to pins, PAU TX, pin directions, X, Y, ISR, PC, or NULL. OUT pins and pindirs support @t / @t+ into the timed-write queue; TIME can also read OSR without shifting.</desc>
 <style>
 .bg { fill: #ffffff; }
 text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2933; }
@@ -32,79 +32,84 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 .cell { fill: #ffffff; stroke: #b7791f; stroke-width: 1.3; }
 </style>
 <defs><marker id="data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-data"/></marker><marker id="datas" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-data"/></marker><marker id="ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-ctl"/></marker><marker id="ctls" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-ctl"/></marker><marker id="dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-dash"/></marker><marker id="dashs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-dash"/></marker></defs>
-<rect x="0" y="0" width="1240" height="620" rx="18" class="bg"/>
-<rect x="40" y="30" width="180" height="56" rx="8" class="q"/>
-<text x="130.0" y="54.5" class="h" text-anchor="middle">TX FIFO</text>
-<text x="130.0" y="71.5" class="d" text-anchor="middle">data from the host</text>
-<polygon points="330,40 360,54 360,236 330,250" class="sel"/>
+<rect x="0" y="0" width="1240" height="675" rx="18" class="bg"/>
+<rect x="40" y="30" width="175" height="56" rx="8" class="q"/>
+<text x="127.5" y="54.5" class="h" text-anchor="middle">TX FIFO</text>
+<text x="127.5" y="71.5" class="d" text-anchor="middle">data from the host</text>
+<polygon points="330,40 360,54 360,226 330,240" class="sel"/>
 <text x="345.0" y="32" class="small" text-anchor="middle">what the OSR loads</text>
 <polyline points="322,52.0 329,52.0" class="ctl"/>
-<text x="320" y="102.5" class="d" text-anchor="end">rest of the OSR (after an OUT)</text>
-<polyline points="322,98.5 329,98.5" class="ctl"/>
-<text x="320" y="149.0" class="d" text-anchor="end">X (PULL noblock, FIFO empty)</text>
-<polyline points="322,145.0 329,145.0" class="ctl"/>
-<text x="320" y="195.5" class="d" text-anchor="end">ALU result (mov osr, …)</text>
-<polyline points="322,191.5 329,191.5" class="ctl"/>
-<text x="320" y="242.0" class="d" text-anchor="end">host (machine stopped)</text>
-<polyline points="322,238.0 329,238.0" class="ctl"/>
-<polyline points="220,58 321,58" class="data" marker-end="url(#data)"/>
-<text x="270" y="50" class="ld" text-anchor="middle">PULL: next word</text>
-<polyline points="360,145.0 398,145.0" class="data" marker-end="url(#data)"/>
-<rect x="400" y="110" width="150" height="80" rx="8" class="q"/>
-<text x="475.0" y="138.0" class="h" text-anchor="middle">OSR</text>
-<text x="475.0" y="155.0" class="d" text-anchor="middle">Output Shift Register</text>
-<text x="475.0" y="172.0" class="d" text-anchor="middle">16 bits</text>
-<polyline points="550,150 618,150" class="data" marker-end="url(#data)"/>
-<rect x="620" y="100" width="180" height="100" rx="8" class="b"/>
-<text x="710.0" y="129.5" class="h" text-anchor="middle">Shifter</text>
-<text x="710.0" y="146.5" class="d" text-anchor="middle">takes n bits (1 … 16)</text>
-<text x="710.0" y="163.5" class="d" text-anchor="middle">right: lowest bit first</text>
-<text x="710.0" y="180.5" class="d" text-anchor="middle">left: highest bit first</text>
-<polyline points="800,150 868,150" class="data" marker-end="url(#data)"/>
-<text x="834" y="140" class="ld" text-anchor="middle">n bits</text>
-<line x1="870" y1="50" x2="870" y2="282" class="data"/>
-<polyline points="870,56 898,56" class="data" marker-end="url(#data)"/>
-<text x="904" y="60" class="d" text-anchor="start">pins, from out_base</text>
-<polyline points="870,88 898,88" class="data" marker-end="url(#data)"/>
-<text x="904" y="92" class="d" text-anchor="start">PAU transmitter (when TX is on)</text>
-<polyline points="870,120 898,120" class="data" marker-end="url(#data)"/>
-<text x="904" y="124" class="d" text-anchor="start">pin directions</text>
-<polyline points="870,152 898,152" class="data" marker-end="url(#data)"/>
-<text x="904" y="156" class="d" text-anchor="start">X or Y</text>
-<polyline points="870,184 898,184" class="data" marker-end="url(#data)"/>
-<text x="904" y="188" class="d" text-anchor="start">ISR</text>
-<polyline points="870,216 898,216" class="data" marker-end="url(#data)"/>
-<text x="904" y="220" class="d" text-anchor="start">PC: jump there</text>
-<polyline points="870,248 898,248" class="data" marker-end="url(#data)"/>
-<text x="904" y="252" class="d" text-anchor="start">PAU_BAUD: a measured bit rate</text>
-<polyline points="870,280 898,280" class="data" marker-end="url(#data)"/>
-<text x="904" y="284" class="d" text-anchor="start">NULL: thrown away</text>
-<text x="870" y="36" class="small" text-anchor="start">where the bits go (OUT dest, n)</text>
-<rect x="400" y="320" width="170" height="70" rx="8" class="b"/>
-<text x="485.0" y="351.5" class="h" text-anchor="middle">Bits used</text>
-<text x="485.0" y="368.5" class="d" text-anchor="middle">counter, 0 … 16</text>
-<text x="400" y="414" class="small" text-anchor="start">+n on each OUT · 0 when the OSR loads</text>
-<polyline points="570,355 638,355" class="ctl" marker-end="url(#ctl)"/>
-<rect x="640" y="320" width="200" height="70" rx="8" class="b"/>
-<text x="740.0" y="351.5" class="h" text-anchor="middle">≥ pull threshold?</text>
-<text x="740.0" y="368.5" class="d" text-anchor="middle">threshold: 1 … 16 (host)</text>
-<polyline points="840,355 898,355" class="ctl" marker-end="url(#ctl)"/>
-<text x="906" y="351" class="d" text-anchor="start">OSR empty: OUT … auto loads the next</text>
-<text x="906" y="369" class="small" text-anchor="start">word first (autopull); also a condition</text>
-<rect x="40" y="460" width="1160" height="142" rx="8" class="legend"/>
-<text x="56" y="484" class="group" text-anchor="start">Legend</text>
-<polyline points="130,480 164,480" class="data" marker-end="url(#data)"/>
-<text x="174" y="484" class="def" text-anchor="start">data</text>
-<polyline points="232.8,480 266.8,480" class="ctl" marker-end="url(#ctl)"/>
-<text x="276.8" y="484" class="def" text-anchor="start">control, settings</text>
-<polygon points="429.20000000000005,470 445.20000000000005,476 445.20000000000005,484 429.20000000000005,490" class="sel"/>
-<text x="453.20000000000005" y="484" class="def" text-anchor="start">selector: passes one input, chosen by the instruction</text>
-<text x="56.0" y="514" class="def"><tspan class="term">OSR</tspan>  Output Shift Register</text>
-<text x="56.0" y="535" class="def"><tspan class="term">FIFO</tspan>  First In, First Out queue</text>
-<text x="56.0" y="556" class="def"><tspan class="term">PULL</tspan>  load the OSR from the TX FIFO</text>
-<text x="56.0" y="577" class="def"><tspan class="term">OUT</tspan>  send n bits from the OSR</text>
-<text x="620.0" y="514" class="def"><tspan class="term">out_base</tspan>  first output pin of this machine</text>
-<text x="620.0" y="535" class="def"><tspan class="term">PAU / TX</tspan>  Protocol Acceleration Unit / transmit</text>
-<text x="620.0" y="556" class="def"><tspan class="term">PC</tspan>  Program Counter</text>
-<text x="620.0" y="577" class="def"><tspan class="term">noblock</tspan>  do not wait: use X when the FIFO is empty</text>
+<text x="320" y="100.0" class="d" text-anchor="end">rest of OSR (after an OUT)</text>
+<polyline points="322,96.0 329,96.0" class="ctl"/>
+<text x="320" y="144.0" class="d" text-anchor="end">X (PULL noblock, FIFO empty)</text>
+<polyline points="322,140.0 329,140.0" class="ctl"/>
+<text x="320" y="188.0" class="d" text-anchor="end">ALU result (mov osr, …)</text>
+<polyline points="322,184.0 329,184.0" class="ctl"/>
+<text x="320" y="232.0" class="d" text-anchor="end">host write (SM stopped)</text>
+<polyline points="322,228.0 329,228.0" class="ctl"/>
+<polyline points="215,56 321,56" class="data" marker-end="url(#data)"/>
+<text x="268" y="46" class="ld" text-anchor="middle">PULL: next word</text>
+<polyline points="360,140.0 398,140.0" class="data" marker-end="url(#data)"/>
+<rect x="400" y="100" width="145" height="80" rx="8" class="q"/>
+<text x="472.5" y="128.0" class="h" text-anchor="middle">OSR</text>
+<text x="472.5" y="145.0" class="d" text-anchor="middle">Output Shift Register</text>
+<text x="472.5" y="162.0" class="d" text-anchor="middle">16 bits</text>
+<polyline points="472,180 472,228" class="dash" marker-end="url(#dash)"/>
+<text x="472" y="246" class="small" text-anchor="middle">TIME duration d (no shift, no pull)</text>
+<polyline points="545,140 608,140" class="data" marker-end="url(#data)"/>
+<rect x="610" y="90" width="175" height="100" rx="8" class="b"/>
+<text x="697.5" y="119.5" class="h" text-anchor="middle">Shifter</text>
+<text x="697.5" y="136.5" class="d" text-anchor="middle">takes n bits (1 … 16)</text>
+<text x="697.5" y="153.5" class="d" text-anchor="middle">right: LSB first</text>
+<text x="697.5" y="170.5" class="d" text-anchor="middle">left: MSB first</text>
+<polyline points="785,140 848,140" class="data" marker-end="url(#data)"/>
+<text x="816" y="130" class="ld" text-anchor="middle">n bits</text>
+<line x1="850" y1="48" x2="850" y2="246" class="data"/>
+<polyline points="850,54 878,54" class="data" marker-end="url(#data)"/>
+<text x="884" y="58" class="d" text-anchor="start">pins, from out_base   [@t / @t+]</text>
+<polyline points="850,85 878,85" class="data" marker-end="url(#data)"/>
+<text x="884" y="89" class="d" text-anchor="start">PAU TX queue (when PAU TX on)</text>
+<polyline points="850,116 878,116" class="data" marker-end="url(#data)"/>
+<text x="884" y="120" class="d" text-anchor="start">pin directions   [@t / @t+]</text>
+<polyline points="850,147 878,147" class="data" marker-end="url(#data)"/>
+<text x="884" y="151" class="d" text-anchor="start">X or Y</text>
+<polyline points="850,178 878,178" class="data" marker-end="url(#data)"/>
+<text x="884" y="182" class="d" text-anchor="start">ISR  (isr_count = n)</text>
+<polyline points="850,209 878,209" class="data" marker-end="url(#data)"/>
+<text x="884" y="213" class="d" text-anchor="start">PC: jump to value[7:0]</text>
+<polyline points="850,240 878,240" class="data" marker-end="url(#data)"/>
+<text x="884" y="244" class="d" text-anchor="start">NULL: discarded</text>
+<text x="850" y="36" class="small" text-anchor="start">where the bits go  (OUT dest, n)</text>
+<rect x="850" y="268" width="350" height="102" rx="8" class="time"/>
+<text x="1025.0" y="297.0" class="h" text-anchor="middle">Timed OUT (@t / @t+)</text>
+<text x="1025.0" y="315.0" class="d" text-anchor="middle">pins / pindirs @t → 4-entry timed-write queue</text>
+<text x="1025.0" y="333.0" class="d" text-anchor="middle">PAU TX ignores @t · queue full stalls (no bits lost)</text>
+<text x="1025.0" y="351.0" class="d" text-anchor="middle">@t+ also advances T = T + (S &lt;&lt; U)</text>
+<rect x="40" y="396" width="170" height="70" rx="8" class="b"/>
+<text x="125.0" y="427.5" class="h" text-anchor="middle">Bits used</text>
+<text x="125.0" y="444.5" class="d" text-anchor="middle">osr_count, 0 … 16</text>
+<text x="40" y="486" class="small" text-anchor="start">+n on each OUT · 0 when OSR loads</text>
+<polyline points="210,431 273,431" class="ctl" marker-end="url(#ctl)"/>
+<rect x="275" y="396" width="200" height="70" rx="8" class="b"/>
+<text x="375.0" y="427.5" class="h" text-anchor="middle">≥ pull threshold?</text>
+<text x="375.0" y="444.5" class="d" text-anchor="middle">threshold: 1 … 16 (host)</text>
+<polyline points="475,431 533,431" class="ctl" marker-end="url(#ctl)"/>
+<text x="542" y="426" class="d" text-anchor="start">OSR empty (SM status 4): OUT … auto refills from TX FIFO</text>
+<text x="542" y="444" class="small" text-anchor="start">(even in the same clock if a word is ready — gap-free stream)</text>
+<rect x="40" y="510" width="1160" height="142" rx="8" class="legend"/>
+<text x="56" y="534" class="group" text-anchor="start">Legend</text>
+<polyline points="130,530 164,530" class="data" marker-end="url(#data)"/>
+<text x="174" y="534" class="def" text-anchor="start">data</text>
+<polyline points="232.8,530 266.8,530" class="ctl" marker-end="url(#ctl)"/>
+<text x="276.8" y="534" class="def" text-anchor="start">control, settings</text>
+<polygon points="429.20000000000005,520 445.20000000000005,526 445.20000000000005,534 429.20000000000005,540" class="sel"/>
+<text x="453.20000000000005" y="534" class="def" text-anchor="start">selector: passes one input, chosen by the instruction</text>
+<text x="56.0" y="564" class="def"><tspan class="term">OSR</tspan>  Output Shift Register</text>
+<text x="56.0" y="585" class="def"><tspan class="term">FIFO</tspan>  First In, First Out queue</text>
+<text x="56.0" y="606" class="def"><tspan class="term">PULL / OUT</tspan>  load OSR from TX FIFO / shift n bits out</text>
+<text x="56.0" y="627" class="def"><tspan class="term">@t / @t+</tspan>  schedule at instant T / then T += S &lt;&lt; U</text>
+<text x="620.0" y="564" class="def"><tspan class="term">out_base</tspan>  first output pin of this SM</text>
+<text x="620.0" y="585" class="def"><tspan class="term">PAU / TX</tspan>  Protocol Acceleration Unit / transmit</text>
+<text x="620.0" y="606" class="def"><tspan class="term">PC</tspan>  8-bit Program Counter (0 … 255)</text>
+<text x="620.0" y="627" class="def"><tspan class="term">noblock</tspan>  use X if TX FIFO is empty</text>
 </svg>

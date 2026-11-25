@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 800" width="1240" height="800" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 805" width="1240" height="805" role="img" aria-labelledby="t d">
 <title id="t">Conditions</title>
-<desc id="d">Each of the 4 condition slots picks a signal (a pin, a flag, a bit of X or Y, a status bit), may invert it, and gives a true/false value to JMP and WAIT; WAIT can also wait for a change.</desc>
+<desc id="d">Four programmable condition slots (COND0..COND3) pick a signal, optionally invert it, and drive JMP and level WAIT. WAIT has three modes: until t, event (with optional until t or after t), and condition level (with optional until t). No edge-wait or DLYMUL.</desc>
 <style>
 .bg { fill: #ffffff; }
 text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2933; }
@@ -32,127 +32,147 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 .cell { fill: #ffffff; stroke: #b7791f; stroke-width: 1.3; }
 </style>
 <defs><marker id="data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-data"/></marker><marker id="datas" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-data"/></marker><marker id="ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-ctl"/></marker><marker id="ctls" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-ctl"/></marker><marker id="dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-dash"/></marker><marker id="dashs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-dash"/></marker></defs>
-<rect x="0" y="0" width="1240" height="800" rx="18" class="bg"/>
-<text x="40" y="36" class="group" text-anchor="start">4 slots (COND0 … COND3), each one test. The host sets them; a program can rewrite one.</text>
-<polygon points="300,70 330,84 330,296 300,310" class="sel"/>
-<text x="315.0" y="62" class="small" text-anchor="middle">what to test</text>
-<text x="290" y="86.0" class="d" text-anchor="end">pin n</text>
-<polyline points="292,82.0 299,82.0" class="ctl"/>
-<text x="290" y="116.85714285714286" class="d" text-anchor="end">pin in_base + n</text>
-<polyline points="292,112.85714285714286 299,112.85714285714286" class="ctl"/>
-<text x="290" y="147.71428571428572" class="d" text-anchor="end">IRQ flag n (own)</text>
-<polyline points="292,143.71428571428572 299,143.71428571428572" class="ctl"/>
-<text x="290" y="178.57142857142856" class="d" text-anchor="end">IRQ flag n (other machine)</text>
-<polyline points="292,174.57142857142856 299,174.57142857142856" class="ctl"/>
-<text x="290" y="209.42857142857144" class="d" text-anchor="end">bit n of X</text>
-<polyline points="292,205.42857142857144 299,205.42857142857144" class="ctl"/>
-<text x="290" y="240.28571428571428" class="d" text-anchor="end">bit n of Y</text>
-<polyline points="292,236.28571428571428 299,236.28571428571428" class="ctl"/>
-<text x="290" y="271.1428571428571" class="d" text-anchor="end">SM status bit n</text>
-<polyline points="292,267.1428571428571 299,267.1428571428571" class="ctl"/>
-<text x="290" y="302.0" class="d" text-anchor="end">PAU status bit n</text>
-<polyline points="292,298.0 299,298.0" class="ctl"/>
-<polyline points="330,190.0 398,190.0" class="data" marker-end="url(#data)"/>
-<rect x="400" y="155" width="120" height="70" rx="8" class="b"/>
-<text x="460.0" y="186.5" class="h" text-anchor="middle">Invert?</text>
-<text x="460.0" y="203.5" class="d" text-anchor="middle">true ↔ false</text>
-<polyline points="520,190 598,190" class="data" marker-end="url(#data)"/>
-<rect x="600" y="155" width="150" height="70" rx="8" class="b"/>
-<text x="675.0" y="186.5" class="h" text-anchor="middle">Value now</text>
-<text x="675.0" y="203.5" class="d" text-anchor="middle">true or false</text>
-<polyline points="750,175 848,175" class="data" marker-end="url(#data)"/>
-<text x="856" y="179" class="d" text-anchor="start">JMP: jump if true</text>
-<rect x="600" y="265" width="150" height="70" rx="8" class="b"/>
-<text x="675.0" y="296.5" class="h" text-anchor="middle">Value at the</text>
-<text x="675.0" y="313.5" class="d" text-anchor="middle">previous step</text>
-<polyline points="675,225 675,263" class="ctl" marker-end="url(#ctl)"/>
-<polyline points="750,300 800,300 800,210 848,210" class="data" marker-end="url(#data)"/>
-<text x="856" y="205" class="d" text-anchor="start">WAIT: until true or false,</text>
-<text x="856" y="222" class="d" text-anchor="start">or until it changes (an edge)</text>
-<rect x="860" y="270" width="340" height="80" rx="8" class="b"/>
-<text x="1030.0" y="298.0" class="h" text-anchor="middle">Timeout</text>
-<text x="1030.0" y="315.0" class="d" text-anchor="middle">a WAIT … timeout also ends after</text>
-<text x="1030.0" y="332.0" class="d" text-anchor="middle">TIMEOUT_VAL × DLYMUL steps; sets the timeout flag</text>
-<rect x="40" y="360" width="520" height="300" rx="8" class="b"/>
-<text x="300" y="390" class="h" text-anchor="middle">SM status bits (SM = state machine)</text>
-<text x="70" y="422" class="def" text-anchor="start">0</text>
-<text x="100" y="422" class="term" text-anchor="start">x_zero</text>
-<text x="220" y="422" class="def" text-anchor="start">X == 0</text>
-<text x="70" y="448" class="def" text-anchor="start">1</text>
-<text x="100" y="448" class="term" text-anchor="start">y_zero</text>
-<text x="220" y="448" class="def" text-anchor="start">Y == 0</text>
-<text x="70" y="474" class="def" text-anchor="start">2</text>
-<text x="100" y="474" class="term" text-anchor="start">x_eq_y</text>
-<text x="220" y="474" class="def" text-anchor="start">X == Y</text>
-<text x="70" y="500" class="def" text-anchor="start">3</text>
-<text x="100" y="500" class="term" text-anchor="start">timeout</text>
-<text x="220" y="500" class="def" text-anchor="start">a WAIT timed out</text>
-<text x="70" y="526" class="def" text-anchor="start">4</text>
-<text x="100" y="526" class="term" text-anchor="start">osr_empty</text>
-<text x="220" y="526" class="def" text-anchor="start">OSR used up</text>
-<text x="70" y="552" class="def" text-anchor="start">5</text>
-<text x="100" y="552" class="term" text-anchor="start">isr_full</text>
-<text x="220" y="552" class="def" text-anchor="start">ISR filled</text>
-<text x="70" y="578" class="def" text-anchor="start">6</text>
-<text x="100" y="578" class="term" text-anchor="start">tx_empty</text>
-<text x="220" y="578" class="def" text-anchor="start">TX FIFO empty</text>
-<text x="70" y="604" class="def" text-anchor="start">7</text>
-<text x="100" y="604" class="term" text-anchor="start">rx_full</text>
-<text x="220" y="604" class="def" text-anchor="start">RX FIFO full</text>
-<text x="70" y="630" class="def" text-anchor="start">8</text>
-<text x="100" y="630" class="term" text-anchor="start">pins_changed</text>
-<text x="220" y="630" class="def" text-anchor="start">an input pin changed</text>
-<rect x="600" y="360" width="600" height="300" rx="8" class="b"/>
-<text x="900" y="390" class="h" text-anchor="middle">PAU status bits</text>
-<text x="630" y="422" class="def" text-anchor="start">0</text>
-<text x="655" y="422" class="term" text-anchor="start">tx_idle</text>
-<text x="740" y="422" class="def" text-anchor="start">everything sent</text>
-<text x="630" y="448" class="def" text-anchor="start">1</text>
-<text x="655" y="448" class="term" text-anchor="start">rx_idle</text>
-<text x="740" y="448" class="def" text-anchor="start">line quiet</text>
-<text x="630" y="474" class="def" text-anchor="start">2</text>
-<text x="655" y="474" class="term" text-anchor="start">tx_ready</text>
-<text x="740" y="474" class="def" text-anchor="start">room in the TX queue</text>
-<text x="630" y="500" class="def" text-anchor="start">3</text>
-<text x="655" y="500" class="term" text-anchor="start">rx_ready</text>
-<text x="740" y="500" class="def" text-anchor="start">bits received</text>
-<text x="630" y="526" class="def" text-anchor="start">4</text>
-<text x="655" y="526" class="term" text-anchor="start">crc_ok</text>
-<text x="740" y="526" class="def" text-anchor="start">CRC correct</text>
-<text x="630" y="552" class="def" text-anchor="start">6</text>
-<text x="655" y="552" class="term" text-anchor="start">stuff_err</text>
-<text x="740" y="552" class="def" text-anchor="start">bad stuffing bit</text>
-<text x="905" y="422" class="def" text-anchor="start">7</text>
-<text x="935" y="422" class="term" text-anchor="start">overrun</text>
-<text x="1020" y="422" class="def" text-anchor="start">bits were lost</text>
-<text x="905" y="448" class="def" text-anchor="start">8</text>
-<text x="935" y="448" class="term" text-anchor="start">line_00</text>
-<text x="1020" y="448" class="def" text-anchor="start">both input pins low</text>
-<text x="905" y="474" class="def" text-anchor="start">9</text>
-<text x="935" y="474" class="term" text-anchor="start">line_01</text>
-<text x="1020" y="474" class="def" text-anchor="start">only in_base high</text>
-<text x="905" y="500" class="def" text-anchor="start">10</text>
-<text x="935" y="500" class="term" text-anchor="start">line_10</text>
-<text x="1020" y="500" class="def" text-anchor="start">only in_base + 1 high</text>
-<text x="905" y="526" class="def" text-anchor="start">11</text>
-<text x="935" y="526" class="term" text-anchor="start">line_11</text>
-<text x="1020" y="526" class="def" text-anchor="start">both input pins high</text>
-<text x="905" y="552" class="def" text-anchor="start">12</text>
-<text x="935" y="552" class="term" text-anchor="start">bit_err</text>
-<text x="1020" y="552" class="def" text-anchor="start">line ≠ bit sent</text>
-<text x="900" y="632" class="small" text-anchor="middle">5 and 13 … 15 read 0</text>
-<rect x="40" y="690" width="1160" height="100" rx="8" class="legend"/>
-<text x="56" y="714" class="group" text-anchor="start">Legend</text>
-<polyline points="130,710 164,710" class="data" marker-end="url(#data)"/>
-<text x="174" y="714" class="def" text-anchor="start">data</text>
-<polyline points="232.8,710 266.8,710" class="ctl" marker-end="url(#ctl)"/>
-<text x="276.8" y="714" class="def" text-anchor="start">control, settings</text>
-<polygon points="429.20000000000005,700 445.20000000000005,706 445.20000000000005,714 429.20000000000005,720" class="sel"/>
-<text x="453.20000000000005" y="714" class="def" text-anchor="start">selector: passes one input, chosen by the instruction</text>
-<text x="56.0" y="744" class="def"><tspan class="term">JMP / WAIT</tspan>  jump if true / pause until true</text>
-<text x="56.0" y="765" class="def"><tspan class="term">IRQ</tspan>  Interrupt ReQuest flag</text>
-<text x="432.0" y="744" class="def"><tspan class="term">SM</tspan>  state machine</text>
-<text x="432.0" y="765" class="def"><tspan class="term">PAU</tspan>  Protocol Acceleration Unit</text>
-<text x="808.0" y="744" class="def"><tspan class="term">in_base</tspan>  first input pin of this machine</text>
-<text x="808.0" y="765" class="def"><tspan class="term">CRC</tspan>  Cyclic Redundancy Check (a checksum)</text>
+<rect x="0" y="0" width="1240" height="805" rx="18" class="bg"/>
+<text x="40" y="36" class="group" text-anchor="start">4 slots (COND0 … COND3), 8 bits each (Inv, Src, Index). Host sets COND_CFG (copied on RESET); ALU rewrites COND live.</text>
+<polygon points="290,68 320,82 320,286 290,300" class="sel"/>
+<text x="305.0" y="60" class="small" text-anchor="middle">what to test</text>
+<text x="280" y="84.0" class="d" text-anchor="end">pin n (gpio_in, 0 … 15)</text>
+<polyline points="282,80.0 289,80.0" class="ctl"/>
+<text x="280" y="113.71428571428572" class="d" text-anchor="end">pin (in_base + n) mod 16</text>
+<polyline points="282,109.71428571428572 289,109.71428571428572" class="ctl"/>
+<text x="280" y="143.42857142857144" class="d" text-anchor="end">IRQ flag n (own, 0 … 7)</text>
+<polyline points="282,139.42857142857144 289,139.42857142857144" class="ctl"/>
+<text x="280" y="173.14285714285714" class="d" text-anchor="end">IRQ flag n (peer; 0 on 1-SM)</text>
+<polyline points="282,169.14285714285714 289,169.14285714285714" class="ctl"/>
+<text x="280" y="202.85714285714286" class="d" text-anchor="end">bit n of X (0 … 15)</text>
+<polyline points="282,198.85714285714286 289,198.85714285714286" class="ctl"/>
+<text x="280" y="232.57142857142858" class="d" text-anchor="end">bit n of Y (0 … 15)</text>
+<polyline points="282,228.57142857142858 289,228.57142857142858" class="ctl"/>
+<text x="280" y="262.2857142857143" class="d" text-anchor="end">SM status bit n (0 … 13)</text>
+<polyline points="282,258.2857142857143 289,258.2857142857143" class="ctl"/>
+<text x="280" y="292.0" class="d" text-anchor="end">PAU status bit n (0 … 12)</text>
+<polyline points="282,288.0 289,288.0" class="ctl"/>
+<polyline points="320,184.0 378,184.0" class="data" marker-end="url(#data)"/>
+<rect x="380" y="149" width="115" height="70" rx="8" class="b"/>
+<text x="437.5" y="172.0" class="h" text-anchor="middle">Invert?</text>
+<text x="437.5" y="189.0" class="d" text-anchor="middle">Inv = 1:</text>
+<text x="437.5" y="206.0" class="d" text-anchor="middle">true ↔ false</text>
+<polyline points="495,184 553,184" class="data" marker-end="url(#data)"/>
+<rect x="555" y="149" width="140" height="70" rx="8" class="b"/>
+<text x="625.0" y="172.0" class="h" text-anchor="middle">Condition</text>
+<text x="625.0" y="189.0" class="d" text-anchor="middle">COND0 … COND3</text>
+<text x="625.0" y="206.0" class="d" text-anchor="middle">true or false</text>
+<polyline points="695,166 725,166 725,102 758,102" class="data" marker-end="url(#data)"/>
+<rect x="760" y="70" width="440" height="64" rx="8" class="b"/>
+<text x="980.0" y="98.5" class="h" text-anchor="middle">JMP cond0 … cond3</text>
+<text x="980.0" y="115.5" class="d" text-anchor="middle">jump to 8-bit target (0 … 255) if true</text>
+<polyline points="695,202 758,202" class="data" marker-end="url(#data)"/>
+<rect x="760" y="152" width="440" height="162" rx="8" class="time"/>
+<text x="980" y="178" class="h" text-anchor="middle">WAIT: three modes  (no edge wait)</text>
+<text x="778" y="206" class="term" text-anchor="start">wait until t</text>
+<text x="978" y="206" class="def" text-anchor="start">stall until passed = 1</text>
+<text x="778" y="230" class="term" text-anchor="start">wait &lt;0|1&gt; cond [until t]</text>
+<text x="978" y="230" class="def" text-anchor="start">level wait; until t sets timeout</text>
+<text x="778" y="254" class="term" text-anchor="start">wait event &lt;a|b|any&gt;</text>
+<text x="978" y="254" class="def" text-anchor="start">pop oldest event → E, lvl, ch</text>
+<text x="792" y="278" class="def" text-anchor="start">after t: drop queued head(s) ≤ T first</text>
+<text x="792" y="299" class="def" text-anchor="start">until t: finish with timeout if passed = 1</text>
+<rect x="40" y="338" width="585" height="312" rx="8" class="b"/>
+<text x="332.5" y="368" class="h" text-anchor="middle">SM status bits (0 … 13)</text>
+<text x="58" y="400" class="def" text-anchor="start">0</text>
+<text x="86" y="400" class="term" text-anchor="start">x_zero</text>
+<text x="174" y="400" class="def" text-anchor="start">X == 0</text>
+<text x="58" y="430" class="def" text-anchor="start">1</text>
+<text x="86" y="430" class="term" text-anchor="start">y_zero</text>
+<text x="174" y="430" class="def" text-anchor="start">Y == 0</text>
+<text x="58" y="460" class="def" text-anchor="start">2</text>
+<text x="86" y="460" class="term" text-anchor="start">x_eq_y</text>
+<text x="174" y="460" class="def" text-anchor="start">X == Y</text>
+<text x="58" y="490" class="def" text-anchor="start">3</text>
+<text x="86" y="490" class="term" text-anchor="start">timeout</text>
+<text x="174" y="490" class="def" text-anchor="start">WAIT … until t</text>
+<text x="58" y="520" class="def" text-anchor="start">4</text>
+<text x="86" y="520" class="term" text-anchor="start">osr_empty</text>
+<text x="174" y="520" class="def" text-anchor="start">OSR ≥ pull thr</text>
+<text x="58" y="550" class="def" text-anchor="start">5</text>
+<text x="86" y="550" class="term" text-anchor="start">isr_full</text>
+<text x="174" y="550" class="def" text-anchor="start">ISR ≥ push thr</text>
+<text x="58" y="580" class="def" text-anchor="start">6</text>
+<text x="86" y="580" class="term" text-anchor="start">tx_empty</text>
+<text x="174" y="580" class="def" text-anchor="start">TX FIFO empty</text>
+<text x="330" y="400" class="def" text-anchor="start">7</text>
+<text x="360" y="400" class="term" text-anchor="start">rx_full</text>
+<text x="452" y="400" class="def" text-anchor="start">RX FIFO full</text>
+<text x="330" y="430" class="def" text-anchor="start">8</text>
+<text x="360" y="430" class="term" text-anchor="start">pins_chg</text>
+<text x="452" y="430" class="def" text-anchor="start">gpio_in changed</text>
+<text x="330" y="460" class="def" text-anchor="start">9</text>
+<text x="360" y="460" class="term" text-anchor="start">event_lvl</text>
+<text x="452" y="460" class="def" text-anchor="start">last event level</text>
+<text x="330" y="490" class="def" text-anchor="start">10</text>
+<text x="360" y="490" class="term" text-anchor="start">event_ch</text>
+<text x="452" y="490" class="def" text-anchor="start">event ch (0=A, 1=B)</text>
+<text x="330" y="520" class="def" text-anchor="start">11</text>
+<text x="360" y="520" class="term" text-anchor="start">late</text>
+<text x="452" y="520" class="def" text-anchor="start">missed deadline*</text>
+<text x="330" y="550" class="def" text-anchor="start">12</text>
+<text x="360" y="550" class="term" text-anchor="start">overrun</text>
+<text x="452" y="550" class="def" text-anchor="start">event dropped*</text>
+<text x="330" y="580" class="def" text-anchor="start">13</text>
+<text x="360" y="580" class="term" text-anchor="start">passed</text>
+<text x="452" y="580" class="def" text-anchor="start">now ≥ T (sticky)</text>
+<text x="332.5" y="628" class="small" text-anchor="middle">* sticky until CTRL.RESET  ·  bits 14 … 15 read 0</text>
+<rect x="645" y="338" width="555" height="312" rx="8" class="b"/>
+<text x="922.5" y="368" class="h" text-anchor="middle">PAU status bits (0 … 12)</text>
+<text x="663" y="400" class="def" text-anchor="start">0</text>
+<text x="688" y="400" class="term" text-anchor="start">tx_idle</text>
+<text x="768" y="400" class="def" text-anchor="start">TX done, released</text>
+<text x="663" y="430" class="def" text-anchor="start">1</text>
+<text x="688" y="430" class="term" text-anchor="start">rx_idle</text>
+<text x="768" y="430" class="def" text-anchor="start">no ch A for 4H</text>
+<text x="663" y="460" class="def" text-anchor="start">2</text>
+<text x="688" y="460" class="term" text-anchor="start">tx_ready</text>
+<text x="768" y="460" class="def" text-anchor="start">TX queue empty</text>
+<text x="663" y="490" class="def" text-anchor="start">3</text>
+<text x="688" y="490" class="term" text-anchor="start">rx_ready</text>
+<text x="768" y="490" class="def" text-anchor="start">RX queue non-empty</text>
+<text x="663" y="520" class="def" text-anchor="start">4</text>
+<text x="688" y="520" class="term" text-anchor="start">crc_ok</text>
+<text x="768" y="520" class="def" text-anchor="start">CRC == CRC_RES</text>
+<text x="663" y="550" class="def" text-anchor="start">6</text>
+<text x="688" y="550" class="term" text-anchor="start">stuff_err</text>
+<text x="768" y="550" class="def" text-anchor="start">bad stuff bit*</text>
+<text x="924" y="400" class="def" text-anchor="start">7</text>
+<text x="954" y="400" class="term" text-anchor="start">overrun</text>
+<text x="1030" y="400" class="def" text-anchor="start">RX bit lost*</text>
+<text x="924" y="430" class="def" text-anchor="start">8</text>
+<text x="954" y="430" class="term" text-anchor="start">line_00</text>
+<text x="1030" y="430" class="def" text-anchor="start">in+1, in = 0, 0</text>
+<text x="924" y="460" class="def" text-anchor="start">9</text>
+<text x="954" y="460" class="term" text-anchor="start">line_01</text>
+<text x="1030" y="460" class="def" text-anchor="start">in+1, in = 0, 1</text>
+<text x="924" y="490" class="def" text-anchor="start">10</text>
+<text x="954" y="490" class="term" text-anchor="start">line_10</text>
+<text x="1030" y="490" class="def" text-anchor="start">in+1, in = 1, 0</text>
+<text x="924" y="520" class="def" text-anchor="start">11</text>
+<text x="954" y="520" class="term" text-anchor="start">line_11</text>
+<text x="1030" y="520" class="def" text-anchor="start">in+1, in = 1, 1</text>
+<text x="924" y="550" class="def" text-anchor="start">12</text>
+<text x="954" y="550" class="term" text-anchor="start">bit_err</text>
+<text x="1030" y="550" class="def" text-anchor="start">monitor diff*</text>
+<text x="922.5" y="628" class="small" text-anchor="middle">* sticky  ·  bits 5 and 13 … 15 read 0</text>
+<rect x="40" y="676" width="1160" height="100" rx="8" class="legend"/>
+<text x="56" y="700" class="group" text-anchor="start">Legend</text>
+<polyline points="130,696 164,696" class="data" marker-end="url(#data)"/>
+<text x="174" y="700" class="def" text-anchor="start">data</text>
+<polyline points="232.8,696 266.8,696" class="ctl" marker-end="url(#ctl)"/>
+<text x="276.8" y="700" class="def" text-anchor="start">control, settings</text>
+<polygon points="429.20000000000005,686 445.20000000000005,692 445.20000000000005,700 429.20000000000005,706" class="sel"/>
+<text x="453.20000000000005" y="700" class="def" text-anchor="start">selector: passes one input, chosen by the instruction</text>
+<text x="56.0" y="730" class="def"><tspan class="term">JMP / WAIT</tspan>  jump if true / stall until ready</text>
+<text x="56.0" y="751" class="def"><tspan class="term">T / E</tspan>  time cursor / last event instant</text>
+<text x="432.0" y="730" class="def"><tspan class="term">passed</tspan>  sticky flag: now ≥ T</text>
+<text x="432.0" y="751" class="def"><tspan class="term">IRQ</tspan>  Interrupt ReQuest flag</text>
+<text x="808.0" y="730" class="def"><tspan class="term">in_base</tspan>  first input pin of this SM</text>
+<text x="808.0" y="751" class="def"><tspan class="term">CRC</tspan>  Cyclic Redundancy Check</text>
 </svg>
