@@ -88,7 +88,7 @@ module ticksplitter #(
     // ------------------------------------------------------------------ chip state
     reg  [15:0] sync1, gpio_in;            // 2-flip-flop input synchronizer
     reg  [15:0] latch_out, latch_dir, od_mask, inv_mask;
-    reg  [15:0] pau_m, pau_v;              // the PAUs' drive over the latch, since the last edge
+    reg  [15:0] pad_q;                     // each pin's value (PIN_INV applied), from one flip-flop
     reg  [3:0]  en, stepping;
     reg  [23:0] now;                       // chip time in clocks
     reg  [23:0] now_n;                     // now + 1
@@ -319,8 +319,11 @@ module ticksplitter #(
                 end
     end
 
-    wire [15:0] pins = (latch_out & ~pau_m) | (pau_v & pau_m);
-    assign pad_val = pins ^ inv_mask;
+    // a pin that can clock a device comes from one flip-flop, not from the latch, the PAU's
+    // override and PIN_INV changing in the same clock (a PAU releasing a pin at 1 glitched it
+    // low): the register takes them as the next clock has them
+    wire [15:0] inv_d  = h_wr & h_reg == A_PIN_INV ? h_wdata : inv_mask;
+    assign pad_val = pad_q;
     assign pad_dir = latch_dir;
     assign pad_od  = od_mask & PADS_BIDIR;
     localparam [15:0] PADS_ONLY = PADS_OUT & ~PADS_BIDIR;
@@ -482,7 +485,7 @@ module ticksplitter #(
     always @(posedge clk) begin
         if (!rst_n) begin
             {sync1, gpio_in} <= 32'd0;
-            {latch_out, latch_dir, od_mask, inv_mask, pau_m, pau_v} <= 96'd0;
+            {latch_out, latch_dir, od_mask, inv_mask, pad_q} <= 80'd0;
             {en, stepping, run4} <= 12'd0;
             {im_rd_v, im_rd_sm} <= 3'd0;
             now <= 24'd0;  now_n <= 24'd1;  now_hi <= 16'd0;  raw <= 1'b0;
@@ -496,8 +499,7 @@ module ticksplitter #(
             gpio_in <= sync1;
             latch_out <= lo_d;
             latch_dir <= ld_d;
-            pau_m <= pm_d;
-            pau_v <= pv_d;
+            pad_q <= ((lo_d & ~pm_d) | (pv_d & pm_d)) ^ inv_d;
             pl_n <= pl_n_d;
             now <= now_n;
             now_n <= now_n + 24'd1;
