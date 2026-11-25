@@ -212,8 +212,12 @@ module ts_sm (
                         : tm_op & (instr[12:10] == 3'd2 | instr[12:10] == 3'd4) ? now_t : t_cur;
     wire        add_sub = tm_op & instr[12:10] == 3'd1;
     wire [31:0] t_sum   = add_cs(add_a, {1'b0, delta} ^ {32{add_sub}}, add_sub);
-    wire [31:0] cand_t  = {1'b0, delta} - d_tn;                  // time at least: cand - T
-    wire        cand_af = ~cand_t[31] & (cand_t != 32'd0);
+    // time at least (used only when passed_e = 0, so 0 < d_tn < 2^31): delta > d_tn[30:0]
+    wire [3:0]  c_gt    = {delta[30:24] > d_tn[30:24], delta[23:16] > d_tn[23:16],
+                           delta[15:8]  > d_tn[15:8],  delta[7:0]   > d_tn[7:0]};
+    wire [3:1]  c_eq    = {delta[30:24] == d_tn[30:24], delta[23:16] == d_tn[23:16],
+                           delta[15:8]  == d_tn[15:8]};
+    wire        cand_af = c_gt[3] | (c_eq[3] & (c_gt[2] | (c_eq[2] & (c_gt[1] | (c_eq[1] & c_gt[0])))));
     // measure: (now - T) >> U or (E - T) >> U, saturated: 0 when negative, 0xFFFF when it does
     // not fit. Its own subtractor (on the shared adder it was the critical path); the shift is
     // mux stages (see delta).
@@ -438,38 +442,28 @@ module ts_sm (
     wire        ph_stall = run & stalled & ~retry;
     wire        ph_exec  = run & (~stalled | retry);
 
-    // WAIT event: `after t` drops the queued events at or before T, then the oldest is taken.
-    // What the instruction can choose is found from the registers alone: the events `after t`
-    // would drop (dr_a, dr_b), and whether B's head comes first with and without the drops.
-    wire [1:0] w_ch  = instr[9:8];
-    wire       w_aft = instr[7];
-    reg  [2:0] dr_a, dr_b;
-    reg        go_a, go_b;
+    // WAIT event: `after t` drops each watched channel's head if its instant is at or before T,
+    // and in a clock that drops one no event is taken. Comparisons are computed from registers
+    // alone and selected by the instruction late.
+    wire [1:0]  w_ch    = instr[9:8];
+    wire        w_aft   = instr[7];
     /* verilator lint_off UNUSEDSIGNAL */
-    reg [31:0] dt_a, dt_b;
+    wire [31:0] dt_a    = t_cur - ea_t[0];            // T at or after A's head: bit 31 clear
+    wire [31:0] dt_b    = t_cur - eb_t[0];            // T at or after B's head: bit 31 clear
     /* verilator lint_on UNUSEDSIGNAL */
-    always @(*) begin
-        dr_a = 3'd0;  dr_b = 3'd0;  go_a = 1'b1;  go_b = 1'b1;
-        for (i = 0; i < 4; i = i + 1) begin
-            dt_a = t_cur - ea_t[i];      // T at or after the event: bit 31 clear
-            dt_b = t_cur - eb_t[i];
-            if (go_a & (i < ea_n) & ~dt_a[31]) dr_a = i[2:0] + 3'd1; else go_a = 1'b0;
-            if (go_b & (i < eb_n) & ~dt_b[31]) dr_b = i[2:0] + 3'd1; else go_b = 1'b0;
-        end
-    end
-    wire [31:0] d_ab0 = ea_t[0] - eb_t[0];
-    wire [31:0] d_ab1 = ea_t[dr_a[1:0]] - eb_t[dr_b[1:0]];
-    wire        bef0  = ~d_ab0[31] & (d_ab0 != 32'd0);         // B's head before A's
-    wire        bef1  = ~d_ab1[31] & (d_ab1 != 32'd0);         // and after the drops
-    wire [2:0]  da    = w_aft & w_ch != 2'd1 ? dr_a : 3'd0;    // events dropped by after t
-    wire [2:0]  db    = w_aft & w_ch != 2'd0 ? dr_b : 3'd0;
-    wire [2:0]  ra    = ea_n - da;       // left after the drops
-    wire [2:0]  rb    = eb_n - db;
-    wire [31:0] ha_t  = ea_t[da[1:0]];   // their heads
-    wire [31:0] hb_t  = eb_t[db[1:0]];
-    wire        b_bef = w_aft ? bef1 : bef0;                   // both channels: drops on both
-    wire        take_b = (w_ch == 2'd1 | (w_ch == 2'd2 & (ra == 3'd0 | b_bef))) & rb != 3'd0;
-    wire        take_a = ~take_b & w_ch != 2'd1 & ra != 3'd0;
+    wire        has_a   = ea_n != 3'd0;
+    wire        has_b   = eb_n != 3'd0;
+    wire        st_a    = has_a & ~dt_a[31];          // A's head is at or before T
+    wire        st_b    = has_b & ~dt_b[31];          // B's head is at or before T
+    wire [31:0] d_ab    = ea_t[0] - eb_t[0];
+    wire        b_bef   = ~d_ab[31] & (d_ab != 32'd0); // B's head strictly before A's
+    wire        b_wins  = (~has_a | b_bef) & has_b;
+    wire        drop_a  = w_aft & w_ch != 2'd1 & st_a;
+    wire        drop_b  = w_aft & w_ch != 2'd0 & st_b;
+    wire        w_drop  = drop_a | drop_b;
+    wire        sel_b   = (w_ch == 2'd1 & has_b) | (w_ch == 2'd2 & b_wins);
+    wire        take_b  = ~w_drop & sel_b;
+    wire        take_a  = ~w_drop & ~sel_b & w_ch != 2'd1 & has_a;
 
     // ================================================================== next state
     reg  [7:0]  pc_d;
@@ -487,7 +481,7 @@ module ts_sm (
     reg         wr_t, wr_l;              // a timed write issues (latch wr_l)
     reg  [15:0] wr_m, wr_v;
     reg         flush_q;
-    reg  [2:0]  pop_a, pop_b;            // events consumed by the instruction (drops + take)
+    reg         pop_a, pop_b;            // head consumed by the instruction (drop or take)
     reg         clr_a, clr_b;
 
     wire        irq_sel  = instr[3] ? peer_irq[instr[2:0]] : irq[instr[2:0]];
@@ -507,7 +501,7 @@ module ts_sm (
         {wo_m, wo_v, wd_m, wd_v} = 64'd0;
         {qw, qw_f, qw_l, wr_t, wr_l, flush_q} = 6'd0;
         qw_m = 16'd0;  qw_v = 16'd0;  wr_m = 16'd0;  wr_v = 16'd0;
-        pop_a = 3'd0;  pop_b = 3'd0;  clr_a = 1'b0;  clr_b = 1'b0;
+        pop_a = 1'b0;  pop_b = 1'b0;  clr_a = 1'b0;  clr_b = 1'b0;
         tx_pop = 1'b0;  rx_push = 1'b0;  rx_data = isr;  peer_we = 1'b0;
         {p_ctl_we, p_tx_push, p_rx_take, p_crc_reset, p_append, p_abort, p_feed} = 7'd0;
         p_feed_bit = isr[feed_idx];
@@ -516,12 +510,11 @@ module ts_sm (
 
         if (ph_stall) begin
             if (w_event) begin
-                pop_a = da;  pop_b = db;
+                pop_a = drop_a | take_a;  pop_b = drop_b | take_b;
                 if (take_a | take_b) begin
-                    pop_a = da + {2'd0, take_a};  pop_b = db + {2'd0, take_b};
-                    e_d = take_b ? hb_t : ha_t;
-                    ev_level_d = take_b ? eb_l[db[1:0]] : ea_l[da[1:0]];
-                    ev_chan_d = take_b;
+                    e_d = sel_b ? eb_t[0] : ea_t[0];
+                    ev_level_d = sel_b ? eb_l[0] : ea_l[0];
+                    ev_chan_d = sel_b;
                     done = 1'b1;
                 end else if (instr[12] & passed_e) begin
                     tmo_flag_d = 1'b1;
@@ -660,12 +653,11 @@ module ts_sm (
                 if (~passed_e) retry_d = 1'b1;
             end else if (w_event) begin
                 if (instr[12]) tmo_flag_d = 1'b0;
-                pop_a = da;  pop_b = db;
+                pop_a = drop_a | take_a;  pop_b = drop_b | take_b;
                 if (take_a | take_b) begin
-                    pop_a = da + {2'd0, take_a};  pop_b = db + {2'd0, take_b};
-                    e_d = take_b ? hb_t : ha_t;
-                    ev_level_d = take_b ? eb_l[db[1:0]] : ea_l[da[1:0]];
-                    ev_chan_d = take_b;
+                    e_d = sel_b ? eb_t[0] : ea_t[0];
+                    ev_level_d = sel_b ? eb_l[0] : ea_l[0];
+                    ev_chan_d = sel_b;
                 end else if (instr[12] & passed_e) begin
                     tmo_flag_d = 1'b1;
                 end else begin
@@ -938,14 +930,14 @@ module ts_sm (
     wire [1:0] q_last = q_n[1:0] - 2'd1;
     wire [23:0] q_tail = q_t[q_last][31:8];        // the last entry's clock (kept when q_keep != 0)
 
-    // the event queues after this clock: the instruction's pops (or FLUSH), then the events due
+    // the event queues after this clock: at most one pop (or FLUSH), then the events due
     // next clock (dropped while the PAU uses the channel; full: overrun)
-    wire [2:0] a_keep = clr_a ? 3'd0 : ea_n - pop_a;
-    wire [2:0] b_keep = clr_b ? 3'd0 : eb_n - pop_b;
-    wire [2:0] a_base = (reset | ~run) ? (reset ? 3'd0 : ea_n) : a_keep;
-    wire [2:0] b_base = (reset | ~run) ? (reset ? 3'd0 : eb_n) : b_keep;
-    wire [2:0] a_off  = (reset | ~run) ? 3'd0 : pop_a;
-    wire [2:0] b_off  = (reset | ~run) ? 3'd0 : pop_b;
+    wire [2:0] a_keep = clr_a ? 3'd0 : ea_n - {2'd0, pop_a};
+    wire [2:0] b_keep = clr_b ? 3'd0 : eb_n - {2'd0, pop_b};
+    wire [2:0] a_base = reset ? 3'd0 : run ? a_keep : ea_n;
+    wire [2:0] b_base = reset ? 3'd0 : run ? b_keep : eb_n;
+    wire       a_sh   = ~reset & run & pop_a;
+    wire       b_sh   = ~reset & run & pop_b;
     wire       a_in0  = rcv & ev_v[0] & ~uses_a, a_in1 = rcv & ev_v[1] & ~uses_a;
     wire       b_in0  = rcv & ev_v[2] & ~uses_b, b_in1 = rcv & ev_v[3] & ~uses_b;
     wire [2:0] a_n1   = a_base + {2'd0, a_in0 & a_base != 3'd4};
@@ -1064,10 +1056,10 @@ module ts_sm (
         if (!rst_n) begin
             ea_n <= 3'd0;  eb_n <= 3'd0;
         end else begin
-            for (j = 0; j < 4; j = j + 1) begin
-                if (j + {29'd0, a_off} < 4) begin ea_t[j] <= ea_t[j + {29'd0, a_off}];  ea_l[j] <= ea_l[j + {29'd0, a_off}]; end
-                if (j + {29'd0, b_off} < 4) begin eb_t[j] <= eb_t[j + {29'd0, b_off}];  eb_l[j] <= eb_l[j + {29'd0, b_off}]; end
-            end
+            if (a_sh)
+                for (j = 0; j < 3; j = j + 1) begin ea_t[j] <= ea_t[j + 1];  ea_l[j] <= ea_l[j + 1]; end
+            if (b_sh)
+                for (j = 0; j < 3; j = j + 1) begin eb_t[j] <= eb_t[j + 1];  eb_l[j] <= eb_l[j + 1]; end
             if (a_in0 & a_base != 3'd4) begin ea_t[a_base[1:0]] <= ev_t0;  ea_l[a_base[1:0]] <= ev_l[0]; end
             if (a_in1 & a_n1 != 3'd4)   begin ea_t[a_n1[1:0]] <= ev_t1;    ea_l[a_n1[1:0]] <= ev_l[1]; end
             if (b_in0 & b_base != 3'd4) begin eb_t[b_base[1:0]] <= ev_t2;  eb_l[b_base[1:0]] <= ev_l[2]; end

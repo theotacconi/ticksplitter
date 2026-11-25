@@ -1051,11 +1051,34 @@ class Events(unittest.TestCase):
         run(sm, 1)
         self.assertEqual((sm.E, sm.event_level, sm.event_channel), (500, 1, 0))
 
-        # after t discards events <= T
+        # after t discards one stale head (<= T) per clock, stalling whenever a head drops
         sm = sm_of("time now + 500\nwait event a after t" + HALT)
         sm.ev_a.extend([(100, 1), (500, 0), (501, 1)])
-        run(sm, 2)
-        self.assertEqual((sm.E, sm.event_level, len(sm.ev_a)), (501, 1, 0))
+        run(sm, 3)                                                   # time + 2 drop clocks (100, 500)
+        self.assertEqual((sm.pc, sm.stalled, len(sm.ev_a)), (1, True, 1))
+        run(sm, 1)                                                   # takes (501, 1)
+        self.assertEqual((sm.pc, sm.stalled, sm.E, sm.event_level, len(sm.ev_a)), (2, False, 501, 1, 0))
+
+        # any + after t: B's stale head hides an earlier fresh B event while A's head is fresh ->
+        # clock 1 drops B's stale head and stalls (does not take A); clock 2 takes B's earlier event
+        sm = sm_of("time now + 500\nwait event any after t" + HALT)
+        sm.ev_a.append((600, 1))
+        sm.ev_b.extend([(400, 0), (550, 1)])
+        run(sm, 2)                                                   # time + drop B's stale head (400)
+        self.assertEqual((sm.pc, sm.stalled, list(sm.ev_a), list(sm.ev_b)), (1, True, [(600, 1)], [(550, 1)]))
+        run(sm, 1)                                                   # takes B's earlier fresh event (550)
+        self.assertEqual((sm.pc, sm.stalled, sm.E, sm.event_level, sm.event_channel,
+                          list(sm.ev_a), list(sm.ev_b)),
+                         (2, False, 550, 1, 1, [(600, 1)], []))
+
+        # any + after t: both stale heads drop in one clock
+        sm = sm_of("time now + 500\nwait event any after t" + HALT)
+        sm.ev_a.extend([(450, 0), (600, 1)])
+        sm.ev_b.extend([(400, 1), (550, 0)])
+        run(sm, 2)                                                   # time + drop both heads in 1 clock
+        self.assertEqual((sm.pc, sm.stalled, list(sm.ev_a), list(sm.ev_b)), (1, True, [(600, 1)], [(550, 0)]))
+        run(sm, 1)
+        self.assertEqual((sm.pc, sm.stalled, sm.E, sm.event_level, sm.event_channel), (2, False, 550, 0, 1))
 
         # until t timeout leaves E/level/channel unchanged
         sm = sm_of(".unit 8\ntime now + 2\nwait event a until t" + HALT)

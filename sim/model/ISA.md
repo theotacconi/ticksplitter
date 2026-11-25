@@ -237,9 +237,10 @@ Three kinds selected by `Kind [11:10]` (`11` reserved: NOP). Bit `[12]` is `U` (
     `11` reserved (NOP).
   - When `U = 1` (`until t`), the timeout flag (SM status 3) is cleared on the first clock the
     WAIT issues.
-  - When `After = 1` (`after t`), on every clock the WAIT evaluates, all queued events on the
-    watched channel(s) whose instant is at or before `T` are popped and discarded before checking
-    for an event.
+  - When `After = 1` (`after t`), on every clock the WAIT evaluates, each watched channel's head
+    whose instant is at or before `T` is popped and discarded, and in a clock that drops one the
+    WAIT takes no event (so a WAIT behind `k` stale events takes `k` more clocks; with `any`, both
+    heads may drop in one clock).
   - If an event is available on the watched channel(s), the oldest eligible event is popped (for
     `any`: the head of A or B with the earlier instant, A on a tie): `E` = its instant, SM status 9
     (event level) = its level, SM status 10 (event channel) = `0` for A, `1` for B, and the WAIT

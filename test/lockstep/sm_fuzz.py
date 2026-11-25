@@ -132,14 +132,11 @@ def timed_loop(rng: random.Random, pau: bool) -> list[int]:
             time_(rng.choice([0, 0, 1, 2, 3, 4]), lead()) if k < .64 else
             1 << 13 | 2 << 10 | rng.choice([2, 2, 3]) if k < .7 else    # T = now + X / Y
             5 << 13 if k < .75 else                                 # WAIT until t
-            5 << 13 | 1 << 10 | rng.randrange(3) << 8 | (rng.random() < .3) << 7
-            | (rng.random() < .3) << 12 if k < .82 else             # WAIT event
+            5 << 13 | 1 << 10 | rng.randrange(3) << 8 | rng.choice([0, 0x80, 0x80, 0x1000])
+            if k < .82 else                                         # WAIT event
             1 << 13 | 6 << 10 | rng.randrange(2) << 7 | rng.randrange(2) << 3 if k < .86 else
             0xC080 | rng.randrange(1, 8) if k < .88 else            # FLUSH
             random_word(rng, pau))
-    for i, w in enumerate(body):                    # WAIT event with @t (u) and after t: no
-        if w >> 13 == 5 and w >> 12 & 1 and w >> 7 & 1:
-            body[i] = w & ~0x80
     return body
 
 
@@ -281,23 +278,36 @@ class Bench:
 
 
 def random_events(rng: random.Random, now: int, paired: bool = False,
-                  pau: bool = False) -> list[tuple[int, int] | None]:
+                  pau: bool = False, t_cur: int | None = None) -> list[tuple[int, int] | None]:
     """Events due at the clock after `now` (ticks): per channel none, one or two, in time order,
     from the halves ISA.md's latency rule delivers then; now and then far from them. paired: B
-    mostly has events when A has, often at the same instants (the A/B order's ties)."""
+    mostly has events when A has, often at the same instants (the A/B order's ties) or clustered
+    around T so both channels hold stale (<= T) and fresh (> T) heads for `wait event any after t`."""
     evs: list[tuple[int, int] | None] = []
+    near_t = paired and not pau and t_cur is not None and rng.random() < .5
     for ch in range(2):
-        a = rng.random() < .04 if not (paired and ch) else evs[0] is not None and rng.random() < .8
-        b = rng.random() < .3 * a and not (pau and ch == 1)
+        if paired and not pau:
+            a = (rng.random() < .3 if ch == 0
+                 else (evs[0] is not None and rng.random() < .85) or rng.random() < .15)
+            b = rng.random() < .5 * a
+        else:
+            a = rng.random() < .04 if not (paired and ch) else evs[0] is not None and rng.random() < .8
+            b = rng.random() < .3 * a and not (pau and ch == 1)
         lv0 = rng.randrange(2)
+        t_prev = None
         for k, on in enumerate((a, b)):
             close = now - 256 + 128 * k
-            t = (close - rng.randrange(129) if (pau or rng.random() < .9) else rng.randrange(1 << 32))
+            if near_t:
+                off = rng.choice([-100, -1, 0, 1, 2, 50])
+                t = (t_cur + off) if t_prev is None else (t_prev + rng.choice([0, 1, 2, 50]))
+                t_prev = t
+            else:
+                t = (close - rng.randrange(129) if (pau or rng.random() < .9) else rng.randrange(1 << 32))
             lv = (lv0 ^ k) if pau else rng.randrange(2)
             evs.append((t & 0xFFFFFFFF, lv) if on else None)
         if evs[-2] is None and evs[-1] is not None:      # one event: in slot 0
             evs[-2], evs[-1] = evs[-1], None
-    if evs[0] and evs[2] and rng.random() < (.8 if paired else .3):   # A and B at one instant
+    if evs[0] and evs[2] and rng.random() < (.4 if paired else .3):   # A and B at one instant
         evs[2] = (evs[0][0], evs[2][1])
     return evs
 
@@ -338,7 +348,7 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
     b = Bench(net, sm, irq_mask)
     c = b.c
     regs = [a for a in [*range(1, 32), *range(0x30, 0x3C)] if a != FIFO_LEVEL]
-    paired = rng.random() < .3
+    paired = rng.random() < .4
     loop_a = pau and rng.random() < .8
     pending_a: list[tuple[int, int]] = []
     pending_b: list[tuple[int, int]] = []
@@ -372,7 +382,7 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
                 if nxt[2 * ch] is None and nxt[2 * ch + 1] is not None:
                     nxt[2 * ch], nxt[2 * ch + 1] = nxt[2 * ch + 1], None
         else:
-            nxt = random_events(rng, sm.now, paired, pau)
+            nxt = random_events(rng, sm.now, paired, pau, sm.T)
         b.inputs()
         b.events(nxt)
         irq_w = rng.randrange(1 << 16) if rng.random() < .03 else None

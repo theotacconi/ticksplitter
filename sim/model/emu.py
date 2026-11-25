@@ -1404,29 +1404,29 @@ class StateMachine:
 
     def _eval_wait_event(self, ch: int, u: int, after_t: int) -> bool:
         """Evaluate wait event; returns True if completed, False if stalled."""
+        avail_a = ch in (0, 2) and bool(self.ev_a)
+        avail_b = ch in (1, 2) and bool(self.ev_b)
         if after_t:
-            if ch in (0, 2):
-                while self.ev_a and at_or_after(self.T, self.ev_a[0][0]):
-                    self.ev_a.popleft()
-            if ch in (1, 2):
-                while self.ev_b and at_or_after(self.T, self.ev_b[0][0]):
-                    self.ev_b.popleft()
+            dropped = False
+            if avail_a and at_or_after(self.T, self.ev_a[0][0]):
+                self.ev_a.popleft()
+                dropped = True
+            if avail_b and at_or_after(self.T, self.ev_b[0][0]):
+                self.ev_b.popleft()
+                dropped = True
+            if dropped:
+                return False
         ev: tuple[int, int] | None = None
         got_ch = 0
-        if ch == 0 and self.ev_a:
-            ev, got_ch = self.ev_a.popleft(), 0
-        elif ch == 1 and self.ev_b:
-            ev, got_ch = self.ev_b.popleft(), 1
-        elif ch == 2:
-            if self.ev_a and self.ev_b:
-                if before(self.ev_b[0][0], self.ev_a[0][0]):
-                    ev, got_ch = self.ev_b.popleft(), 1
-                else:
-                    ev, got_ch = self.ev_a.popleft(), 0
-            elif self.ev_a:
-                ev, got_ch = self.ev_a.popleft(), 0
-            elif self.ev_b:
+        if avail_a and avail_b:
+            if before(self.ev_b[0][0], self.ev_a[0][0]):
                 ev, got_ch = self.ev_b.popleft(), 1
+            else:
+                ev, got_ch = self.ev_a.popleft(), 0
+        elif avail_a:
+            ev, got_ch = self.ev_a.popleft(), 0
+        elif avail_b:
+            ev, got_ch = self.ev_b.popleft(), 1
         if ev is not None:
             self.E, self.event_level = ev
             self.event_channel = got_ch
