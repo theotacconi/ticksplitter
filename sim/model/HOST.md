@@ -109,7 +109,7 @@ Bits outside the fields above read 0.
 | `0x23` | `PINS_OE` | R | `0xFC00` | output enables of the output pads (`1` on output-only pads, `0` on bidirectional at reset) |
 | `0x24` | `PINS_IN` | R | - | `gpio_in`, bit = pin (reflects synchronized pad levels) |
 | `0x25` | `IRQ_SUM` | R | `0x0000` | bit `i`: SM `i` requests `HOST_IRQ` (its `IRQ_MASK`) |
-| `0x26` | `ID` | R | `0x1154` | `[15:12]` ISA version (`1`), `[11:8]` number of SMs (`1` on the Tiny Tapeout chip, `2` on the FPGA), `[7:0]` `0x54` (`'T'`) |
+| `0x26` | `ID` | R | `0x1154` | `[15:12]` ISA version (`1`), `[11:8]` number of SMs (`1` on the Tiny Tapeout chip and the FPGA build), `[7:0]` `0x54` (`'T'`) |
 | `0x27` | `PADS_OUT` | R | `0xFCFF` | pins with an output pad |
 | `0x28` | `PADS_IN` | R | `0xF8FF` | pins with an input pad |
 | `0x29` | `PADS_BIDIR` | R | `0x00FF` | pins whose output and input pads are one bidirectional line |
