@@ -1,8 +1,8 @@
 project:
-  title:        "openPIO"
+  title:        "Ticksplitter"
   author:       "Matteo Tacconi"
   discord:      ""
-  description:  "Programmable I/O co-processor: two state machines for serial protocols, with a protocol acceleration unit"
+  description:  "Serial protocol co-processor where time is data: edges placed and measured to 1/256 of a clock"
   language:     "Verilog"
   clock_hz:     50000000
 
