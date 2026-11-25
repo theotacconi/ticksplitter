@@ -25,10 +25,7 @@ from pathlib import Path
 
 POINT = re.compile(r"^C '(.*)' (\d+)$")
 SRC = Path(__file__).resolve().parents[2] / "src"
-UNREACHABLE = {                             # (file, text on the point's line): why
-    ("openpio.v", "hsm = N_SM == 2"): "N_SM is 2, a constant",
-    ("openpio_sm.v", "else if (op == OP_SET)"): "every other opcode is decoded before it",
-}
+UNREACHABLE: dict[tuple[str, str], str] = {}   # (file, text on the point's line): why
 
 
 def unreachable(f: str, line: int) -> str | None:
@@ -43,7 +40,7 @@ def unreachable(f: str, line: int) -> str | None:
 def points(directory: Path) -> dict[tuple, tuple[dict, int]]:
     """Every coverage point of the RTL in the .dat files, its counts summed over them: a point
     is a place in a source file, whichever bench's top it was reached under (the chip's
-    `openpio` in chip_lockstep.py, `top_tb` in top_lockstep.py)."""
+    `ticksplitter` in chip_lockstep.py, `top_tb` in top_lockstep.py)."""
     out: dict[tuple, tuple[dict, int]] = {}
     for dat in sorted(directory.glob("*.dat")):
         for line in dat.read_text(errors="replace").splitlines():

@@ -2,7 +2,7 @@
 // the system clock through 2-flip-flop synchronizers (SCLK high and low for 3 clocks or more).
 //
 // A transaction: CS_N falls, a 16-bit header, data words, CS_N rises. Each data word is one host
-// access of the chip core (openpio.v), made in the clock its last bit is seen (a write: the word
+// access of the chip core (ticksplitter.v), made in the clock its last bit is seen (a write: the word
 // just in) or, for a read, when the word before it ends: its MSB must be on MISO before the
 // master clocks the word. RX_POP reads only its Addr words (0 = 64): a read made for a word the
 // master never clocks then has no side effect. MISO comes from a flip-flop: the read word (an
@@ -20,7 +20,7 @@ module spi (
     input  wire        cs_n,
     output wire        miso,
 
-    output reg         h_valid,       // a host access this clock (openpio.v)
+    output reg         h_valid,       // a host access this clock (ticksplitter.v)
     output reg  [2:0]  h_op,
     output reg  [1:0]  h_sm,
     output reg  [7:0]  h_addr,        // a register (bits 5:0), or an IMEM word

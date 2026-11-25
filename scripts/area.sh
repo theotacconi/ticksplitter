@@ -4,7 +4,7 @@
 # no SRAM: add the IMEM's 5.3 ns clock-to-output to paths that start at the instruction). Yosys
 # runs in the dev container; the Liberty files are fetched once into .pdk_lib/ (git-ignored).
 #
-#   scripts/area.sh <top> <file.v>...          e.g. scripts/area.sh openpio_sm src/openpio_sm.v
+#   scripts/area.sh <top> <file.v>...          e.g. scripts/area.sh ts_sm src/pau.v src/ts_sm.v
 set -euo pipefail
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 [ $# -ge 2 ] || { sed -n 2,7p "$0" >&2; exit 1; }

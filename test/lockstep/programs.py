@@ -1,5 +1,5 @@
 """The protocol programs in lockstep: every test of programs/*/test_*.py, with the RTL chip core
-(src/openpio.v through Verilator) clocked beside the model in each Bench (chip_lockstep.py). A
+(src/ticksplitter.v through Verilator) clocked beside the model in each Bench (chip_lockstep.py). A
 test passes when its reference devices accept the program and the RTL never differs from the
 model on the pads, HOST_IRQ, the host's reads and every register.
 
