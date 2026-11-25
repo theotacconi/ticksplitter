@@ -1,5 +1,5 @@
-// tang_top.v - Tang Nano 20K (GW2AR-LV18QN88C8/I7) prototype of the openPIO
-// Tiny Tapeout design. FPGA-only wrapper: src/ is used unmodified.
+// tang_top.v - Tang Nano 20K (GW2AR-LV18QN88C8/I7) prototype of the Ticksplitter
+// Tiny Tapeout design (1 SM, as taped out).
 //
 // clk     27 MHz crystal, used directly (TT target is 50 MHz; this runs
 //         slower, so SPI SCLK <= 27 MHz / 6 = 4.5 MHz)
@@ -33,9 +33,11 @@ module tang_top (
     // ---------------------------------------------------------------
     // Reset: power-on counter (FPGA init values) + synchronized S1
     // ---------------------------------------------------------------
+    /* verilator lint_off PROCASSINIT */
     reg [3:0] por_cnt = 4'd0;
     reg [1:0] btn_q   = 2'b00;
     reg       rst_n   = 1'b0;
+    /* verilator lint_on PROCASSINIT */
 
     always @(posedge clk_27m) begin
         if (por_cnt != 4'hF)
@@ -50,7 +52,7 @@ module tang_top (
     wire [7:0] uo_out, uio_out, uio_oe;
     wire [7:0] uio_in = pio;
 
-    tt_um_theotacconi_openpio u_tt (
+    tt_um_theotacconi_ticksplitter u_tt (
         .ui_in   ({5'b00000, spi_cs_n, spi_mosi, spi_sclk}),
         .uo_out  (uo_out),
         .uio_in  (uio_in),
@@ -105,6 +107,8 @@ module tang_top (
 
     assign led_n = ~{beat[24], ~rst_n, |uio_oe, |pio_stretch, |cs_stretch, host_irq};
     assign ws2812 = 1'b0;
+
+    wire _unused = &{uo_out[7:2], 1'b0};
 
 endmodule
 

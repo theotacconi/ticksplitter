@@ -28,7 +28,7 @@ IO_PORT "spi_miso" IO_TYPE=LVCMOS33 DRIVE=8;
 IO_LOC  "host_irq" 86;
 IO_PORT "host_irq" IO_TYPE=LVCMOS33 DRIVE=8;
 
-// openPIO uio[7:0]: weak pull-ups so open-drain lines idle high
+// Ticksplitter uio[7:0]: weak pull-ups so open-drain lines idle high
 IO_LOC  "pio[0]" 27;
 IO_PORT "pio[0]" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
 IO_LOC  "pio[1]" 28;
