@@ -726,8 +726,8 @@ class StateMachine:
                     self._schedule_pau_pins("next_clock", driving=True)
             return
 
-        # Monitor checks due at or before horizon (EXT = 0)
-        while self._tx_mon_pending and at_or_after(horizon, self._tx_mon_pending[0][0]):
+        # Monitor check due at or before horizon (EXT = 0): at most one per clock
+        if self._tx_mon_pending and at_or_after(horizon, self._tx_mon_pending[0][0]):
             t_mon, exp_line = self._tx_mon_pending.popleft()
             if (self._ch_a_level_at(t_mon) ^ inv) != exp_line:
                 self._tx_fail_monitor()
@@ -835,25 +835,24 @@ class StateMachine:
                 if lvl_b == int(rising_samples):
                     self._rx_sample_level(self._ch_a_level_at(e_b) ^ inv)
         elif self._level_code:
+            sampled = False
             for e, raw_lvl in self._ch_a_delivered:
                 lvl = raw_lvl ^ inv
-                while not self.rx_armed and before(self.rx_t, e):
+                if not self.rx_armed and not sampled and before(self.rx_t, e):
                     self._rx_sample_level(self.rx_line)
-                    self.rx_t = (self.rx_t + 2 * h) & TICK_MASK
+                    sampled = True
                 self.rx_line = lvl
                 self.rx_armed = False
                 self.rx_t = (e + h) & TICK_MASK
-            while not self.rx_armed and at_or_after(horizon, self.rx_t):
+            if not self.rx_armed and not sampled and at_or_after(horizon, self.rx_t):
                 self._rx_sample_level(self.rx_line)
                 self.rx_t = (self.rx_t + 2 * h) & TICK_MASK
         else:
             half_h = h >> 1
             for e, raw_lvl in self._ch_a_delivered:
                 lvl = raw_lvl ^ inv
-                if not self.rx_armed:
-                    while not self.rx_armed and before(self.rx_t, e):
-                        self._rx_sample_transition(self.rx_line)
-                        self.rx_t = (self.rx_t + h) & TICK_MASK
+                if not self.rx_armed and before(self.rx_t, e):
+                    self._rx_sample_transition(self.rx_line)
                 if self.rx_armed:
                     before_lvl = self.rx_line
                     self.rx_armed = False
@@ -866,7 +865,7 @@ class StateMachine:
                 self.rx_line = lvl
                 self.rx_run = 0
                 self.rx_t = (e + half_h) & TICK_MASK
-            while not self.rx_armed and at_or_after(horizon, self.rx_t):
+            if not self.rx_armed and at_or_after(horizon, self.rx_t):
                 self._rx_sample_transition(self.rx_line)
                 self.rx_t = (self.rx_t + h) & TICK_MASK
 

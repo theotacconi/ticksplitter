@@ -335,7 +335,9 @@ module pau (
     wire        pre_a1_w0 = anch_sm & (rx_anchor[8:0] < gap01);
     wire        tr_aft_a0 = anch_sm & (rx_anchor[8:0] <= gap0);
     wire        tr_aft_a1 = anch_sm & (rx_anchor[8:0] <= gap1);
-    wire        tr_due_n  = ev_v[1] ? tr_aft_a1 : ev_v[0] ? tr_aft_a0 : (~r_armed & rx_le_h);
+    wire        tr_due_n  = ev_v[1] ? tr_aft_a1
+                          : ev_v[0] ? (tr_aft_a0 & ~(level_code & ~r_armed & rx_lt_c))
+                          : (~r_armed & rx_le_h);
     wire        tr_due_r  = ev_v[1] ? tr_aft_a1 : ev_v[0] ? tr_aft_a0 : 1'b0;
 
     // RX idle comparison: purely from registers (never gated by ctl_we!)

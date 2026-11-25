@@ -812,10 +812,13 @@ match it clock for clock and instant for instant):
         `now + 512`.
       - RX processes channel A (and, for `EXT = 1`, channel B) events delivered in step 1 and
         advances `rx_t` up to `horizon = now - 384`, decoding bits into destuffing, CRC and the RX
-        queue.
+        queue. It takes at most one sample per clock (with `H >= 256` that is every sample; a
+        level-code sample before an edge defers one due at `horizon` itself to the next clock).
       - Monitor checks any monitored TX bit whose comparison instant `t_mon` satisfies
         `t_mon <= now - 384` against channel A's level at `t_mon`, setting `bit error` and
-        releasing pins on mismatch.
+        releasing pins on mismatch: at most one bit per clock.
+      - A stopped SM's PAU holds `rx_t`, `t_mon` and its queues; after a restart they catch up
+        with the horizon one sample and one monitored bit per clock.
       - Any `CRC feed` in progress feeds one bit after the line bit.
    4. **Conditions state.** Record `gpio_in` for SM status 8 ("a pin changed") of the next clock;
       commit peer IRQ writes and `COND` updates for the next clock.
