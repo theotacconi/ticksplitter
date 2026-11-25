@@ -61,6 +61,7 @@ class LockstepChip(Chip):
         self.ram_out = [0] * n_sm
         self.imem_due: int | None = None         # an IMEM_RD's word, due on the RTL next clock
         self.model_only = False
+        self.drive_pins = None                   # optional per-clock pin feeder for fuzzing
         r = self.rtl
         for k in ("h_valid", "h_op", "h_sm", "h_addr", "h_wdata", "pin_in", "imem_rdata", "ram_rdata",
                   "tk_ev", "tk_k0", "tk_k1", "tk_lvl", "ref_k0", "ref_k1"):
@@ -106,6 +107,8 @@ class LockstepChip(Chip):
 
     def _clock(self, access: tuple[int, int, int, int] | None) -> int:
         r, n_sm = self.rtl, len(self.sms)
+        if self.drive_pins is not None:
+            self.drive_pins()
         # the model first: the front ends' codes come from its captures of this clock
         self.inv_before = self.bus.inv_mask      # PIN_INV during the clock (a write lands after)
         if access is None:
@@ -212,20 +215,31 @@ class LockstepChip(Chip):
 
 # ---------------------------------------------------------------------- fuzz
 
-def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random, ticks: bool = True) -> None:
+PAU_PIN_PAIRS = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7), (11, 12), (12, 13), (13, 14)]
+
+
+def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random, ticks: bool = True,
+                pau_prog: bool = False, used_pins: int = 0) -> bool:
     """A random program and configuration (sm_fuzz.py's) into SM n; ticks=False leaves the timed
     input channels off."""
-    size = rng.choice([32, 64, 64, IMEM_WORDS])          # short loads: more clocks running
-    sm, irq_mask = random_sm(rng, pau=True, size=size)   # PAU programs drive pins over the latch
+    size = 64 if pau_prog else rng.choice([32, 64, 64, IMEM_WORDS])   # short loads: more clocks running
+    sm, irq_mask = random_sm(rng, pau=True, size=size, pau_prog=pau_prog)
     fields = ("wrap_bottom", "wrap_top", "in_base", "out_base", "set_base", "set_count", "pin_mask",
               "shift_in_right", "shift_out_right", "push_thresh", "pull_thresh", "pau_mode",
               "pau_code", "pau_cfg", "crc_cfg", "crc_poly", "crc_res", "unit", "tick_pins",
               "out_timed")
     cfg = {f: getattr(sm, f) for f in fields}
     cfg.update(cond_cfg=tuple(sm.cond_cfg), pau_half=sm.H, fifo_split=sm.fifo_split_cfg, start=sm.pc)
+    if pau_prog and ticks:
+        # Both channels on pins with input and output pads (TT_PADS).
+        free = [ab for ab in PAU_PIN_PAIRS if not (used_pins & (1 << ab[0] | 1 << ab[1]))]
+        pa, pb = rng.choice(free or PAU_PIN_PAIRS)
+        t0, t1 = pa | (cfg["out_timed"] & 16), pb | (cfg["out_timed"] >> 8 & 16)
+        cfg.update(out_base=pa, set_base=pa, pin_mask=cfg["pin_mask"] | 1 << pa,
+                   tick_pins=(pa | 16) | (pb | 16) << 8, out_timed=t0 | t1 << 8)
     if not ticks:
         cfg.update(tick_pins=0)
-    if rng.random() < .3:                                # a square wave on a timed output
+    if not pau_prog and rng.random() < .3:               # a square wave on a timed output
         size = 4
         sm.memory[:size] = [1 << 13 | 7 << 10 | 1 << 9 | rng.randrange(150, 512),   # time step S
                             1 << 13 | 2 << 10 | 1 << 9 | rng.randrange(512),        # time now + d
@@ -236,6 +250,73 @@ def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random, tick
     host.load(n, Program(sm.memory[:size], **cfg),
               open_drain_mask=rng.randrange(256) & bidir if rng.random() < .3 else 0,
               pin_inv=rng.randrange(1 << 16) if rng.random() < .3 else 0)
+    return pau_prog
+
+
+def _pau_feeder(chip: LockstepChip, pau_sms: list[int], rng: random.Random) -> tuple[int, int]:
+    """Attach a per-clock channel-A/B driver for PAU SMs; returns (pin mask, loopback mask)."""
+    lb_dly: dict[int, int] = {}                          # loopback pin -> wire delay in ticks
+    pending: list[tuple[int, int, int]] = []             # (instant, pin, level)
+    chans: list[list] = []                               # [pin, next_c, per, off_or_neg, sm, is_lb]
+    mask = lb_mask = 0
+    for n in pau_sms:
+        sm = chip.sms[n]
+        pa, pb = sm.tick_pins & 15, sm.tick_pins >> 8 & 15
+        ext = bool(sm.pau_mode >> 4 & 1)
+        mask |= 1 << pa | (1 << pb if ext else 0)
+        is_lb = not ext and rng.random() < .65
+        if is_lb:
+            lb_mask |= 1 << pa
+            lb_dly[pa] = 0 if rng.random() < .15 else rng.randrange(1, 50)
+        chans.append([pa, chip.cycle + 1, 0, -1, sm, is_lb])
+        if ext:
+            # Fixed intra-clock phase keeps channel-B half-period >= 256 ticks (ISA H >= 256).
+            chans.append([pb, chip.cycle + 1, rng.randrange(1, 5), rng.randrange(256), sm, False])
+
+    def emit(pin: int, inst: int, val: int) -> None:
+        chip.edges_in.append((inst & 0xFFFFFFFF, pin, val))
+        chip.pin_in = chip.pin_in & ~(1 << pin) | val << pin
+
+    def drive() -> None:
+        if lb_dly:
+            for t, pin, val, oe in chip.edges_out:
+                if pin in lb_dly:
+                    pending.append(((t + lb_dly[pin]) & 0xFFFFFFFF, pin, val if oe else 1))
+            keep = []
+            for te, pin, val in pending:
+                age = (chip.now - te) & 0xFFFFFFFF
+                if age < 256:
+                    emit(pin, te, val)
+                elif age >= 0x80000000:
+                    keep.append((te, pin, val))
+            pending[:] = keep
+        for ch in chans:
+            pin, nxt, per, off, sm, is_lb = ch
+            if chip.cycle < nxt:
+                continue
+            if is_lb:
+                hi = 18 if (sm.pau_code >> 8 == 0) else 48
+                ch[1] = chip.cycle + rng.randrange(6, hi)
+                if rng.random() < .5:                    # occasional glitch hits monitor/RX
+                    lv = (chip.pin_in >> pin & 1) ^ 1
+                    emit(pin, chip.now - rng.randrange(256), lv)
+                continue
+            if off >= 0:                                 # EXT channel B: one edge per clock max
+                lv = (chip.pin_in >> pin & 1) ^ 1
+                emit(pin, chip.now - off, lv)
+                ch[1] = chip.cycle + per
+                continue
+            two = rng.random() < .15                     # two edges in one clock (bank 1 + bank 0)
+            age1 = rng.randrange(135, 250) if two else rng.randrange(256)
+            lv = (chip.pin_in >> pin & 1) ^ 1
+            emit(pin, chip.now - age1, lv)
+            if two:
+                emit(pin, chip.now - rng.randrange(5, 120), lv ^ 1)
+            h_clk = max(1, min(4, sm.H >> 8))
+            ch[1] = chip.cycle + rng.randrange(1, h_clk + 2)
+
+    chip.drive_pins = drive
+    return mask, lb_mask
 
 
 N_SM = 2                                                 # --n-sm
@@ -245,9 +326,18 @@ def run(seed: int, cycles: int) -> None:
     rng = random.Random(seed)
     chip = LockstepChip(N_SM, spi_word_clocks=rng.choice([2, 3, 7]))
     host = Host(chip)
+    pau_sms: list[int] = []
+    used_pins = 0
     for n in range(len(chip.sms)):
-        random_load(chip, host, n, rng)
-    host.start(rng.randrange(1, 1 << len(chip.sms)))
+        if random_load(chip, host, n, rng, pau_prog=rng.random() < .6, used_pins=used_pins):
+            pau_sms.append(n)
+            sm = chip.sms[n]
+            used_pins |= 1 << (sm.tick_pins & 15) | 1 << (sm.tick_pins >> 8 & 15)
+    pau_en = sum(1 << n for n in pau_sms)
+    pau_mask, lb_mask = _pau_feeder(chip, pau_sms, rng) if pau_sms else (0, 0)
+    if lb_mask:                                          # keep looped TX pins uninverted for monitor
+        host.write(0, PIN_INV, host.read(0, PIN_INV)[0] & ~lb_mask)
+    host.start(rng.randrange(1, 1 << len(chip.sms)) | pau_en)
     loop = rng.random() < .5
     pop = rng.choice([.2, .2, .02])                      # a slow host fills the RX rings
     while chip.cycle < cycles:
@@ -278,7 +368,11 @@ def run(seed: int, cycles: int) -> None:
         elif k < .565:
             chip.host(OP_REG_WR, 0, GPIO, rng.randrange(256))
         elif k < .57:
-            chip.host(OP_REG_WR, 0, rng.choice([TICK_CFG, PIN_INV]), rng.randrange(1 << 16))
+            reg = PIN_INV if pau_mask else rng.choice([TICK_CFG, PIN_INV])   # raw mode bypasses calibration
+            val = rng.randrange(1 << 16)
+            if reg == PIN_INV:
+                val &= ~lb_mask
+            chip.host(OP_REG_WR, 0, reg, val)
         elif k < .58 and not (chip.en | chip.stepping) >> n & 1:
             addr = rng.randrange(IMEM_WORDS)
             if not (chip.sms[n].stalled and addr == chip.sms[n].pc):   # ISA.md, Constraints
@@ -289,12 +383,14 @@ def run(seed: int, cycles: int) -> None:
         if rng.random() < .3:                            # an edge, at a random instant (or at
             tick = [sm.tick_pins >> s & 15 for sm in chip.sms for s in (0, 8)]   # the clock edge)
             p = rng.choice(tick) if rng.random() < .7 else rng.randrange(16)    # in the next clock
-            chip.pin_in ^= 1 << p
-            if rng.random() < .7:
-                chip.edges_in.append(((chip.now - rng.randrange(256)) & 0xFFFFFFFF, p,
-                                      chip.pin_in >> p & 1))
+            if not (pau_mask >> p & 1):
+                chip.pin_in ^= 1 << p
+                if rng.random() < .7:
+                    chip.edges_in.append(((chip.now - rng.randrange(256)) & 0xFFFFFFFF, p,
+                                          chip.pin_in >> p & 1))
         if loop:
-            chip.pin_in = chip.pin_in & ~0xFF | chip.pins[0] & 0xFF
+            lm = 0xFF & ~pau_mask
+            chip.pin_in = chip.pin_in & ~lm | chip.pins[0] & lm
 
 
 def main(run=run, runs: int = 40, cycles: int = 4000) -> None:

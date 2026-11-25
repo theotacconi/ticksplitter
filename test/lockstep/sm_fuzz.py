@@ -81,8 +81,10 @@ def random_word(rng: random.Random, pau: bool) -> int:
 def pau_program(rng: random.Random) -> tuple[list[int], list[int], int, int]:
     """A loop of PAU traffic: TX and RX on, data from TX FIFO, received bits to RX FIFO."""
     def flags(tx_rx: bool) -> str:
-        f = [k for k in ("stuff", "crc", "monitor") if rng.random() < .5]
-        return "|".join((["tx", "rx"] if tx_rx or rng.random() < .7 else [rng.choice(["tx", "rx"])]) + f)
+        f = [k for k in ("stuff", "crc") if rng.random() < .5]
+        if rng.random() < (.85 if tx_rx else .5):
+            f.append("monitor")
+        return "|".join((["tx", "rx"] if tx_rx or rng.random() < .6 else [rng.choice(["tx", "rx"])]) + f)
     stat_pool = rng.sample(list(PAU_STATUS_NAMES), 3)
     wait_pool = [s for s in ("tx_idle", "tx_ready", "rx_ready") if s in stat_pool] or [stat_pool[0]]
     body = [f"out pins, {rng.choice([8, 16])} auto"]
@@ -140,9 +142,10 @@ def timed_loop(rng: random.Random, pau: bool) -> list[int]:
     return body
 
 
-def random_sm(rng: random.Random, pau: bool, size: int = IMEM_WORDS) -> tuple[StateMachine, int]:
+def random_sm(rng: random.Random, pau: bool, size: int = IMEM_WORDS,
+              pau_prog: bool | None = None) -> tuple[StateMachine, int]:
     """A random configuration and program in the first `size` words (NOPs after)."""
-    is_pau_prog = pau and size == IMEM_WORDS and rng.random() < .7
+    is_pau_prog = pau and (pau_prog if pau_prog is not None else size == IMEM_WORDS and rng.random() < .7)
     pau_cond = None
     pau_wrap = None
     if is_pau_prog:
