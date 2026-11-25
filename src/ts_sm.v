@@ -486,7 +486,11 @@ module ts_sm (
     reg         clr_a, clr_b;
 
     wire        irq_sel  = instr[3] ? peer_irq[instr[2:0]] : irq[instr[2:0]];
-    wire        w_met    = cond_seen[instr[1:0]] == instr[7];
+    // wait cond until t clears tmo_flag before testing the condition (emu.py _wait): if the slot
+    // itself reads sm_status[3] (tmo_flag, 0x63), its pre-polarity bit is 0.
+    wire [7:0]  w_cond_b = cond[8*instr[1:0] +: 8];
+    wire        w_cval   = (instr[12] & (w_cond_b[6:0] == 7'h63)) ? w_cond_b[7] : cond_seen[instr[1:0]];
+    wire        w_met    = w_cval == instr[7];
     wire        untimed_busy = q_busy;
 
     assign peer_idx = instr[2:0];
@@ -746,8 +750,8 @@ module ts_sm (
             // the pin write: untimed at the next edge; timed into the queue, or late
             if (~retry_d & (|wr_m | wr_t)) begin
                 if (~wr_t) begin
-                    if (wr_l) begin wd_m = wr_m & pin_mask; wd_v = wr_v & pin_mask; end
-                    else      begin wo_m = wr_m & pin_mask; wo_v = wr_v & pin_mask; end
+                    if (wr_l) begin wd_m = wr_m & pin_mask; wd_v = wr_v & wr_m & pin_mask; end
+                    else      begin wo_m = wr_m & pin_mask; wo_v = wr_v & wr_m & pin_mask; end
                 end else if (on_time) begin
                     qw = 1'b1;  qw_l = wr_l;  qw_m = wr_m & pin_mask;  qw_v = wr_v & wr_m & pin_mask;
                 end else begin
