@@ -83,6 +83,18 @@ fact names where it was measured; the commits are in this repository's history.
   A dont-touch buffer at every SRAM signal pin (`odb_sram_buf.py`) fixed both (worst input slew
   88 % of the limit -> 32 %). Buffer instance names must differ from their nets, or Icarus
   rejects the gate-level netlist (23b1859).
+- `PL_TIMING_DRIVEN` (off in TT's template) brought one SM from -5.1 to +1.1 ns in the slow
+  corner (ts8 -> ts12, with the placers' products from registers): without it the IMEM's paths
+  crossed the die three times through wire buffers (4.5 ns of a 23 ns path).
+- Arithmetic written as gates (a radix-4 product, a CSA) kept LibreLane's ABC (AREA 2: fraig,
+  dch) busy for hours where `*` synthesized in minutes; `scripts/area.sh` and `sta.sh` (a
+  different ABC script) do not show it. Write products as `*`.
+- A latch bank read by flip-flops at the edge that reopens it is a real race, but its own path
+  clears it; the resizer's hold margin on top of the clock uncertainty put 4 ns of delay cells
+  on the encoders' shared tail. `src/tick.sdc` lowers the hold uncertainty on those flip-flops.
+  `set_false_path -through` a latch's D equals `-to` in OpenSTA (no path continues through).
+- Run to run, with the same constraints, the worst slow-corner path moves by about 1 ns
+  (ts12/ts13); judge an RTL change by pre-layout STA and the TNS, not one run's worst slack.
 - 10BASE-T RX needed 60 MHz (H = 3); at 50 MHz the Manchester decode at H = 2 broke on an edge
   a clock late. It was the one protocol outside sign-off.
 
