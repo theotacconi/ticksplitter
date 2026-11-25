@@ -1337,22 +1337,29 @@ def ps2_bits(byte: int) -> list[int]:
 
 
 class Ps2Device(Device):
-    """PS/2 keyboard (open drain on CLK and DATA, times in clocks of 1 us; clock period 80).
+    """PS/2 keyboard (open drain on CLK and DATA, times in clocks of 1 us by default; clock
+    period 80 us, scaled by `us` clocks/us).
 
-    Sends the `keys` bytes: DATA set with CLK high, CLK low from 20 to 60 in each bit, so the host
-    samples on the falling edge. Takes host commands: after the host held CLK low 100 us or more
-    and releases it with DATA low, it clocks 11 pulses, samples the data, parity and stop bits on
-    the rising edges, pulls DATA low in the 11th (ACK), checks odd parity and the stop bit, and
-    answers 0xFA. `received` lists the command bytes. bad_parity: indices of keys sent with a
-    wrong parity bit."""
+    Sends the `keys` bytes: DATA set with CLK high, CLK low from 20 to 60 us in each bit, so the
+    host samples on the falling edge. Takes host commands: after the host held CLK low 100 us or
+    more and releases it with DATA low, it clocks 11 pulses, samples the data, parity and stop
+    bits on the rising edges, pulls DATA low in the 11th (ACK), checks odd parity and the stop
+    bit, and answers 0xFA. `received` lists the command bytes. bad_parity: indices of keys sent
+    with a wrong parity bit. glitch: 1-based CLK rising edge numbers after which a fall/rise
+    glitch pair (glitch_pulse = (delay, width) in ticks) is injected on CLK."""
 
     def __init__(self, clk: int, data: int, keys: list[int] = (), start: int = 50,
-                 bad_parity: set[int] = frozenset()) -> None:
+                 bad_parity: set[int] = frozenset(), glitch=(),
+                 glitch_pulse: tuple[int, int] = (320, 384), us: int = 1) -> None:
         super().__init__()
-        self.clk, self.data = clk, data
+        self.clk, self.data, self.us = clk, data, us
+        self.glitch = set(glitch)
+        self.glitch_pulse = glitch_pulse
+        self._rises = 0
+        self._glitch_until = 0
         self.received: list[int] = []
         self._out: list[tuple[int, dict]] = []   # (clock, drive)
-        self._t = start
+        self._t = start * us
         for i, k in enumerate(keys):
             self._frame(k, flip=i in bad_parity)
         self._low = 0                            # clocks the host holds CLK low
@@ -1361,20 +1368,34 @@ class Ps2Device(Device):
         self._clocking = False                   # we clock the host's bits
 
     def _frame(self, byte: int, gap: int = 200, flip: bool = False) -> None:
-        t = max(self._t, self._out[-1][0] + gap if self._out else self._t)
+        u = self.us
+        t = max(self._t, self._out[-1][0] + gap * u if self._out else self._t)
         bits = ps2_bits(byte)
         bits[9] ^= flip
         for b in bits:
             dat = {} if b else {self.data: 0}
-            self._out += [(t, dict(dat)), (t + 20, {self.clk: 0, **dat}), (t + 60, dict(dat))]
-            t += 80
+            self._out += [(t, dict(dat)), (t + 20 * u, {self.clk: 0, **dat}), (t + 60 * u, dict(dat))]
+            t += 80 * u
         self._out.append((t, {}))
         self._t = t
 
     def tick(self, t: int, levels: int) -> None:
+        u = self.us
         clk, dat = _bit(levels, self.clk), _bit(levels, self.data)
-        driving_clk = self.clk in self.drive
+        glitching = 256 * t < self._glitch_until
+        if glitching:
+            clk = 1
+        driving_clk = self.clk in self.drive and not glitching
         rising = clk and not self._prev[0]
+        if rising:
+            self._rises += 1
+            if self._rises in self.glitch:
+                delay, width = self.glitch_pulse
+                t_fall = 256 * t + delay
+                t_rise = t_fall + width
+                self.edges.append((t_fall, self.clk, 0))
+                self.edges.append((t_rise, self.clk, None))
+                self._glitch_until = t_rise
         if self._rx is not None and rising and self._clocking:
             self._rx.append(dat)                   # our rising edge: sample the host's bit
             if len(self._rx) == 10:
@@ -1385,18 +1406,19 @@ class Ps2Device(Device):
                     self.error(t, "command stop bit")
                 self.received.append(sum(b << i for i, b in enumerate(data)))
                 self._rx, self._clocking = None, False
-                self._t = t + 300
+                self._t = t + 300 * u
                 self._frame(0xFA)                  # acknowledge the command
         if not clk and not driving_clk:
             self._low += 1
-        elif clk and self._low >= 100 and not dat and self._rx is None:   # request to send
+        elif clk and self._low >= 100 * u and not dat and self._rx is None:   # request to send
             self._rx = []
             self._out = [o for o in self._out if o[0] <= t]                  # stop sending
-            start = t + 15
+            start = t + 15 * u
             for k in range(11):                    # 10 bits + ACK pulse
                 ack = {self.data: 0} if k == 10 else {}
-                self._out += [(start + 80 * k, {self.clk: 0, **ack}), (start + 80 * k + 40, dict(ack))]
-            self._out.append((start + 880, {}))
+                self._out += [(start + 80 * k * u, {self.clk: 0, **ack}),
+                              (start + (80 * k + 40) * u, dict(ack))]
+            self._out.append((start + 880 * u, {}))
             self._low = 0
         elif clk:
             self._low = 0

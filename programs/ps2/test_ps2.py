@@ -92,6 +92,95 @@ class Ps2Host(unittest.TestCase):
         self.assertFalse(bench.chip.sms[0].overrun)
         self.assertEqual([frame(w) for w in bench.received[0]], [(0x5A, 0)])
 
+    def test_clk_rise_glitch_rx(self):
+        """A 25-40 ns fall/rise glitch pair across different half-clocks after CLK rises must
+        not be taken as a bit while receiving (start, data, parity, stop, and multi-rise)."""
+        keys = [0x1C, 0xA5]
+        # 1-based CLK rises: 1 start, 2..9 data, 10 parity, 11 stop; 12..22 second key (22 clean).
+        cases = [
+            ("start", [1], (380, 8)),
+            ("data", [4], (380, 8)),
+            ("parity", [10], (378, 10)),
+            ("stop", [11], (380, 8)),
+            ("multi", [1, 4, 10, 11, 15], (380, 8)),
+        ]
+        for name, rises, pulse in cases:
+            with self.subTest(pos=name):
+                bench = setup(Ps2Device(CLK, DATA, keys, glitch=rises, glitch_pulse=pulse))
+                bench.run(len(keys) * 1300)
+                sm = bench.chip.sms[0]
+                self.assertEqual(bench.errors(), [])
+                self.assertFalse(sm.late)
+                self.assertFalse(sm.overrun)
+                self.assertEqual([frame(w) for w in bench.received[0]], [(k, 0) for k in keys])
+                clk_rises = [t for t, lv in bench.ticks(CLK) if lv == 1]
+                self.assertEqual(len(clk_rises), 22 + len(rises), "glitch rise(s) actually occurred")
+
+    def test_clk_rise_glitch_tx(self):
+        """A 25-40 ns fall/rise glitch pair across different half-clocks after CLK rises must
+        not slip a host command or its ACK (RTS, data, parity, before ACK, after ACK, answer)."""
+        # 1-based CLK rises: 1 RTS, 2..9 data, 10 parity, 11 stop (before ACK), 12 ACK,
+        # 13..23 0xFA answer (23 clean rises).
+        cases = [
+            ("rts", [1], (380, 8)),
+            ("data", [3], (380, 8)),
+            ("parity", [10], (378, 10)),
+            ("before_ack", [11], (380, 8)),
+            ("after_ack", [12], (380, 8)),
+            ("answer", [14], (380, 8)),
+            ("multi", [1, 3, 10, 11, 12, 14, 23], (378, 10)),
+        ]
+        for name, rises, pulse in cases:
+            with self.subTest(pos=name):
+                dev = Ps2Device(CLK, DATA, glitch=rises, glitch_pulse=pulse)
+                bench = setup(dev)
+                bench.send(0, [0xED])
+                bench.run(3000)
+                sm = bench.chip.sms[0]
+                self.assertEqual(bench.errors(), [])
+                self.assertFalse(sm.late)
+                self.assertFalse(sm.overrun)
+                self.assertEqual(dev.received, [0xED])
+                self.assertEqual(len(bench.received[0]), 2, "ACK + 0xFA answer")
+                ack, answer = bench.received[0]
+                self.assertEqual(ack >> 15, 0, "device ACK")
+                self.assertEqual(frame(answer), (0xFA, 0), "keyboard answers 0xFA")
+                clk_rises = [t for t, lv in bench.ticks(CLK) if lv == 1]
+                self.assertEqual(len(clk_rises), 23 + len(rises), "glitch rise(s) actually occurred")
+
+    def test_clk_rise_glitch_50mhz(self):
+        """At 50 MHz (default .y 105us), 30-40 ns fall/rise glitches across different half-clocks
+        on receive, RTS, send data, before ACK and after ACK."""
+        # Receive at 50 MHz with 30 ns glitch (25 ns delay, 30 ns width) on start, data, parity, stop.
+        rx_rises = [1, 4, 10, 11]
+        bench = setup(Ps2Device(CLK, DATA, [0x5A], glitch=rx_rises, glitch_pulse=(320, 384), us=50),
+                      y=None)
+        bench.run(60_000, until=lambda: len(bench.received[0]) == 1)
+        bench.run(2_000)
+        sm = bench.chip.sms[0]
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(sm.late)
+        self.assertFalse(sm.overrun)
+        self.assertEqual([frame(w) for w in bench.received[0]], [(0x5A, 0)])
+        self.assertEqual(len([t for t, lv in bench.ticks(CLK) if lv == 1]), 11 + len(rx_rises))
+
+        # Send + ACK + 0xFA answer at 50 MHz with 40 ns glitch (40 ns delay, 40 ns width).
+        tx_rises = [1, 3, 11, 12, 15]
+        dev = Ps2Device(CLK, DATA, glitch=tx_rises, glitch_pulse=(512, 512), us=50)
+        bench = setup(dev, y=None)
+        bench.send(0, [0xED])
+        bench.run(130_000, until=lambda: len(bench.received[0]) == 2)
+        bench.run(2_000)
+        sm = bench.chip.sms[0]
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(sm.late)
+        self.assertFalse(sm.overrun)
+        self.assertEqual(dev.received, [0xED])
+        ack, answer = bench.received[0]
+        self.assertEqual(ack >> 15, 0, "device ACK")
+        self.assertEqual(frame(answer), (0xFA, 0), "keyboard answers 0xFA")
+        self.assertEqual(len([t for t, lv in bench.ticks(CLK) if lv == 1]), 23 + len(tx_rises))
+
 
 if __name__ == "__main__":
     unittest.main()
