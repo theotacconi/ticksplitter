@@ -1844,16 +1844,24 @@ class IsoCard(Device):
     expects it again; sending one listed in `bad_parity` (index among the card's characters, the
     first time) with the wrong parity, it expects the reader's error signal, 10.5 +- 0.2 ETU
     for 1 to 2 ETU: I/O high at 10.3 ETU, low at 10.7 and 11.45, high again at 12.55; then it
-    repeats the character from 13.5 ETU."""
+    repeats the character from 13.5 ETU. glitch: 1-based I/O rising edge numbers after which a
+    fall/rise glitch pair (glitch_pulse = (delay, width) in ticks) is injected on I/O."""
 
     ETU = 372
 
     def __init__(self, io: int, clk: int, rst: int, atr: list[int], data: list[int],
-                 bad_parity=(), reject=()) -> None:
+                 bad_parity=(), reject=(), glitch=(),
+                 glitch_pulse: tuple[int, int] = (320, 384)) -> None:
         super().__init__()
         self.io, self.clk, self.rst = io, clk, rst
         self.atr, self.data = atr, data
         self.bad_parity, self.reject = set(bad_parity), set(reject)
+        self.glitch = set(glitch)
+        self.glitch_pulse = glitch_pulse
+        self._rises = 0
+        self._io_line_prev = 1
+        self._glitch_fall = 0
+        self._glitch_until = 0
         self.c = 0                          # card clocks (CLK rising edges)
         self.clk_prev = self.io_prev = 1     # io_prev: at the last card clock
         self.rst_prev = 0
@@ -1870,11 +1878,25 @@ class IsoCard(Device):
 
     def tick(self, t: int, levels: int) -> None:
         io, clk, rst = (levels >> self.io & 1, levels >> self.clk & 1, levels >> self.rst & 1)
+        if 256 * t < self._glitch_until:
+            io = 1
+        if not self._io_line_prev and io:
+            self._rises += 1
+            if self._rises in self.glitch:
+                delay, width = self.glitch_pulse
+                t_fall = 256 * t + delay
+                t_rise = t_fall + width
+                self.edges.append((t_fall, self.io, 0))
+                self.edges.append((t_rise, self.io, None))
+                self._glitch_fall, self._glitch_until = t_fall, t_rise
+        self._io_line_prev = io
         if clk and not self.clk_prev:
             self.c += 1
             self._clock(t, io, rst)
             self.io_prev = io
         self.clk_prev = clk
+        if self._glitch_fall <= 256 * (t + 1) < self._glitch_until:
+            self.drive[self.io] = 0
 
     def _lead(self, t: int, who: str) -> None:
         if self.last_lead is not None:

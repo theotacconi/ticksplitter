@@ -111,6 +111,84 @@ class Iso7816(unittest.TestCase):
         self.assertEqual(line[:4], ["3B", "02", "14", "Parity error"], "sigrok: the ATR's bad parity")
         self.assertEqual(line[-len(answer):], [f"{b:02X}" for b in answer], "sigrok: the answer")
 
+    def test_io_rise_glitch_after_parity_error_and_stop_bit(self):
+        """A 25-40 ns fall/rise glitch pair across different half-clocks after I/O rises — as
+        from a slow 20 kohm pull-up without input hysteresis — must not mis-anchor the next start
+        bit or overrun channel A: tested after a reader parity-error signal release (stale rising
+        edge and post-100ns fall/rise pair), after an ordinary character's stop bit, on a
+        bad-parity byte's stop bit, on reader TX data/stop rises, and on a card error-signal
+        release."""
+        rsrc = (HERE / "iso7816_reader.asm").read_text()
+        csrc = (HERE / "iso7816_clk.asm").read_text()
+
+        # Short ATR cases:
+        # [0x14, 0x50] with bad_parity=[0] (10 clean rises): rise 4 = parity-error release at
+        # 12.0 ETU (before retried 0x14 start bit), rise 7 = 0x14 retry stop bit at 10.0 ETU
+        # (before 0x50 start bit).
+        # [0x3B, 0x14, 0x50] with bad_parity=[0] (13 clean rises): rise 3 = bad-parity 0x3B stop
+        # bit (parity 0 -> rises at 10.0 ETU before error signal), rise 4 = parity-error release,
+        # rise 10 = ordinary 0x14 stop bit (before 0x50 start bit).
+        rx_cases = [
+            ("parity_err_stale_rise", [0x14, 0x50], [0], [4], (768, 384), 10),
+            ("parity_err_fall_rise", [0x14, 0x50], [0], [4], (2560, 384), 10),
+            ("stop_bit_and_bad_stop", [0x3B, 0x14, 0x50], [0], [3, 4, 10], (320, 384), 13),
+        ]
+        for name, atr_bytes, bad, rises, pulse, clean in rx_cases:
+            with self.subTest(case=name):
+                bench = Bench(pullups=1 << IO)
+                bench.load(0, rsrc)
+                bench.load(1, csrc)
+                card = bench.add(IsoCard(IO, CLK, RST, atr_bytes, DATA,
+                                         bad_parity=bad, glitch=rises, glitch_pulse=pulse))
+                bench.start(0b11)
+                bench.run(400_000, until=lambda: len(bench.received[0]) >= len(atr_bytes) + len(bad))
+                bench.run(4 * 3720)
+                sm = bench.chip.sms[0]
+                self.assertEqual(card.errors, [])
+                self.assertEqual(bench.errors(), [])
+                self.assertFalse(sm.late, "no late timed writes/samples")
+                self.assertFalse(sm.overrun, "no channel A overrun")
+                self.assertEqual([w & 0xFF for w in bench.received[0] if not w & ERROR], atr_bytes)
+                self.assertEqual([w & 0xFF for w in bench.received[0] if w & ERROR],
+                                 [atr_bytes[i] for i in bad])
+                self.assertEqual(card.reader_signals, len(bad))
+                io_rises = [t for t, lv in bench.ticks(IO) if lv == 1]
+                self.assertEqual(len(io_rises), clean + len(rises), "glitch rise(s) actually occurred")
+
+        # Full exchange with glitches across parity-error release, ordinary ATR stop bit,
+        # reader TX bit/stop rises (0xB0 bit 4, 0x60 stop bit), card error-signal release, and
+        # answer stop bit (0xDE stop bit before 0x90 start bit): 29 clean rises.
+        atr_bytes = [0x14, 0x50]
+        hdr = [0x00, 0xB0, 0x60, 0x00, 0x01]
+        rises = [4, 7, 12, 15, 17, 25]
+        with self.subTest(case="full_exchange_multi"):
+            bench = Bench(pullups=1 << IO)
+            bench.load(0, rsrc)
+            bench.load(1, csrc)
+            card = bench.add(IsoCard(IO, CLK, RST, atr_bytes, DATA,
+                                     bad_parity=[0], reject=[3], glitch=rises,
+                                     glitch_pulse=(2560, 448)))
+            bench.start(0b11)
+            bench.run(400_000, until=lambda: len(bench.received[0]) >= len(atr_bytes) + 1)
+            atr = bench.received[0][:]
+            bench.run(20 * 3720)
+            bench.send(0, hdr)
+            answer = [hdr[1], DATA[0], 0x90, 0x00]
+            bench.run(800_000, until=lambda: len(bench.received[0]) >= len(atr) + len(answer))
+            bench.run(20 * 3720)
+            sm = bench.chip.sms[0]
+            self.assertEqual(card.errors, [])
+            self.assertEqual(bench.errors(), [])
+            self.assertFalse(sm.late)
+            self.assertFalse(sm.overrun)
+            self.assertEqual([w & 0xFF for w in atr if not w & ERROR], atr_bytes)
+            self.assertEqual(card.received, hdr)
+            self.assertEqual([w & 0x1FF for w in bench.received[0][len(atr):]],
+                             [b | (bin(b).count("1") & 1) << 8 for b in answer])
+            self.assertEqual((card.reader_signals, card.card_signals), (1, 1))
+            io_rises = [t for t, lv in bench.ticks(IO) if lv == 1]
+            self.assertEqual(len(io_rises), 29 + len(rises), "glitch rise(s) actually occurred")
+
 
 if __name__ == "__main__":
     unittest.main()
