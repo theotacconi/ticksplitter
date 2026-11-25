@@ -1,6 +1,6 @@
-# How openPIO works
+# How Ticksplitter works
 
-This page explains every part of the openPIO chip, one at a time, starting from what a serial
+This page explains every part of the Ticksplitter chip, one at a time, starting from what a serial
 protocol is. It assumes no knowledge of chip design. The exact rules, bit by bit, are in
 [sim/model/ISA.md](sim/model/ISA.md) (the instruction set) and
 [sim/model/HOST.md](sim/model/HOST.md) (how a microcontroller talks to the chip).
@@ -14,15 +14,20 @@ protocol is. It assumes no knowledge of chip design. The exact rules, bit by bit
 - [The host interface](#the-host-interface)
 - [The state machine](#the-state-machine)
   - [Program and control](#program-and-control)
+  - [Time and ticks](#time-and-ticks)
+  - [Timed writes and their queue](#timed-writes-and-their-queue)
   - [X, Y and the ALU](#x-y-and-the-alu)
   - [Conditions](#conditions)
   - [IRQ flags](#irq-flags)
   - [OSR: the output path](#osr-the-output-path)
   - [ISR: the input path](#isr-the-input-path)
   - [FIFOs](#fifos)
+- [Timed outputs](#timed-outputs)
+- [Timed inputs](#timed-inputs)
+- [Why delay lines in standard cells work](#why-delay-lines-in-standard-cells-work)
 - [The PAU](#the-pau)
 - [Pins](#pins)
-- [Two state machines together](#two-state-machines-together)
+- [One state machine on the chip](#one-state-machine-on-the-chip)
 - [Why the timing is exact](#why-the-timing-is-exact)
 
 ## The problem
@@ -34,347 +39,651 @@ I2C, CAN, USB, 1-Wire, and hundreds of less known ones.
 
 A microcontroller has hardware for a few protocols. For any other one it has to **bit-bang**
 it: its program switches a pin on and off and waits between the switches. This keeps the
-processor busy doing nothing but waiting, and any interruption delays a bit and can break the
+processor busy doing nothing but waiting, and any interruption shifts a bit and can break the
 protocol.
 
-openPIO is a small helper chip for this job. The microcontroller gives it a short program that
-describes the protocol, then just hands it bytes to send and collects the bytes it receives.
-openPIO keeps the timing of every bit exact.
+A **PIO** helper chip takes that job off the microcontroller by running a short program whose
+instructions land on exact clock edges. Clock edges are also its limit. At 50 MHz, clock edges
+are 20 ns apart. A UART at 115200 baud needs 434.03 clocks per bit: a clock-grid PIO counts
+434 and drifts, or alternates between 434 and 435 and jitters. An input edge is only seen at
+the next clock, so a receiver has to sample a wire many times per bit to find where edges fell.
+
+Ticksplitter keeps the PIO model — a short program plus a few settings — and makes **time a
+piece of data**. Instead of counting clocks between pin switches, a program attaches an instant
+to each output change, and receives the instant of each input edge, both to a **tick**: 1/256
+of a clock (78.125 ps at 50 MHz).
 
 ## Words used on this page
 
 | Word | Meaning |
 |---|---|
 | **bit** | a single 0 or 1 |
-| **word** | 16 bits handled together; every number inside openPIO is a 16-bit word |
+| **word** | 16 bits handled together; registers and FIFOs hold 16-bit words |
 | **pin** | a metal contact of the chip: one wire to the outside world |
-| **clock** | a signal that ticks at a fixed rate (50 million times a second on the chip); everything in the chip moves forward one tick at a time |
-| **step** | the tick of a state machine: every clock, or every 2nd, 3rd, ... clock, as set by its clock divider. The specification calls it a *strobe* |
-| **register** | a small piece of memory inside the chip that holds one word |
-| **host** | the microcontroller that controls openPIO |
-| **program** | a list of instructions; an instruction is one simple action, such as "set this pin to 1" |
+| **clock** | a signal that ticks at a fixed rate (50 million times a second, every 20 ns, on the chip); the digital logic moves forward once per clock |
+| **tick** | 1/256 of a clock (78.125 ps at 50 MHz): the chip's unit of fine time |
+| **instant** | a 32-bit tick count naming an exact moment in time |
+| **register** | a small piece of memory inside the chip that holds one value |
+| **host** | the microcontroller that controls Ticksplitter |
+| **program** | a list of instructions; each instruction is one simple action |
 | **TX / RX** | transmit (send) / receive |
 
 ## The whole chip
 
-![openPIO architecture](docs/architecture.svg)
+![Ticksplitter architecture](docs/architecture.svg)
 
 From left to right:
 
-- **Your microcontroller**, the host, is connected to the chip by SPI (4 wires), a common and
-  simple way for two chips to exchange data, and by an interrupt wire, HOST_IRQ, that the chip
-  raises when it needs attention.
-- **The host interface** receives the host's commands: load a program, change a setting, start
+- **Your microcontroller**, the host, talks to the chip over SPI (4 wires), a simple serial
+  link for loading programs and moving data, and receives an interrupt wire, `HOST_IRQ`, that
+  the chip raises when it needs attention.
+- **The host interface** handles the host's commands: load a program, change a setting, start
   or stop, send data, read data.
-- **Two state machines** do the work. Each one is a tiny processor that runs its own program.
-  They are identical and can work together.
-- **The PAU** (Protocol Acceleration Unit) is an optional helper inside each state machine. It
-  does the parts of a protocol that are too fast or too fiddly for a program.
-- **Pin control** connects the state machines to the pins and decides, for each pin, whether
-  the chip drives it or listens to it.
-- **Your circuit** is whatever openPIO talks to: a sensor, a display, a radio module, a USB
-  device, another microcontroller.
+- **The state machine** does the work: a tiny processor that runs one instruction every clock,
+  schedules pin changes ahead of time, and reads timestamped input edges. The Tiny Tapeout chip
+  has one state machine; the instruction set and model also allow two or four.
+- **The PAU** (Protocol Acceleration Unit) is an optional helper inside the state machine. It
+  handles the parts of a serial protocol that are too fast or too fiddly for software, timed in
+  ticks.
+- **The time front end** keeps the chip's time `now` and turns instants into edges on the
+  outputs and edges into instants on the inputs, using delay lines calibrated against the clock.
+- **Pin control** connects the chip to its pins: direction, output polarity, open drain, and
+  the two-clock input synchronizer for ordinary pin reads.
+- **Your circuit** is whatever Ticksplitter talks to: a sensor, a display, a bus transceiver,
+  a USB device, another microcontroller.
 
 Data moves in a straight line, one way in each direction. Blue arrows in the drawings are data,
 grey arrows are control and settings.
 
 ## The journey of a byte
 
-Sending the letter `A` (the byte 0x41) over a UART, the protocol of a serial port:
+Sending the letter `A` (the byte `0x41`) over a 115200 baud UART
+([programs/uart/uart_tx.asm](programs/uart/uart_tx.asm)):
 
-1. The host writes the byte to the chip over SPI. It lands in the **TX FIFO**, a queue of
-   words waiting to be sent.
-2. The program running in a state machine executes `pull`: the word moves from the queue into
-   the **OSR** (output shift register).
-3. The program drives the pin low for one bit time: the *start bit*, which tells the receiver a
-   byte is coming.
-4. The program executes `out pins, 1` eight times: each time the OSR hands one bit to the pin.
-   Between the bits the program waits a fixed number of steps, so that every bit lasts exactly
-   as long as the protocol says.
-5. The program drives the pin high for one bit time: the *stop bit*. Then it goes back to
-   step 2 for the next byte.
+1. The host writes the byte over SPI. It lands in the **TX FIFO**, a queue of words waiting to
+   be sent.
+2. `pull block` moves the word from the TX FIFO into the **OSR** (output shift register).
+3. `time at least now + 768ticks` puts the cursor `T` 3 clocks ahead after an idle gap, or
+   leaves `T` untouched when bytes run back to back.
+4. `set pins, 0 @t` queues the start bit at `T`. Two clocks later, the timed output places the
+   falling edge at `T`, to a tick.
+5. Eight times, `time + x` moves `T` forward by one bit time (`U = 1`, `X = 55556`: 111,112
+   ticks = 434.03125 clocks, 115200 baud at 50 MHz within 8 ppm) and `out pins, 1 @t` queues
+   the next bit from the OSR at `T`.
+6. `time + x` and `set pins, 1 @t` place the stop bit, and a final `time + x` sets the earliest
+   start of the next byte. Nothing in the loop counts clocks, and back-to-back bytes never
+   drift.
 
-Receiving is the mirror image: the program waits for the start bit, takes 8 bits from the pin
-into the **ISR** (input shift register) with `in pins, 1`, then executes `push`, which puts the
-word into the **RX FIFO**, where the host reads it over SPI.
+Receiving is the mirror image ([programs/uart/uart_rx.asm](programs/uart/uart_rx.asm)):
+`wait event a` pops the start bit's falling edge and records its instant `E`; `time event + y`
+moves `T` to the middle of the start bit (`E` + half a bit); eight times, `time + x` and
+`in pins, 1 @t` sample the centre of each data bit into the **ISR** (input shift register);
+after checking the stop bit, `push` puts the byte into the **RX FIFO**, where the host reads
+it over SPI.
 
-The whole UART transmitter is eight instructions:
-[programs/uart/uart_tx.asm](programs/uart/uart_tx.asm). The rest of this page describes each
-block on that journey.
+The whole UART transmitter is 12 instructions. The rest of this page describes each block along
+that path.
 
 ## The host interface
 
-The host talks to the chip over **SPI**. SPI has four wires: a clock (SCLK) that the host
-ticks, a data wire from the host to the chip (MOSI), a data wire back (MISO), and a select wire
-(CS_N) that the host pulls low while it is talking.
+The host talks to the chip over **SPI** (mode 0, MSB first; [src/spi.v](src/spi.v)). SPI uses
+four wires: a clock (`SCLK`, `ui_in[0]`) driven by the host, data into the chip (`MOSI`,
+`ui_in[1]`), data back (`MISO`, `uo_out[0]`), and a chip-select line (`CS_N`, `ui_in[2]`)
+pulled low for each exchange. The chip samples SPI with its own clock, so `SCLK` high and low
+phases must last at least 3 system clocks (`SCLK <= clk / 6`, 8.3 MHz at 50 MHz, giving about
+7.8 Mbit/s on long bursts). `CS_N` must fall at least 5 clocks (100 ns at 50 MHz) before the
+first `SCLK` edge and stay high at least 2 clocks between exchanges.
 
-Every exchange, called a *transaction*, starts with a 16-bit header that says what to do, and
-continues with any number of 16-bit data words:
+Every exchange (*transaction*) starts with a 16-bit header (`Op`, `SM`, `Addr`) followed by
+any number of 16-bit data words:
 
 | Command | What it does |
 |---|---|
-| IMEM_WR / IMEM_RD | write / read the program of a state machine |
-| REG_WR / REG_RD | write / read settings and status registers |
-| TX_PUSH | put words into a state machine's TX FIFO (data to send) |
-| RX_POP | take words out of its RX FIFO (data received) |
+| `IMEM_WR` / `IMEM_RD` | write / read program memory (first data word is the start address 0..255; SM must be stopped) |
+| `REG_WR` / `REG_RD` | write / read settings and status registers (address increments each word) |
+| `TX_PUSH` | put words into the TX FIFO (dropped if full) |
+| `RX_POP` | take words out of the RX FIFO (`Addr` gives the count, 1..63, 0 = 64, so a burst never loses a word) |
 
-While the host sends a header, the chip sends back a status word at the same time on MISO
-(FIFO full or empty, the program position), so the host learns the state without asking.
+During the header and during write words, MISO sends back the SM's `STATUS` register (FIFO
+flags, stalled, enabled, `late`, `overrun`, and the 8-bit PC), so the host sees the state
+without a separate read.
 
-Some registers matter for everyday use:
+Registers `0x00..0x1F` and `0x30..0x3B` belong to an SM; `0x20..0x2F` are chip-wide. A few
+matter in everyday use:
 
-- **CTRL** starts, stops, resets or single-steps the state machines. One write can start
-  several at once, on the same clock.
-- **IRQ_MASK** chooses which events raise the **HOST_IRQ** wire: a flag set by the program,
-  data waiting in the RX FIFO, room in the TX FIFO. The host does not have to keep asking; the
-  chip tells it.
+- **`CTRL` (`0x20`)** starts, stops, resets, or single-steps SMs. One write can reset and start
+  an SM (or several in multi-SM builds) on the same clock.
+- **`IRQ_MASK` (`0x1D`)** chooses what raises **`HOST_IRQ`** (`uo_out[1]`): any of the 8 IRQ
+  flags, data waiting in the RX FIFO, or the TX FIFO at or below 64 words.
+- **Time registers**: `UNIT`, `TICK_PINS`, `OUT_TIMED`, `PAU_HALF_LO/HI`, `T_LO/HI`, `E_LO/HI`
+  per SM, and `NOW_LO/HI`, `REF_RISE`, `REF_FALL`, `TICK_CFG` chip-wide. Reading `NOW_LO`
+  snapshots `NOW_HI` so the host gets a consistent 32-bit time.
 
-Every command and register is in [HOST.md](sim/model/HOST.md). The host never needs to know
-these numbers by heart: [sim/model/host.py](sim/model/host.py) is a ready-made driver, and the
-assembler [sim/model/asm.py](sim/model/asm.py) turns a program's text into the words and
-settings the host writes.
+Every command and register is listed in [sim/model/HOST.md](sim/model/HOST.md). In practice
+[sim/model/host.py](sim/model/host.py) drives the interface and
+[sim/model/asm.py](sim/model/asm.py) turns assembly text into the program words and register
+settings.
 
 ## The state machine
 
-A state machine (SM) is a very small processor. It has:
+A state machine (SM, [src/ts_sm.v](src/ts_sm.v)) is a small processor that runs one
+instruction every clock. It has:
 
-- its own **program memory** of 256 instructions, four pages of 64: up to four programs, one
-  running, written by the host;
-- a **clock divider** that sets how fast it runs;
-- two working registers, **X** and **Y**, and a small calculator, the **ALU**;
-- four **conditions**, tests it can jump or wait on;
-- eight **IRQ flags**, signals to the other state machine and to the host;
-- two shift registers, the **OSR** and the **ISR**, that move bits out to and in from the pins;
-- two **FIFOs**, queues of words to and from the host;
-- a **PAU**, the optional line helper (its own section below).
+- its own **program memory** of 256 instructions, loaded by the host;
+- **time registers** (`T`, `S`, `E`, `H`, unit `U`, and the `passed` flag) for computing and
+  measuring instants;
+- a 4-entry **timed-write queue** that holds scheduled pin changes until their clock comes;
+- two 16-bit working registers, **X** and **Y**, and a small **ALU**;
+- four programmable **conditions** for jumps and waits;
+- eight **IRQ flags** to signal the host (or a peer SM);
+- two 16-bit shift registers, **OSR** and **ISR**, for moving bits to and from the pins;
+- two **FIFOs** (TX and RX) backed by one 256-word SRAM;
+- a **PAU**, the optional line layer.
 
 ### Program and control
 
 ![Program and control](docs/blocks/core.svg)
 
-The **clock divider** decides how often the state machine takes a step: with CLKDIV = 1 every
-clock is a step, with CLKDIV = 10 every tenth clock. It also takes fractions (CLKDIV = 2.5 is a
-step every 2.5 clocks on average), so a program can match any bit rate.
+There is no clock divider: the SM runs one instruction on every clock. The **PC** (program
+counter) is 8 bits wide and reaches all 256 instructions directly, with no pages. After each
+instruction the PC normally moves to `PC + 1`; when it reaches `wrap_top` it jumps back to
+`wrap_bottom` at no extra cost (the *wrap*).
 
-At every step the state machine runs the instruction at the position the **PC** (program
-counter) points to. The PC then normally moves to the next instruction; a jump sets it
-somewhere else. When it reaches the end of the loop it goes back to the start by itself, at no
-cost (the *wrap*).
+Each instruction is 16 bits. Bits `[15:13]` choose one of eight opcodes, and bits `[12:0]`
+carry that opcode's fields (there is no delay or side-set field):
 
-Each instruction is 16 bits in three parts:
+| Opcode | Instruction | What it does |
+|---|---|---|
+| `000` | `jmp` | jump to any address 0..255, always, on `x--` / `y--`, or on `cond0..cond3` |
+| `001` | `time` | move `T`, set step `S` or PAU half-bit `H`, or measure `(E - T)` / `(now - T)` into `X` or `Y` |
+| `010` | `in` | shift 1..16 bits into the ISR; `in pins @t` / `@t+` samples at instant `T` |
+| `011` | `out` | shift 1..16 bits out of the OSR (to pins, pindirs, PAU, X, Y, ISR, or PC); `@t` / `@t+` schedules at `T` |
+| `100` | `mov`, `add`, ... | 16-bit ALU operations between registers, pins, pindirs, `STATUS`, or `COND` |
+| `101` | `wait` | stall until `T`, an input event (channel A, B, or any), or a condition level, with optional deadline `until t` |
+| `110` | `irq`, `push`/`pull`, `flush`, `pau` | set/clear/wait IRQ flags, move FIFO words, clear time/event queues, or control PAU CRC/TX |
+| `111` | `set` | write an 8-bit constant (0..255) to pins, pindirs, X, Y, or `PAU_CTL` (`@t` / `@t+` on pins, pindirs, `PAU_CTL`) |
 
-- **bits 15-13, the kind of instruction:**
+An instruction can **stall** — stay at the same PC until what it needs is ready: a `pull`
+while the TX FIFO is empty, a `push` while the RX FIFO is full, a timed write while its 4-deep
+queue is full, an untimed pin write while that queue is not empty, a `wait`, an `in pins @t`
+waiting for its sample, a `wait` on an IRQ flag, or a PAU queue or CRC action. Every stall
+comes from a known cause, so timing stays predictable.
 
-  | Instruction | What it does |
-  |---|---|
-  | `jmp` | jump to another instruction, always or when a test is true |
-  | `in` | take bits into the ISR (from pins, the PAU, a register or a step counter) |
-  | `out` | send bits from the OSR (to pins, the PAU, a register, or the PC) |
-  | `mov`, `add`, `and`, ... | ALU operations between registers |
-  | `push` / `pull` | move a word between a shift register and its FIFO |
-  | `wait` | pause until a test becomes true, optionally with a time limit |
-  | `irq` | set or clear a flag, optionally waiting for it to be cleared |
-  | `set` | write a small constant (0 to 31) to pins, X, Y or a setting |
-  | `pau` | ask the PAU to restart, append or feed a CRC, or to stop sending |
+### Time and ticks
 
-- **bits 12-8, delay and side-set:** after the instruction, the state machine can wait a few
-  extra steps (the *delay*). This is how exact timing is written: `out pins, 1 [6]` sends a bit
-  and then waits 6 more steps. Some of these bits can instead set a few pins at the same time
-  as the instruction (*side-set*), for example a clock pin that must change together with the
-  data.
-- **bits 7-0, the arguments:** which register, how many bits, which test, which jump target.
+All timing in Ticksplitter starts from **`now`**, a chip-wide 32-bit unsigned counter of ticks
+([src/ticksplitter.v](src/ticksplitter.v)). `now` starts at 0 on chip reset, advances by 256
+every clock (its low 8 bits are always 0; the hardware stores the upper 24-bit clock count),
+wraps every 2^24 clocks (about 335.5 ms at 50 MHz), and is not reset by a per-SM `CTRL.RESET`.
 
-An instruction can also **stall**: it waits, without moving on, until what it needs is ready.
-A `pull` stalls while the TX FIFO is empty, a `wait` until its test is true. A stall is the
-only way a program waits for something outside it, and it lasts exactly until that thing
-happens.
+Instants are compared modulo 2^32: `a` is before `b` when `(b - a)` as a signed 32-bit number
+is positive. That gives a valid window of +/- 2^31 ticks (about 167.8 ms at 50 MHz). Longer
+delays are written as loops.
+
+Each SM keeps five time registers and one flag ([sim/model/ISA.md](sim/model/ISA.md),
+[src/ts_sm.v](src/ts_sm.v)):
+
+- **`T` (32 bits, the cursor):** the instant the next timed action refers to — pin writes
+  (`@t`, `@t+`), pin samples (`in pins @t`), `wait until t`, `wait ... until t`,
+  `wait ... after t`, and interval measurements.
+- **`U` (4 bits, host register `UNIT`, 0..15):** scales every duration `d` by `2^U` ticks
+  (`d << U`). Because `65535 << 15 < 2^31`, any 16-bit duration in `X`, `Y`, `OSR`, or `S`, and
+  any 9-bit `time` immediate, fits in the forward half of the 32-bit window. Example: WS2812B
+  LEDs run at 800 kHz (1250 ns per bit, 62.5 clocks at 50 MHz); with `U = 7` (128 ticks = 10 ns
+  per unit), the program simply writes `time + 40`, `time + 80`, and `time + 45` for 400 ns,
+  800 ns, and 450 ns.
+- **`S` (16 bits, the step):** set by `time step d`. Any timed write or sample marked **`@t+`**
+  uses `T` and then sets `T = T + (S << U)` in the same clock. On a fixed-rate stream, one
+  `out pins, 1 @t+` places an edge and advances to the next bit in a single instruction, doing
+  the job of openPIO's old delay field but to a tick.
+- **`E` (32 bits):** the instant of the last input edge popped by `wait event`. `time event + d`
+  anchors `T` to that edge, and `time x` / `time y` stores `(E - T) >> U` (or `(now - T) >> U`
+  with `time now x`), clamped to `0..65535` (0 if negative). Example: measuring a pulse width
+  is `wait event a`, `time event + 0`, `wait event a`, `time x`.
+- **`H` (32 bits):** the PAU half-bit time in ticks (`PAU_HALF_LO/HI`, reset 256), also
+  writable live by `time half d` for autobaud.
+- **`passed` (1 bit, sticky):** checked at the start of every clock the SM runs. As soon as
+  `now` is at or after `T`, `passed` becomes 1 and stays 1 until `T` is written again (and
+  resets to 1 on `CTRL.RESET`). Every test of "has `T` come?" uses `passed`. Without it, an SM
+  left idle for more than 167.8 ms would see `now - T` wrap around and mistake an old `T` for
+  the future. With `passed`, `time at least now + d` always catches up after any idle gap,
+  however long, yet leaves `T` untouched when frames arrive back to back.
+
+### Timed writes and their queue
+
+`set pins @t`, `set pindirs @t`, `out pins @t` (when PAU TX is off), and `out pindirs @t` do
+not change the pins immediately. They push an entry — target instant `T`, pins or pindirs,
+pin mask, and value — into the SM's **4-entry FIFO timed-write queue**
+([src/ts_sm.v](src/ts_sm.v)).
+
+The queue lets the program run a few edges ahead of the wire. In a WS2812B loop, for instance,
+each bit schedules a rising edge and a falling edge; the 4-entry queue buffers two full bits
+(125 clocks), so loop branches and `out` autopulls never threaten a deadline.
+
+The queue follows six rules ([sim/model/ISA.md](sim/model/ISA.md)):
+
+1. **On time means at least 2 clocks ahead.** A timed write issued in clock `now` is on time
+   when `passed = 0` and `(T - now) >= 512` ticks. Those 2 clocks give the hardware one clock
+   to pop the entry ahead of the edge and compute its delay-line tap count, and the next rising
+   edge to launch it.
+2. **Queue full stalls.** If 4 entries are already waiting, the instruction stalls and retries
+   next clock without consuming OSR bits or marking itself late.
+3. **Popping in time.** At the start of each clock, consecutive head entries whose instant falls
+   in the upcoming clock `[now + 256, now + 512)` pop together. Writes to different pins at the
+   same `T` take effect together; two writes to the same pin at the exact same `T` coalesce
+   with the later write winning.
+4. **Timed outputs vs ordinary pins.** A `pins` write to a configured timed output fires at `T`
+   exactly. Any write to a non-timed pin — and every `pindirs` write — updates the pin latch at
+   the first rising clock edge at or after `T`: `s(T) = (T + 255) & ~255` (rounded up, never
+   early: at `now + 256` if `T[7:0] == 0`, else deferred one clock to `now + 512`).
+5. **Late writes set `late`.** If a timed write is issued with `passed = 1` or
+   `(T - now) < 512`, or if a queued entry is already past when it reaches the head, or if a
+   second entry tries to move the same timed output at a different instant within the same
+   clock, the SM sets the sticky **`late`** flag (SM status 11, host `STATUS[6]`) and applies
+   the write at the next rising clock edge (`now + 256`, or after earlier entries in the
+   queue).
+6. **Untimed writes wait in line.** An untimed pin write (`set`, `out`, or `alu` without `@t`)
+   stalls until the timed-write queue is empty, then applies at `now + 256`, so an untimed
+   write never overtakes a scheduled one. `flush` can drop queued writes if a protocol aborts
+   (an edge already launched at the previous clock edge is not affected).
 
 ### X, Y and the ALU
 
 ![X, Y and the ALU](docs/blocks/alu.svg)
 
-**X** and **Y** are two 16-bit registers for counting and remembering. The most common use is a
-loop: `set x, 7` then `jmp x--, loop` repeats a part of the program 8 times (the jump is taken
-while X is not 0, and X goes down by one each time).
+**X** and **Y** are two 16-bit registers for counting, durations, and temporary values. A loop
+uses `set y, 7` (8-bit constants 0..255) then `jmp y--, bit` to run 8 times; `time x` and
+`time y` write measured intervals into them.
 
-The **ALU** (Arithmetic Logic Unit) is a small calculator. An ALU instruction takes the current
-value of a destination D and a source S, and writes D op S back to D:
+The **ALU** (Arithmetic Logic Unit) takes the current value of a destination `D` and a source
+`S`, and writes `D op S` back to `D`:
 
-- `mov` copies S, `rev` copies it with the bit order reversed;
-- `and`, `or`, `xor`, `xnor` combine D and S bit by bit, for masks and comparisons;
-- `add` and `sub` add and subtract.
+- `mov` copies `S`, `rev` copies `S` with its 16 bits reversed;
+- `and`, `or`, `xor`, `xnor` combine `D` and `S` bit by bit (`xnor d, null` is bitwise NOT);
+- `add` and `sub` add and subtract (16 bits, wrapping).
 
-Sources and destinations include X, Y, the ISR, the OSR, the pins, the pin directions and the
-status bits. Writing to COND rewrites one of the conditions, so a program can change what it
-tests.
+Sources and destinations include `X`, `Y`, `ISR`, `OSR`, all 16 `PINS` and `PINDIRS` (untimed,
+within `PIN_MASK`), `NULL`, `STATUS` (read-only), and `COND` (write-only, rewriting one of the
+4 condition slots from the next clock).
 
 ### Conditions
 
 ![Conditions](docs/blocks/conditions.svg)
 
-`jmp` and `wait` need a yes-or-no test. Each state machine has **4 condition slots**, and each
-slot holds one test, chosen from:
+`jmp` and `wait` test one of **4 programmable condition slots** (`COND0..COND3`), each 8 bits
+choosing a source, an index, and an invert bit:
 
-- the level of a pin;
-- an IRQ flag, its own or the other state machine's;
-- one bit of X or of Y;
-- a **status bit** of the state machine (X is 0, the TX FIFO is empty, a timeout happened, ...)
-  or of the PAU (everything sent, CRC correct, a bit was lost, ...).
+- a GPIO pin (`0..15`, or `in_base + Index` mod 16);
+- an IRQ flag (`0..7`, own or peer);
+- one bit of `X` or `Y` (`0..15`);
+- an **SM status bit** (`0..13`): `X == 0`, `Y == 0`, `X == Y`, `timeout`, OSR empty, ISR full,
+  TX FIFO empty, RX FIFO full, a pin changed since last clock, **event level** (9), **event
+  channel** (10), **`late`** (11), **`overrun`** (12), and **`passed`** (13);
+- a **PAU status bit** (`0..12`): TX idle, RX idle, TX queue empty, RX queue not empty,
+  `CRC == CRC_RES`, stuff error, RX overrun, the four 2-pin line states, and monitor `bit error`.
 
-A test can be inverted (true becomes false). The host fills the slots before the program runs,
-and the program can change one with the ALU while it runs. Four slots are enough for every
-protocol in [programs/](programs/), and keeping them as slots keeps instructions short.
+The host writes `COND_CFG`; `CTRL.RESET` copies it into live `COND`, and the program can
+rewrite any slot with the ALU while running.
 
-`wait` can wait for a test to be true or false, or for it to *change* (an edge: a pin going
-from 0 to 1, say). With a time limit, a `wait` also ends after a set number of steps and sets
-the *timeout* status bit: this is how a program measures whether a pulse was short or long.
+`wait` has three modes (condition edge waits from openPIO are gone; input edges use timed
+inputs):
+
+- `wait until t`: stalls until `passed = 1`.
+- `wait event <a|b|any> [until t | after t]`: pops the oldest event from channel A, channel B,
+  or whichever came first (`any`, A on a tie), loading `E`, event level, and event channel.
+  With `after t`, any queued head at or before `T` is dropped first. With `until t`, if
+  `passed = 1` before an event arrives, the wait finishes and sets the `timeout` status bit.
+- `wait <0|1> cond [until t]`: stalls until the chosen condition slot has that level, or until
+  `passed = 1` when `until t` is given (setting `timeout`).
 
 ### IRQ flags
 
 ![IRQ flags](docs/blocks/irq.svg)
 
-Each state machine has **8 flags**: bits that are either set or clear. A program sets and
-clears them with `irq`, the other state machine can set and clear them too, and so can the host.
-They are used:
+Each SM has **8 flags** (`0..7`), set or cleared by `irq` or by the host's `IRQ` register.
+`irq wait n` sets flag `n` and stalls until it is cleared. Through `IRQ_MASK`, any flag (along
+with RX FIFO not empty on bit 8 and TX FIFO at most 64 words on bit 9) raises the chip's
+**`HOST_IRQ`** pin (`uo_out[1]`) so the microcontroller does not have to poll.
 
-- **between the two state machines:** one waits on a flag, the other sets it when it is time
-  to go. For example, a transmitter tells a receiver "I have finished sending, start listening";
-- **to call the host:** a flag can raise the HOST_IRQ wire (through IRQ_MASK), for example
-  "a frame has arrived" or "error".
-
-*IRQ* stands for Interrupt ReQuest: a signal that asks for attention.
+In builds with two or four SMs, peer SMs (`0` and `1`, `2` and `3`) can also set, clear, and
+test each other's flags. On the one-SM Tiny Tapeout chip, peer flags read 0 and writes to them
+are ignored.
 
 ### OSR: the output path
 
 ![OSR: the output path](docs/blocks/osr.svg)
 
-The **OSR** (Output Shift Register) holds one 16-bit word that is being sent. `pull` loads it
-with the next word from the TX FIFO. Each `out` then takes the next n bits (1 to 16) from it
-and sends them somewhere: to pins, to the PAU, to X or Y, or even to the PC, which makes a jump
-to a position computed from the data.
+The **OSR** (Output Shift Register) holds one 16-bit word being sent. `pull` loads it from the
+TX FIFO (a non-blocking `pull` on an empty FIFO copies `X` instead). Each `out` shifts 1..16
+bits out to `PINS` (or the PAU TX queue when PAU TX is on), `PINDIRS`, `X`, `Y`, `ISR`,
+`NULL`, or `PC` (a computed jump to `value[7:0]`). Adding `@t` or `@t+` on `out pins` or
+`out pindirs` schedules the write in the timed-write queue. `time` can also read the OSR as a
+duration without shifting or pulling.
 
-The bits can leave lowest first (*shift right*, as in UART) or highest first (*shift left*,
-as in SPI); the host chooses.
-
-A counter remembers how many bits have been used. With **autopull** on, when the word is used
-up, the next `out` loads the next word from the FIFO by itself, so a long stream of bits flows
-without a `pull` instruction in the loop.
+Bits leave lowest first (*shift right*, as in UART) or highest first (*shift left*, as in SPI).
+A counter tracks bits used; with **autopull** on (`auto`), once `osr_count` reaches the host's
+pull threshold (1..16), `out` refills the OSR from the TX FIFO automatically — even in the same
+clock after the shift if a word is ready, so continuous streams run without gaps.
 
 ### ISR: the input path
 
 ![ISR: the input path](docs/blocks/isr.svg)
 
-The **ISR** (Input Shift Register) is the mirror of the OSR: each `in` adds n bits to it, from
-pins, from the PAU, from X or Y, from the status bits, or from **TIME**, a counter of the steps
-since the state machine was reset (so a program can measure how long a pulse lasted). `push` moves the
-word into the RX FIFO, towards the host.
+The **ISR** (Input Shift Register) collects 1..16 bits on each `in` from `PINS` (or the PAU RX
+queue when PAU RX is on), `X`, `Y`, `ISR`, `OSR`, `STATUS`, or `NULL` (zeros). `push` moves
+the word into the RX FIFO and clears the ISR and its bit counter; with **autopush** (`auto`),
+`in` pushes automatically once `isr_count` reaches the push threshold.
 
-With **autopush** on, once enough bits are collected (for example 8 for a byte), the `in` pushes
-the word by itself.
+**Sampling `@t`:** `in pins, n @t` (or `@t+`, with PAU RX off) samples the pins as they were at
+the first rising clock edge at or after `T`, `s(T) = (T + 255) & ~255`. Because every digital
+input passes a 2-clock synchronizer, that sample appears on `gpio_in` at `target = s(T) + 512`.
+The SM stalls until `now == target` and then shifts `n` bits into the ISR; if `now` is already
+past `target`, it sets `late` and shifts the current `gpio_in` immediately. In the UART
+receiver, `in pins, 1 @t` samples the centre of each data bit cleanly without polling.
 
 ### FIFOs
 
 ![TX and RX FIFOs](docs/blocks/fifo.svg)
 
-A **FIFO** (First In, First Out) is a queue: words leave in the order they came in. Each state
-machine has two:
+A **FIFO** (First In, First Out) is a queue where words leave in the order they arrived
+([src/fifo.v](src/fifo.v)). The SM has two — **TX** (host to SM) and **RX** (SM to host) —
+sharing one 256 x 16 single-port SRAM.
 
-- the **TX FIFO** carries words from the host to the program;
-- the **RX FIFO** carries words from the program to the host.
+Each queue has three stages with no bypasses: a 1-word register on the host side, a ring in
+SRAM (128 words each by default), and a 4-word fast front next to the SM. That gives **133
+words** each way by default (`8n + 5` TX and `261 - 8n` RX, where `n = FIFO_SPLIT`, 1..31,
+0 = 16, applied on `CTRL.RESET`). Moving the split gives up to **253 words** one way and 13
+the other — enough to hold a burst when the wire is faster than SPI, as in 10BASE-T Ethernet.
 
-Each holds up to **133 words**, so the host can send or collect data in bursts, and the program
-can keep running while the host is busy with something else. The two share one memory block,
-and the host can move the line between them: up to **253 words** one way and 13 the other, for
-an Ethernet frame to send, or to receive faster than the host can read it.
+The SRAM port serves one move per clock in round-robin order — TX refill, TX store, RX store,
+RX fetch — so every pending request is served within 4 clocks (and a lone request every clock).
+Because an SPI word takes at least 96 clocks, the host always finds room in its IN register and
+a ready word in its OUT register, while the SM only touches its 4-word fronts.
 
-Inside, each queue has three parts: a register on the host's side, a long ring in a memory block
-(SRAM; 128 words each by default), and 4 fast words next to the program. The memory can do one thing per
-clock, so the four kinds of moves take turns. The program only ever touches the 4 fast words,
-so it never waits for the memory unless it moves more than about one word every two clocks.
+## Timed outputs
+
+Each SM has **2 timed outputs** (edge placers) — **2 on the Tiny Tapeout chip**. The SM's
+`OUT_TIMED` register assigns each placer to any of the 16 pin positions (within `PIN_MASK`) and
+turns it on. Any timed `pins` write or PAU TX edge targeting that pin uses the placer instead
+of waiting for the next clock edge.
+
+A timed output has two parts ([src/ticksplitter.v](src/ticksplitter.v),
+[src/tick_line_cells.v](src/tick_line_cells.v)):
+
+1. **Launch flip-flop.** Every output pin comes from a single flip-flop (`pad_q`) that combines
+   the pin latch, PAU override, and `PIN_INV` before the clock edge, so handoffs never glitch.
+   At rising edge `T & ~255`, that flip-flop launches the new pin level.
+2. **Tapped delay line (`tick_out`).** The flip-flop feeds a chain of **512 `sg13cmos5l_buf_1`
+   buffers** (one 20 ns clock period is about 440 taps in the fast corner, so 512 always spans
+   a full clock). To keep the selector small, a 32:1 tree of explicit `sg13cmos5l_mux2_1` cells
+   picks every 16th tap (`sel[8:4]`), feeds a 15-buffer (16-tap) fine line, and a 16:1
+   `mux2_1` tree picks the final tap (`sel[3:0]`). Explicit `mux2_1` cells hold their output
+   steady when both inputs agree, so changing the select while the line behind the last edge
+   holds one level does not glitch.
+
+To choose how many taps `n` delay an edge by `f = T[7:0]` ticks (0..255) into its clock,
+[src/ticksplitter.v](src/ticksplitter.v) multiplies `f` by the reference line's measured taps
+per half-clock (`REF_RISE` for a rising edge at the pad, `REF_FALL` for a falling edge, in Q8.8
+codes where `REF + 384` adds the 1.5-tap offset of `256` summed codes):
+
+```
+n = min((f * ((REF + 384) >> 4) + 1024) >> 11, 511)
+```
+
+In plain terms, that is `f / 128` half-clocks times the measured taps per half-clock, rounded.
+`n` is registered alongside `pad_q` at the launching clock edge. Because one flip-flop launches
+the pin, a timed output changes at most once per clock; silicon adds the same fixed path delay
+(flip-flop, mux trees, pad) to every edge, so intervals between edges stay exact.
+
+Example: at 115200 baud, consecutive UART edges fall 434.03125 clocks apart. From bit to bit,
+`T[7:0]` steps by 8 ticks (0.625 ns), and the placer smoothly shifts each edge across the 20 ns
+clock period instead of snapping it to 434 or 435 clocks.
+
+## Timed inputs
+
+Each SM has **2 timed input channels**, **A** and **B** (**2 on the Tiny Tapeout chip**), plus
+**1 shared reference line** for the chip ([src/tt_um_theotacconi_ticksplitter.v](src/tt_um_theotacconi_ticksplitter.v)).
+`TICK_PINS` chooses which pin (0..15) each channel watches and enables it. Unlike ordinary pin
+reads, a timed input taps the input pad directly, **before** the 2-flip-flop synchronizer.
+
+### Two-bank capture
+
+In [src/tick_line_cells.v](src/tick_line_cells.v), the input runs down **226 `sg13cmos5l_buf_1`
+buffers** — enough to hold one half-clock (10 ns at 50 MHz) even in the fast corner
+(226 x 46 ps = 10.4 ns). Every tap feeds **two latches**:
+
+- **Bank 0 (`ql`, `dllrq_1`)** is transparent while `clk` is low and freezes at the **rising**
+  edge `256n`, capturing the low half `(256n - 128, 256n]`.
+- **Bank 1 (`qh`, `dlhrq_1`)** is transparent while `clk` is high and freezes at the **falling**
+  edge `256n + 128`, capturing the high half `(256n, 256n + 128]`.
+
+Two banks use the same number of latches as one full-period line, but half the buffers and half
+the travel distance, which halves supply-noise accumulation and gives each bank's encoder a
+full half-clock (10 ns) to read the frozen taps ([src/tick_in.v](src/tick_in.v)).
+
+The encoder (`tick_enc` in [src/tick_in.v](src/tick_in.v)) finds the newest edge in two steps:
+first it checks 14 coarse group boundaries (every 16 taps) to find the first group whose end
+differs from tap 0's level, then it scans that group's 18 taps to locate tap `k` (meaning the
+edge travelled `k + 1.5` taps, +/- 0.5 tap, before the bank froze). Every tap is filtered by a
+**majority of three** adjacent latches so a single latch caught mid-transition is outvoted.
+
+Each half-clock records at most one edge: an odd number of edges records the newest edge and
+the end-of-half level, while an even number (a pulse shorter than half a clock, < 10 ns at
+50 MHz) is not seen. A channel can therefore capture up to **2 edges per clock**.
+
+### The event queue and the latency rule
+
+At each rising clock edge `m + 1`, `tick_in` registers the two halves that froze at `256m`
+(bank 0) and `256m + 128` (bank 1). During clock `m + 1`, [src/ticksplitter.v](src/ticksplitter.v)
+converts their tap codes into 32-bit instants and loads them into the SM's **4-deep event
+queue** for channel A or B (`{instant, level}`, chronological order: bank 0 then bank 1). If an
+edge arrives when the queue is already full, the new edge is dropped and the SM sets sticky
+**`overrun`** (SM status 12, host `STATUS[7]`). While the PAU uses a channel, its events go
+directly to the PAU instead of the queue.
+
+That pipeline gives a fixed **latency rule** ([sim/model/ISA.md](sim/model/ISA.md)):
+
+- an edge in the first half of clock `n`, `(256n, 256n + 128]`, becomes visible at the start of
+  clock `n + 2`;
+- an edge in the second half of clock `n`, `(256n + 128, 256n + 256]`, becomes visible at the
+  start of clock `n + 3`.
+
+Every edge therefore arrives **1.5 to 2.5 clocks** (384 to 640 ticks) after it happened. Said
+another way, at the start of clock `now`, every edge with instant `e <= now - 384` has been
+delivered.
+
+### Calibration by the reference line
+
+Buffer delay varies across chips, voltage, and temperature, and rising edges do not travel at
+the exact same speed as falling edges. The **reference line** (`u_ref` in
+[src/tt_um_theotacconi_ticksplitter.v](src/tt_um_theotacconi_ticksplitter.v)) is an identical
+`tick_in` fed by the chip's own clock `clk`. Every clock, it measures one falling edge
+(`ref_k0`) and one rising edge (`ref_k1`) that are **exactly half a clock (128 ticks) old**.
+
+Over every **256-clock window** (5.12 us at 50 MHz), [src/ticksplitter.v](src/ticksplitter.v)
+sums those 256 codes into **`REF_RISE`** and **`REF_FALL`** (Q8.8 taps per half-clock; reset
+`0x9100`, 145 taps). When a window ends, a serial restoring divider takes 24 clocks (12 bits
+for rising, 12 for falling) to compute one calibration factor per polarity:
+
+```
+R = min(floor(2^26 / (REF + 384)), 4095)
+```
+
+which enters service 32 clocks after the window ends (reset value 1789). When an input event
+with code `k` is delivered, its offset before the bank's closing edge `close` is computed with
+the `R` of its polarity (`REF_RISE` for level 1, `REF_FALL` for level 0):
+
+```
+offset  = min(((2k + 3) * R + 2048) >> 12, 128)
+instant = close - offset
+```
+
+That is `(k + 1.5)` taps divided by the measured taps per half-clock, times 128 ticks,
+rounded. Example: if a falling edge arrives 3 ns before a rising clock edge, bank 0 catches it
+around tap 43 (at typical 68.3 ps/tap); calibration scales 44.5 against the reference's ~146.5
+taps per 10 ns and stamps it 39 ticks before the rising edge. Setting `TICK_CFG[0] = 1` enables
+**raw mode**, storing `{23'b0, bank, k[7:0]}` directly so the delay lines can be inspected on
+silicon.
+
+## Why delay lines in standard cells work
+
+Digital chips normally restrict everything to clock edges. Ticksplitter gets 78 ps resolution
+from ordinary standard cells — with no analog circuits and no PLL — for four reasons
+([src/tick_line_cells.v](src/tick_line_cells.v), [src/tick.sdc](src/tick.sdc),
+[KNOWLEDGE.md](KNOWLEDGE.md)):
+
+1. **A buffer is finer than a tick in typical silicon.** On IHP 130 nm CMOS5L, one routed
+   `sg13cmos5l_buf_1` delays an edge by **45.8 / 68.3 / 108.6 ps** (fast / typical / slow
+   corner). That gives roughly 145 taps per half-clock in typical silicon, and still fits inside
+   226 input taps and 512 output taps in the fast corner.
+2. **Process, voltage, and temperature drift are shared across the die.** The slow corner is
+   about 1.57x slower than typical, so an uncalibrated buffer chain would be useless. Because
+   the input lines, output lines, and reference line are all built from the same `buf_1` cells
+   on the same silicon, their delays move together. Measuring the clock every 256 clocks cancels
+   that drift continuously for both polarities. In gate-level SDF simulations across CMOS5L
+   corners, calibrated edge error is **13 / 20 / 33 ps rms** (fast / typical / slow); on the
+   Tang Nano FPGA prototype, twin carry chains correlated at **0.973** and a clock-fed
+   reference line cut real edge error from 191 ps to 106 ps.
+3. **Metastability and glitches are contained.** An asynchronous input edge can hit a latch
+   just as it closes; majority-of-three filtering in `tick_enc` outvotes any single uncertain
+   latch. On the output side, a single launch flip-flop and explicit `mux2_1` trees keep every
+   placed edge glitch-free.
+4. **The synthesis and layout tools are constrained to preserve the lines.** Left alone,
+   synthesis removes "redundant" buffer chains, and clock-tree synthesis treated the clock-fed
+   reference line as a clock net and built 226 clock trees on it. Hand-instantiated `(* keep *)`
+   cells, dont-touch rules ([src/config.json](src/config.json)), and
+   [src/tick.sdc](src/tick.sdc) (`set_disable_timing` on the reference line's first tap,
+   `set_false_path` on async latch inputs and delayed outputs) keep the chains untouched while
+   the rest of the chip closes timing at 50 MHz across every corner (down to 1.08 V and 125 C,
+   0.95 ns of setup slack).
+
+One physical detail matters on the board ([docs/info.md](docs/info.md),
+[KNOWLEDGE.md](KNOWLEDGE.md)): because a timed input watches the pad before the synchronizer,
+a slowly rising wire (such as an open-drain bus with a weak pull-up) can cross the input
+threshold more than once and queue an extra rise/fall pair. Keep pull-ups strong and wires
+short.
 
 ## The PAU
 
 ![PAU](docs/blocks/pau.svg)
 
-Some parts of a protocol are too fast or too fiddly to do with instructions, one bit at a time.
-The **PAU** (Protocol Acceleration Unit) does them in hardware, between the shift registers and
-the pins. It is optional: a program that does not turn it on uses the pins directly, as in the
-UART example.
+Some parts of a serial protocol are too fast or too fiddly to do one bit at a time in a
+program. The **PAU** (Protocol Acceleration Unit, [src/pau.v](src/pau.v)) sits between
+`out`/`in pins` and the pins, and runs its own bit timing in **ticks**. It is optional:
+programs that do not enable it drive and read the pins directly, as in the UART example.
 
-When the PAU transmitter is on, `out pins` puts bits into its 16-bit **TX queue** instead of on
-the pin; the PAU sends them with exact timing while the program goes on. When the receiver is
-on, `in pins` takes bits from its **RX queue**, already decoded. Along the way:
+When PAU TX is on, `out pins` appends bits into its 16-bit **TX queue** and the PAU drives pin
+`out_base` (and `out_base + 1` with `PIN2`). When PAU RX is on, `in pins` takes already-decoded
+bits from its 16-bit **RX queue**. Each feature is a setting, not a hardwired protocol:
 
-- **Line code.** A bit is not always just "low for 0, high for 1" on the wire. USB, for
-  example, uses NRZI: a 0 flips the line, a 1 leaves it as it is. Ethernet uses Manchester: each
-  bit is a change in the middle of its time. The PAU reads the code from a 16-bit table
-  (PAU_CODE) that says what the line does in each half of a bit, so it handles the common codes
-  (NRZ, NRZI, Manchester, BMC, Miller, ...) and others with no new hardware.
-- **Bit clock.** The PAU times the bits itself, H steps for each half of a bit (PAU_BAUD), or
-  follows a clock wire from the other device, as in SPI. A program can set H from a rate it
-  measured (*autobaud*).
-- **Clock recovery.** When receiving, the PAU finds where each bit starts from the changes on
-  the line, so it stays in step with a sender whose clock is slightly fast or slow.
-- **Bit stuffing.** Some protocols (USB, CAN, HDLC) insert an extra bit after a run of equal
-  bits, so the line never stays still for long. The PAU adds these bits when sending and removes
-  them when receiving, and reports a wrong one.
-- **CRC.** A CRC (Cyclic Redundancy Check) is a checksum: a number computed from the bits of a
-  message, sent after it, that lets the receiver detect errors. The PAU computes any CRC from 1
-  to 32 bits as the bits pass, appends it when sending, and tells the program whether a
-  received message was correct.
-- **Monitor.** On a shared wire (CAN, LIN, 1-Wire) several devices can talk at once. The PAU
-  compares each bit it sends with the line; if another device overrides it, it stops at once
-  and reports it. This is how CAN decides which device keeps talking.
+- **Line code (`PAU_CODE`).** A 16-bit table says what the line does (hold, toggle, 0, or 1) in
+  each half of a bit given the bit and the previous bit, covering NRZ, NRZI (USB, HDLC),
+  Manchester (10BASE-T Ethernet, DALI), biphase mark (USB PD), FM0, differential Manchester,
+  and Miller (MFM floppy disks).
+- **Bit timing in ticks (`H`).** With its own clock (`EXT = 0`), a half-bit lasts `H` ticks
+  (`PAU_HALF_LO/HI`, minimum 256, or written live by `time half d`). The transmitter advances a
+  32-bit phase accumulator `tx_t += H` (starting at `T` if turned on with `set pau_ctl @t`,
+  else `now + 512`) and places edges through the SM's timed outputs when configured on its
+  pins. With an external clock (`EXT = 1`, level codes), **channel B** timed-input events
+  supply the shift and sampling edges for all four SPI `CPOL`/`CPHA` modes.
+- **Clock recovery from edge instants.** With RX on, the PAU takes **channel A** timed-input
+  events directly and tracks one 32-bit phase accumulator `rx_t` up to the horizon `now - 384`:
+  level codes re-anchor at `e + H` (bit centre) and step by `2H`; transition codes re-anchor at
+  `e + H/2` and step by `H`, ending a frame after more than `RUN + 2` half-bits at one level or
+  a code violation. Because edges arrive with tick instants rather than clock-grid samples,
+  10BASE-T Ethernet (`H = 640` ticks at 50 MHz) receives at 50 MHz without needing a faster
+  clock.
+- **Bit stuffing.** Inserts a stuffed bit after `STUFF_LEN` qualifying bits (USB, CAN, HDLC)
+  when sending, removes it when receiving, and sets sticky `stuff error` if the stuffed bit is
+  wrong.
+- **CRC.** Computes any 1-to-32-bit MSB-aligned CRC (`CRC_CFG`, `CRC_POLY`, `CRC_RES`), one bit
+  per clock, as data bits pass TX or RX (or fed from the ISR with `pau crc_feed`), appends it
+  on `pau crc_append`, and reports `CRC == CRC_RES`.
+- **Monitor.** On a shared wired-AND bus (CAN, LIN, 1-Wire), compares each monitored TX bit
+  against channel A's level at the end of its first half (`t_start + H`, or at the channel B
+  sampling edge when `EXT = 1`). On a mismatch, it sets sticky `bit error` and releases the
+  pins immediately.
 
-The host sets up the protocol's parameters once (which line code, which CRC, which stuffing
-rule); the program turns the parts on and off as a message goes by. A protocol is then one
-choice in each of these few dimensions, plus a short program for the framing. USB low speed,
-for example, is NRZI, two complementary pins, stuffing after six 1s, a CRC-16, and a
-19-instruction program.
+A protocol is then one point in those settings plus a short framing program: USB low speed, for
+example, is NRZI on two complementary pins (`PIN2`), bit stuffing after six 1s, a CRC-16, and a
+short program that handles packet framing and end-of-packet states.
 
 ## Pins
 
-The instruction set has **16 pin positions**, numbered 0 to 15. Each chip connects them to its
-real contacts. On the Tiny Tapeout chip, 14 are usable:
+The instruction set has **16 pin positions**, numbered 0 to 15. On the Tiny Tapeout chip
+([src/tt_um_theotacconi_ticksplitter.v](src/tt_um_theotacconi_ticksplitter.v),
+[docs/info.md](docs/info.md)), 14 are usable:
 
-| Pins | What they can do |
-|---|---|
-| 0 to 7 | input or output on the same contact |
-| 10 | output only |
-| 11 to 15 | output and input, on two separate contacts |
-| 8, 9 | none: those contacts belong to the SPI link with the host |
+| Pins | Pads | What they can do |
+|---|---|---|
+| 0 to 7 | `uio[0..7]` | bidirectional: direction latch, open drain, PAU monitor |
+| 8, 9 | — | none: those pads belong to the host SPI (`SCLK`, `MOSI`, `MISO`, `HOST_IRQ`) |
+| 10 | `uo_out[2]` | output only (its input pad is `CS_N`) |
+| 11 to 15 | `uo_out[3..7]`, `ui_in[3..7]` | output and input on separate pads |
 
-**Pin control**, the bar on the right of the big drawing, does three things:
+**Pin control** ([src/ticksplitter.v](src/ticksplitter.v)) does four things:
 
-- **Direction.** Each pin is either an *output* (the chip sets its level) or an *input* (the chip
-  only reads it). Programs change the direction with `set pindirs` or `out pindirs`.
-- **Open drain.** Some buses (I2C, 1-Wire, SWD) share one wire between several devices. Every
-  device may only pull the wire low or let go of it; a resistor pulls it high when nobody pulls
-  it low. The host marks such pins as *open drain*, and then the chip never drives them high.
-- **Input synchronizer.** A signal from outside can change at any moment, even in the middle of
-  a clock tick. Each input passes through two flip-flops first (a *2-flip-flop synchronizer*),
-  so the chip always sees a clean 0 or 1, exactly two clocks late. Because the delay is always
-  the same, it never upsets the timing.
+- **Direction.** Bidirectional pins are outputs or inputs under `set pindirs`, `out pindirs`,
+  or `alu pindirs`. Direction changes always happen on a rising clock edge.
+- **Output polarity (`PIN_INV`).** Setting bit `i` of chip register `PIN_INV` inverts the
+  output driven on pin `i` (before open drain) for timed writes, untimed writes, and PAU TX
+  alike, without inverting inputs. Example: switching an SPI controller between `CPOL = 0` and
+  `CPOL = 1` is one bit in `PIN_INV`, with the same program.
+- **Open drain (`GPIO`).** On shared buses (I2C, 1-Wire, SWD), a pin marked open drain only
+  pulls low or floats (an external pull-up resistor pulls it high). Only pins 0..7 support open
+  drain and reading back their own driven wire.
+- **Input synchronizer vs timed inputs.** Ordinary pin reads (`gpio_in`) pass a 2-flip-flop
+  synchronizer so the digital logic always sees a clean 0 or 1, exactly two clocks late. Timed
+  inputs (`TICK_PINS`) bypass the synchronizer and read the pad directly.
 
-## Two state machines together
+Every output pin is driven from a single flip-flop (`pad_q`, optionally followed by a timed
+output's delay line), so switching between the pin latch, the PAU, and `PIN_INV` never glitches
+a clock line.
 
-The two state machines run side by side on the same pins:
+## One state machine on the chip
 
-- they can **start on the same clock**, with one write of the host;
-- they **signal each other** through IRQ flags: each can set, clear and test the other's flags;
-- they **share the pins**: each state machine has a PIN_MASK, the pins it is allowed to change,
-  so they do not get in each other's way. If both change the same pin at the same time, state
-  machine 1 wins.
+The Tiny Tapeout chip fits in **8 x 4 tiles (1.72 x 0.71 mm)** on IHP 130 nm CMOS5L and carries
+**one state machine** (`ID = 0x1154`: ISA v1, 1 SM, `'T'`;
+[src/tt_um_theotacconi_ticksplitter.v](src/tt_um_theotacconi_ticksplitter.v)).
 
-Typical pairs: one transmits while the other receives (full duplex), or one generates a clock
-while the other talks to a device on it.
+Why did two not fit? In openPIO v3, two SMs fit on 8 x 4 tiles (~416k um^2 of cells). Adding
+time-as-data more than doubled each SM ([KNOWLEDGE.md](KNOWLEDGE.md)): a Ticksplitter SM
+synthesizes to ~193k um^2 (+25k PAU) versus v3's 83k (+30k), mostly in the 4-deep event queues
+(~33k), the 4-deep timed-write queue (~27k), and 32-bit time state (`T`, `E`, `H`), plus ~303k
+for five delay lines, calibration multipliers, FIFOs, and four edge placers. With 2 SMs,
+synthesized cell area reached ~684k–735k um^2 (66% placement density before resizer, clock
+tree, hold buffers, and decaps, which grow cells by ~1.45x, against a routable synthesized
+budget of ~450k–500k um^2); detailed placement failed inside clock-tree synthesis.
+
+With **1 SM** — and two fewer SRAM macros, freeing 67k um^2 of core area — the chip lands at
+**46k standard cells and 2 SRAMs, 15 mW**, signed off at 50 MHz in every corner
+([README.md](README.md)). The Tang Nano 20K FPGA build
+([fpga/tang_nano_20k/tang_top.v](fpga/tang_nano_20k/tang_top.v)) also runs 1 SM at 27 MHz,
+matching the taped-out chip.
+
+The instruction set ([sim/model/ISA.md](sim/model/ISA.md)), the Python reference model
+([sim/model/chip.py](sim/model/chip.py)), and the RTL core
+([src/ticksplitter.v](src/ticksplitter.v), parameter `N_SM`) all keep support for **1, 2, or 4
+SMs**. When multiple SMs are built:
+
+- all SMs share chip time `now`, so two SMs scheduling writes at the same `T` change their pins
+  together to a tick;
+- one write to `CTRL` starts or resets any set of SMs on the same clock;
+- peer SMs (`0` and `1`, `2` and `3`) signal each other through peer IRQ flags;
+- all SMs share the 16 pin latches under their `PIN_MASK`, with the highest-numbered SM winning
+  if two target the same pin (including timed outputs and PAU TX).
 
 ## Why the timing is exact
 
-Every instruction takes a known number of steps, and nothing on the state machine's path waits
-for something it cannot see: there is no cache, no shared bus, and the input delay is always
-the same two clocks. The timing of a program can therefore be read from
-its text: `out pins, 1 [6]` followed by `jmp x--, bit` is exactly 8 steps per bit, every time.
-This is what lets openPIO do in hardware what a microcontroller struggles to do in software.
+Every instruction takes one clock, with no cache, no shared bus, and only known stalls. Unlike
+a clock-grid PIO, a program does not have to match its instruction count to the wire's bit
+rate: it computes the instant of each edge and hands it to the timed-write queue, or waits for
+an input edge's measured instant.
+
+As long as every timed write is issued at least 2 clocks before `T` (and every `in pins @t`
+before `s(T) + 512`), the hardware places or captures it at the exact instant regardless of how
+many instructions ran in between. The assembler ([sim/model/asm.py](sim/model/asm.py)) checks
+every path between timed actions against those deadlines before the program ever runs on the
+chip.
 
 The drawings on this page are generated by [docs/diagrams.py](docs/diagrams.py).
