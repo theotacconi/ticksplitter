@@ -29,3 +29,6 @@ if {[llength $host_wdata_regs] != 16} {
 }
 set_multicycle_path -setup 2 -from $host_wdata_regs
 set_multicycle_path -hold 1 -from $host_wdata_regs
+
+# The delay lines.
+source [file join [file dirname [info script]] tick.sdc]

@@ -209,6 +209,16 @@ What each program had to get right (programs/*/test_*.py hold the details):
   but the SMs is ~303k (five tick lines 122k, calibration 70k with 8 offset multipliers 38.6k,
   FIFOs 44k, placers 46k). No trimming closes -250k with 2 SMs, so the Tiny Tapeout top has one
   SM (372k with the stub, two SRAMs fewer: 67k more core); the model and the FPGA keep 2.
+- The reference line is fed by the clock, so OpenROAD's CTS took every tap for a clock net and
+  built 226 trees on it (678 buf_8: the line is then no line, and their wide-rule nets congested
+  global routing). `set_sense -stop_propagation` on its input is accepted and ignored by CTS;
+  `set_disable_timing` on the first tap's arc stops the clock there (src/tick.sdc).
+- A flip-flop read both at the SPI (top left) and across the SM is placed between them: en,
+  through STATUS and the SM's run, began the worst slow-corner path with 10 ns of buffers (ts7,
+  -5.5 ns at 20 ns). The SM's run got its own flip-flops (same next value, a different function,
+  so synthesis keeps both).
+- One SM's logic gathers on its two SRAMs' pin edge (106 pins along the top of each, FS): with
+  both macros in the bottom left corner, global routing overflowed in a band beside them.
 - Edge placer: 512 taps (one clock in the fast corner is ~440), coarse every 16 then a 16-tap
   line, explicit mux2_1 trees (IHP's mux2 is an AOI with an internal select inverter: when both
   inputs agree its output node floats briefly but never flips). Open question for gate-level

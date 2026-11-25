@@ -35,8 +35,21 @@ def seed(reader, pattern):
     yc = (core.yMin() + core.yMax()) // 2
     xc = (core.xMin() + core.xMax()) // 2
     count = [0] * n
+    # the delay lines (timed inputs, reference, placers) start under the TT pins, top left,
+    # each in its own spot, out of the SMs' way
+    tick = re.compile(r"^(?:g_ch\\?\[(\d)\\?\]\.u_(in|out)|u_(ref))\.")
+    ytop = core.yMax() - 50 * 1000
+    ntick = 0
     for inst in block.getInsts():
         if inst.isFixed() or inst.getMaster().isBlock():
+            continue
+        m = tick.match(inst.getName())
+        if m:
+            c = int(m[1]) if m[1] else 0
+            x, y = (900, ytop) if m[3] else (260 + 160 * c, ytop) if m[2] == "in" else (120, ytop - 60 * 1000 * c)
+            inst.setLocation(core.xMin() + x * 1000, y)
+            inst.setPlacementStatus("PLACED")
+            ntick += 1
             continue
         ks = owner.get(inst.getName(), ())
         if len(ks) == 1:
@@ -46,7 +59,7 @@ def seed(reader, pattern):
         else:
             inst.setLocation(xc, yc)
         inst.setPlacementStatus("PLACED")
-    print(f"[INFO] Seeded {' / '.join(map(str, count))} cells in {n} columns, the rest at the centre.")
+    print(f"[INFO] Seeded {' / '.join(map(str, count))} cells in {n} columns, {ntick} delay-line cells under the pins, the rest at the centre.")
 
 
 if __name__ == "__main__":
