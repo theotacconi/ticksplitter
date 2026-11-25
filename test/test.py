@@ -22,7 +22,12 @@ see it.
                             relative to the clock edge and checked against T within 2 taps
     test_pins_10_to_15      SET on pins 10-15 (uo_out[2..7]), read back through ui_in[3..7]
                             by SM 0, and flag 0 on HOST_IRQ
+
+At gate level the cells' functional models have no delay, so the delay lines have no taps to
+measure with: the two timed tests need the routed delays (GL_SDF=1, an SDF-annotated run) and are
+skipped otherwise.
 """
+import os
 import sys
 from pathlib import Path
 
@@ -388,7 +393,10 @@ loop:
 """
 
 
-@cocotb.test()
+NO_TAPS = os.environ.get("GATES") == "yes" and os.environ.get("GL_SDF") != "1"   # zero-delay cells
+
+
+@cocotb.test(skip=NO_TAPS)
 async def test_timed_input(dut):
     """Sub-clock rising and falling edges on uio[4] across both clock halves after >= 2 reference
     windows settle; check E and the SM's measured (E - T) against the true instant within 2 taps."""
@@ -452,7 +460,7 @@ loop:
 """
 
 
-@cocotb.test()
+@cocotb.test(skip=NO_TAPS)
 async def test_timed_output(dut):
     """Sub-clock rising and falling edges on pin 10 (uo_out[2], OUT_TIMED) across 0..255 ticks;
     measure each edge time in ps relative to the rising clock edge and check against T within 2 taps."""

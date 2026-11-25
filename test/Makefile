@@ -39,6 +39,7 @@ endif
 else
 
 # Gate level simulation:
+export GATES GL_SDF
 SIM_BUILD				= sim_build/gl
 COMPILE_ARGS    += -DGL_TEST
 COMPILE_ARGS    += -DFUNCTIONAL
