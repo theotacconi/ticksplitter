@@ -9,7 +9,12 @@ module tb ();
   // Waveform dump: open tb.fst with GTKWave or Surfer
   initial begin
     $dumpfile("tb.fst");
+`ifdef SDF_FILE
+    $dumpvars(1, tb);                     // the top's pins only: the routed netlist is large
+    $sdf_annotate(`SDF_FILE, user_project);
+`else
     $dumpvars(0, tb);
+`endif
     #1;
   end
 

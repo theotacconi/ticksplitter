@@ -217,6 +217,33 @@ What each program had to get right (programs/*/test_*.py hold the details):
   ps on real edges) and measures the tap delay continuously. Pico vs Tang Nano crystal: -2.17
   ppm, drift visible at 0.001 ppm over 1.5 s.
 
+## Ticksplitter with routed delays, 2026-11-25 (ts16 SDF; `test/gl_sdf.py`)
+
+- A calibration measures the line it reads, nothing else. The reference and input lines' taps
+  each drive two latches (typ 96.7 / 88.9 ps rising / falling); the placers' coarse taps drive
+  only the next buffer (58.4 / 58.9), their fine taps a mux (75 / 72). The first RTL converted
+  ticks to placer taps with REF as if the taps were the same: every placed fraction would have
+  come out at 0.6 of itself. The ratio is a property of the layout, stable across corners
+  (1.54 / 1.58 / 1.59 placer per reference tap, fine 1.25 coarse): the placers now take a gain
+  (`TICK_CFG[15:6]`, reset 800 / 512) a host can trim, and a fixed 4/5 table for the fine line.
+- The reference line carries the clock as data, and the clock tree reaches the latches' gates
+  after the line's input: 111 / 90 / 37 ps (fast / typ / slow), two fast taps. The bank closing
+  on an edge already held that edge in taps 0-1, the encoder's newest level (majority of taps
+  0..2) read it, and REF came out 1 tap in the fast corner. No check saw it: the latches' D are
+  false paths and the first tap's arc is disabled (or CTS builds a tree on the line). The
+  reference encoder now starts at tap 16 and adds 16 (`tick_in` LEAD); the skew still biases
+  REF by skew / tap (up to 1.1 %, fast).
+- The FPGA's reference line had the same race, larger: its rising-edge bank samples on the
+  inverted clock, ~20 taps after the clock's own falling edge entered the line, and REF_RISE
+  read 19 taps (REF_FALL 168) while every board check passed, the programs mostly timing
+  falling edges. The FPGA skips 32 taps (`REF_LEAD`); `bringup.py` now checks the two REFs agree.
+- Gate-level simulation with SDF found both, where STA, RTL lockstep and cocotb on the line
+  models could not. The SDF lacks the disabled arc, so the simulated first tap is 0 ps.
+- At gate level check intervals, not instants: pads, clock tree and line entry add a fixed
+  latency per edge polarity (ts16 typ: a placed edge ~4.5 ns), and the test's own clock count
+  slipped a clock in one corner. `test/test.py` fits a latency per polarity (and, for the
+  placers, a scale) and checks every edge against the fit.
+
 ## Ticksplitter area, 2026-11-24 (synthesis, typical corner; layout runs in openPIO/.scratch/ll/ts*)
 
 - Compare synthesized area with synthesized area: G3c (openPIO v3 + 4 timed inputs + 2 placers,

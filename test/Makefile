@@ -40,10 +40,11 @@ else
 
 # Gate level simulation:
 export GATES GL_SDF
-SIM_BUILD				= sim_build/gl
 COMPILE_ARGS    += -DGL_TEST
 COMPILE_ARGS    += -DFUNCTIONAL
 COMPILE_ARGS    += -DSIM
+ifneq ($(GL_SDF),1)
+SIM_BUILD				= sim_build/gl
 VERILOG_SOURCES += $(PDK_ROOT)/ihp-sg13cmos5l/libs.ref/sg13cmos5l_io/verilog/sg13cmos5l_io.v
 VERILOG_SOURCES += $(PDK_ROOT)/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/verilog/sg13cmos5l_udp.v
 VERILOG_SOURCES += $(PDK_ROOT)/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/verilog/sg13cmos5l_stdcell.v
@@ -51,6 +52,15 @@ VERILOG_SOURCES += $(SRAM_MODELS)
 
 # this gets copied in by the GDS action workflow
 VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
+else
+# with the routed delays of a CORNER (fast, typ, slow), from gl_sdf.py
+CORNER          ?= typ
+SIM_BUILD        = sim_build/gl_sdf_$(CORNER)
+COMPILE_ARGS    += -gspecify -ginterconnect -DSDF_FILE=\"$(PWD)/gl_sdf/$(CORNER).sdf\"
+VERILOG_SOURCES += $(addprefix $(PWD)/gl_sdf/,sg13cmos5l_io.v sg13cmos5l_udp.v sg13cmos5l_stdcell.v \
+                     RM_IHPSG13_1P_256x16_c2_bm_bist.v RM_IHPSG13_1P_core_behavioral_bm_bist.v \
+                     tt_um_theotacconi_ticksplitter.v)
+endif
 
 endif
 

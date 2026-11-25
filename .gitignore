@@ -17,6 +17,7 @@ test/sim_build/
 test/results.xml
 test/tb.fst
 test/gate_level_netlist.v
+test/gl_sdf/
 
 # SymbiYosys run directories (test/formal/*.sby)
 test/formal/*/
