@@ -416,7 +416,7 @@ A timed output has two parts ([src/ticksplitter.v](src/ticksplitter.v),
    the pin latch, PAU override, and `PIN_INV` before the clock edge, so handoffs never glitch.
    At rising edge `T & ~255`, that flip-flop launches the new pin level.
 2. **Tapped delay line (`tick_out`).** The flip-flop feeds a chain of **512 `sg13cmos5l_buf_1`
-   buffers** (one 20 ns clock period is about 440 taps in the fast corner, so 512 always spans
+   buffers** (a 20 ns clock period is about 505 taps in the fast corner, so 512 always spans
    a full clock). To keep the selector small, a 32:1 tree of explicit `sg13cmos5l_mux2_1` cells
    picks every 16th tap (`sel[8:4]`), feeds a 15-buffer (16-tap) fine line, and a 16:1
    `mux2_1` tree picks the final tap (`sel[3:0]`). Explicit `mux2_1` cells hold their output
@@ -424,18 +424,27 @@ A timed output has two parts ([src/ticksplitter.v](src/ticksplitter.v),
    holds one level does not glitch.
 
 To choose how many taps `n` delay an edge by `f = T[7:0]` ticks (0..255) into its clock,
-[src/ticksplitter.v](src/ticksplitter.v) multiplies `f` by the reference line's measured taps
-per half-clock (`REF_RISE` for a rising edge at the pad, `REF_FALL` for a falling edge, in Q8.8
-codes where `REF + 384` adds the 1.5-tap offset of `256` summed codes):
+[src/ticksplitter.v](src/ticksplitter.v) multiplies `f` by a factor `G`, the placer taps a clock
+holds:
 
 ```
-n = min((f * ((REF + 384) >> 4) + 1024) >> 11, 511)
+G = ((REF_RISE + REF_FALL + 768) * gain + 2^13) >> 14
+n = min((f * G + 1024) >> 11, 511)
 ```
 
-In plain terms, that is `f / 128` half-clocks times the measured taps per half-clock, rounded.
-`n` is registered alongside `pad_q` at the launching clock edge. Because one flip-flop launches
-the pin, a timed output changes at most once per clock; silicon adds the same fixed path delay
-(flip-flop, mux trees, pad) to every edge, so intervals between edges stay exact.
+`REF_RISE + REF_FALL + 768` is the reference line's taps per clock (`768` adds the 1.5-tap
+offset of each polarity's 256 summed codes). The placer's taps are not the reference line's:
+those each drive two latches, the placer's only the next buffer, so a placer tap is faster, by
+1.54 to 1.59 across the corners of the routed layout. `gain` (`TICK_CFG[15:6]`, reset 800, so
+1.5625) carries that ratio, and a host can trim it per chip by placing edges on a pin a timed
+input watches. A serial multiplier recomputes `G` every 256 clocks, with the factors `R`.
+
+The fine line's taps are slower again (each drives a mux input): 5/4 of a coarse tap. So the
+coarse tree takes `n >> 4` groups of 16 taps and the fine tree `(4 * (n & 15) + 2) / 5` fine
+taps. The select is registered alongside `pad_q` at the launching clock edge. Because one
+flip-flop launches the pin, a timed output changes at most once per clock; silicon adds the same
+fixed path delay (flip-flop, mux trees, pad) to every edge, so intervals between edges stay
+exact to the taps.
 
 Example: at 115200 baud, consecutive UART edges fall 434.03125 clocks apart. From bit to bit,
 `T[7:0]` steps by 8 ticks (0.625 ns), and the placer smoothly shifts each edge across the 20 ns

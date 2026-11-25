@@ -52,7 +52,6 @@ CLK_NS = 20.0               # 50 MHz system clock
 CLK_PS = 20_000.0
 CLK_FS = 20_000_000
 TICK_PS = CLK_PS / 256.0    # 78.125 ps per tick
-TAP_PS = 68.3               # tick_line.v default TAP (typical corner, 0.0683 ns)
 
 
 class Recorder:
@@ -172,7 +171,7 @@ async def test_id_and_registers(dut):
     assert await board.read(0, ID) == [0x1154], "ISA v1, 1 SM, 'T'"
     assert await board.read(0, PADS_OUT, 3) == [0xFCFF, 0xF8FF, 0x00FF]
     assert await board.read(0, PINS_OE) == [0xFC00]
-    assert await board.read(0, TICK_CFG) == [0x0000]
+    assert await board.read(0, TICK_CFG) == [0xC800]                # placer gain 800
     model = Chip(1)
     got_lo = await board.read(0, 1, 31)                         # registers 0x01..0x1F
     want_lo = [sm_register(model.sms[0], a, 0xFF) for a in range(1, 32)]
@@ -394,6 +393,32 @@ loop:
 
 
 NO_TAPS = os.environ.get("GATES") == "yes" and os.environ.get("GL_SDF") != "1"   # zero-delay cells
+ROUTED = os.environ.get("GL_SDF") == "1"
+
+
+def latency_fit(name: str, pts: list[tuple[str, int, float, float]], tol_ps: float,
+                scaled: bool) -> tuple[float, dict[int, float]]:
+    """pts: (label, level, x, y) in ps, y measured for x. Silicon adds a fixed latency per edge
+    polarity (pad, clock tree, line entry), so y = x * s + a[level]: fit the scale s (1 unless
+    `scaled`) and the latencies, log them, and assert every point within tol_ps of the fit."""
+    a, s = {}, 1.0
+    by = {lv: [q for q in pts if q[1] == lv] for lv in (0, 1)}
+    mean = {lv: (sum(q[2] for q in g) / len(g), sum(q[3] for q in g) / len(g)) for lv, g in by.items()}
+    if scaled:
+        num = sum((q[2] - mean[q[1]][0]) * (q[3] - mean[q[1]][1]) for q in pts)
+        den = sum((q[2] - mean[q[1]][0]) ** 2 for q in pts)
+        s = num / den
+    for lv in (0, 1):
+        a[lv] = mean[lv][1] - s * mean[lv][0]
+    bad = []
+    for label, lv, x, y in pts:
+        r = y - (s * x + a[lv])
+        cocotb.log.info(f"{name} {label} lvl={lv}: off the fit by {r:+.1f} ps")
+        if abs(r) > tol_ps:
+            bad.append(f"{label}: {r:+.1f} ps off the fit (> {tol_ps:.1f} ps)")
+    cocotb.log.info(f"{name}: scale {s:.4f}, latency rising {a[1]:+.1f} ps, falling {a[0]:+.1f} ps")
+    assert not bad, "; ".join(bad)
+    return s, a
 
 
 @cocotb.test(skip=NO_TAPS)
@@ -407,14 +432,20 @@ async def test_timed_input(dut):
     # Wait >= 2 reference windows (2 x 256 clocks) + 40 clocks for divider settlement
     await ClockCycles(dut.clk, 2 * 256 + 40)
     ref_r, ref_f = await board.read(0, REF_RISE, 2)
-    assert ref_r == 0x9100 and ref_f == 0x9100, f"REF_RISE={ref_r:#06x} REF_FALL={ref_f:#06x}"
+    tap_ps = CLK_PS / ((ref_r + ref_f + 768) / 256)                  # the lines' mean tap
+    cocotb.log.info(f"timed_input REF_RISE={ref_r:#06x} REF_FALL={ref_f:#06x}: {tap_ps:.1f} ps a tap")
+    if ROUTED:                       # 48..192 taps a half clock: 52..208 ps, past every corner
+        assert 0x3000 <= ref_r <= 0xC000 and 0x3000 <= ref_f <= 0xC000, \
+            f"REF_RISE={ref_r:#06x} REF_FALL={ref_f:#06x}"
+    else:
+        assert ref_r == 0x9100 and ref_f == 0x9100, f"REF_RISE={ref_r:#06x} REF_FALL={ref_f:#06x}"
     await board.write(0, CTRL, 0b01)
 
-    # Offsets (ns) spanning both halves of the 20 ns clock, alternating rising/falling edges
+    # Offsets (ns) spanning both halves of the 20 ns clock, alternating rising/falling edges;
+    # E against the instant the edge was driven: in time, not against the test's clock count
     offsets_ns = [1.35, 4.80, 8.75, 11.40, 15.25, 18.90]
     level = 0
-    max_err_ps = 0.0
-    tol_ps = 2.0 * TAP_PS
+    pts = []
     for off_ns in offsets_ns:
         await board.spi(header(OP_TX_PUSH, 0), [0])             # arm T = now
         await ClockCycles(dut.clk, 8)
@@ -430,16 +461,12 @@ async def test_timed_input(dut):
         t_cur = t_lo | (t_hi << 16)
         e_cur = e_lo | (e_hi << 16)
         assert ((e_cur - t_cur) & 0xFFFFFFFF) == meas, f"E-T mismatch: {e_cur - t_cur} vs {meas}"
-        err_ticks = e_cur - true_ticks
-        err_ps = abs(err_ticks) * TICK_PS
-        max_err_ps = max(max_err_ps, err_ps)
-        cocotb.log.info(
-            f"timed_input off={off_ns:5.2f}ns lvl={level}: E={e_cur} true={true_ticks:.2f} "
-            f"err={err_ticks:+.2f} ticks ({err_ticks * TICK_PS:+.1f} ps)"
-        )
-        assert err_ps <= tol_ps, f"off={off_ns}ns: error {err_ps:.1f} ps > 2 taps ({tol_ps:.1f} ps)"
+        cocotb.log.info(f"timed_input off={off_ns:5.2f}ns lvl={level}: E={e_cur} true={true_ticks:.2f}")
+        pts.append((f"off={off_ns:5.2f}ns", level, true_ticks * TICK_PS, e_cur * TICK_PS))
     assert (await board.read(0, STATUS))[0] >> 7 & 1 == 0, "no event overrun"
-    cocotb.log.info(f"timed_input max error: {max_err_ps:.1f} ps (limit {tol_ps:.1f} ps)")
+    _, a = latency_fit("timed_input", pts, 2 * tap_ps, scaled=False)
+    if not ROUTED:                                                  # the model's line: no latency
+        assert abs(a[0]) <= 2 * tap_ps and abs(a[1]) <= 2 * tap_ps, a
 
 
 TIMED_OUT_PROG = """
@@ -467,8 +494,13 @@ async def test_timed_output(dut):
     board = Board(dut)
     await board.start()
     await board.load(0, TIMED_OUT_PROG)
-    # Wait >= 2 reference windows so REF_RISE / REF_FALL have settled
+    # Wait >= 2 reference windows so REF_RISE / REF_FALL and G have settled
     await ClockCycles(dut.clk, 2 * 256 + 40)
+    ref_r, ref_f = await board.read(0, REF_RISE, 2)
+    g = ((ref_r + ref_f + 768) * 800 + 8192) >> 14                  # G of the reset gain
+    tap_ps = TICK_PS * 2048 / g                                     # a coarse placer tap
+    cocotb.log.info(f"timed_output REF_RISE={ref_r:#06x} REF_FALL={ref_f:#06x}: G={g}, "
+                    f"{tap_ps:.1f} ps a tap")
 
     # Target sub-clock tick positions (0..255), alternating rising and falling edges
     fracs = [0, 17, 64, 128, 191, 239, 255, 93]
@@ -496,32 +528,20 @@ async def test_timed_output(dut):
     watcher.cancel()
 
     assert len(edges) == len(fracs), f"expected {len(fracs)} edges, got {len(edges)}: {edges}"
-    t0_ps = board.t0_fs / 1000.0
-    max_err_ps = 0.0
-    tol_ps = 2.0 * TAP_PS
+    # each edge's offset into its launch clock, from the first edge: T_i - f_i is a whole clock
+    # after T_0 - f_0, so the edges' times less those clocks leave f_i plus a fixed latency
+    pts, launch = [], 0
     for i, ((t_edge_ps, lv), f) in enumerate(zip(edges, fracs)):
         assert lv == ((i + 1) & 1), f"edge {i}: expected level {(i + 1) & 1}, got {lv}"
-        want_off_ps = f * TICK_PS
-        # Launch rising clock edge is the nearest clock multiple to (t_edge - want_off)
-        launch_clk = round((t_edge_ps - want_off_ps - t0_ps) / CLK_PS)
-        got_off_ps = t_edge_ps - (t0_ps + launch_clk * CLK_PS)
-        err_ps = abs(got_off_ps - want_off_ps)
-        max_err_ps = max(max_err_ps, err_ps)
-        cocotb.log.info(
-            f"timed_output[{i}] T[7:0]={f:3d} lvl={lv}: got={got_off_ps:8.2f}ps "
-            f"want={want_off_ps:8.2f}ps err={got_off_ps - want_off_ps:+.2f}ps"
-        )
-        assert err_ps <= tol_ps, (
-            f"edge {i} (f={f}): error {err_ps:.2f} ps > 2 taps ({tol_ps:.1f} ps)"
-        )
-        if i > 0:
-            got_dt_ps = t_edge_ps - edges[i - 1][0]
-            want_dt_ps = deltas[i] * TICK_PS
-            assert abs(got_dt_ps - want_dt_ps) <= 2.0 * tol_ps, (
-                f"interval {i}: got {got_dt_ps:.2f}ps vs want {want_dt_ps:.2f}ps"
-            )
+        launch += deltas[i] - (f - fracs[i - 1] if i else f)        # ticks, a multiple of 256
+        y = t_edge_ps - edges[0][0] - (launch - deltas[0] + fracs[0]) * TICK_PS
+        pts.append((f"edge {i} f={f:3d}", lv, f * TICK_PS, y))
     assert (await board.read(0, STATUS))[0] >> 6 & 1 == 0, "no late timed write"
-    cocotb.log.info(f"timed_output max error: {max_err_ps:.2f} ps (limit {tol_ps:.1f} ps)")
+    s, a = latency_fit("timed_output", pts, 2 * tap_ps, scaled=True)
+    cocotb.log.info(f"timed_output: the gain for these taps is {800 / s:.0f} (TICK_CFG[15:6])")
+    assert abs(s - 1) <= (0.03 if ROUTED else 0.005), f"scale {s:.4f}: the default gain is off"
+    if not ROUTED:                                                  # the model's line: no latency
+        assert abs(a[1] - a[0]) <= 2 * tap_ps, a
 
 
 PINS_10_TO_15 = """

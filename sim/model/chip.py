@@ -38,6 +38,7 @@ PAU_MODE_BITS, PAU_CFG_BITS, CRC_CFG_BITS = 0x0FFF, 0x0003, 0x007F
 TICK_PINS_BITS, OUT_TIMED_BITS = 0x1F1F, 0x1F1F
 TAP_TYP = 68.3e-12 * 256 * 50e6         # typical tap delay in ticks (68.3 ps at 50 MHz)
 REF_RESET = 0x9100                      # 145 taps in Q8.8 (ISA.md, Timed inputs)
+GAIN_RESET = 800                        # TICK_CFG[15:6]: placer taps per reference tap * 512
 
 # Pads of the 16 pin positions (HOST.md, Pins), Tiny Tapeout chip: pin k = uio[k] (k < 8), pin 8 + k
 # = uo_out[k] out, ui_in[k] in; uo_out[1:0] and ui_in[2:0] belong to the host.
@@ -49,10 +50,17 @@ def _cal_factor(ref: int) -> int:
     return min((1 << 26) // (ref + 384), 4095)
 
 
-def placer_taps(f: int, ref: int) -> int:
-    """Taps an edge placer delays an edge f = T[7:0] ticks into its clock (ISA.md, Timed
-    outputs): n = min((f * ((REF + 384) >> 4) + 2^10) >> 11, 511)."""
-    return min((f * ((ref + 384) >> 4) + (1 << 10)) >> 11, 511)
+def placer_factor(ref_rise: int, ref_fall: int, gain: int) -> int:
+    """G = ((REF_RISE + REF_FALL + 768) * gain + 2^13) >> 14 (ISA.md, Timed outputs)."""
+    return ((ref_rise + ref_fall + 768) * gain + (1 << 13)) >> 14
+
+
+def placer_sel(f: int, g: int) -> int:
+    """The select of an edge placer for an edge f = T[7:0] ticks into its clock (ISA.md, Timed
+    outputs): n = min((f * G + 2^10) >> 11, 511) taps, n >> 4 coarse groups of 16 and
+    (4 (n & 15) + 2) // 5 fine taps (each 5/4 of a coarse one)."""
+    n = min((f * g + (1 << 10)) >> 11, 511)
+    return (n & ~15) | (4 * (n & 15) + 2) // 5
 
 
 def sm_register(sm: StateMachine, addr: int, irq_mask: int) -> int:
@@ -134,14 +142,15 @@ class Chip:
         self._now_hi_snap = 0
 
         # Timed input capture and reference line (ISA.md, Timed inputs)
-        self.tick_cfg = 0               # bit 0: raw mode
+        self.tick_cfg = GAIN_RESET << 6  # bit 0: raw mode; 15:6 the placers' gain
         self.ref_rise = REF_RESET
         self.ref_fall = REF_RESET
         self._ref_rise_sum = 0
         self._ref_fall_sum = 0
         self._r_rise = _cal_factor(REF_RESET)
         self._r_fall = _cal_factor(REF_RESET)
-        self._r_pending: tuple[int, int, int] | None = None    # (activate_at_now, r_rise, r_fall)
+        self.placer_g = placer_factor(REF_RESET, REF_RESET, GAIN_RESET)
+        self._r_pending: tuple[int, int, int, int] | None = None   # (activate, r_rise, r_fall, g)
 
         self.pin_in = 0                 # levels at the input pads at `now`, bit = pin
         self.edges_in: list[tuple[float | int, int, int]] = []  # (instant, pin, level) in (now-256, now]
@@ -235,7 +244,7 @@ class Chip:
         """Step 1.2: deliver captured events due at `now` (chip.delivered: what the front ends
         handed over, read-only)."""
         if self._r_pending is not None and self.now == self._r_pending[0]:
-            _, self._r_rise, self._r_fall = self._r_pending
+            _, self._r_rise, self._r_fall, self.placer_g = self._r_pending
             self._r_pending = None
 
         # Sync each active SM's channel A base level if it just started or changed channel A pin/enable
@@ -281,7 +290,8 @@ class Chip:
             self._ref_rise_sum = 0
             self._ref_fall_sum = 0
             activate = (self.now + 33 * CLK_TICKS) & TICK_MASK   # 32 clocks after the window ends
-            self._r_pending = (activate, _cal_factor(self.ref_rise), _cal_factor(self.ref_fall))
+            self._r_pending = (activate, _cal_factor(self.ref_rise), _cal_factor(self.ref_fall),
+                               placer_factor(self.ref_rise, self.ref_fall, self.tick_cfg >> 6))
 
     @property
     def ref_code(self) -> int:
@@ -589,7 +599,7 @@ class Chip:
         elif addr == GPIO:
             self.bus.od_mask = val
         elif addr == TICK_CFG:
-            self.tick_cfg = val & 1
+            self.tick_cfg = val & 0xFFC1
         elif addr == PIN_INV:
             self.bus.inv_mask = val
 

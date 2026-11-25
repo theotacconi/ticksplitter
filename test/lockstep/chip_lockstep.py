@@ -31,7 +31,7 @@ from vsim import VSim                                                   # noqa: 
 from asm import IMEM_WORDS, Program                                     # noqa: E402
 from chip import (CLK_TICKS, COUNTS, CTRL, GPIO, IRQ, ISR, NOW_HI, NOW_LO, OP_IMEM_RD,  # noqa: E402
                   OP_IMEM_WR, OP_REG_RD, OP_REG_WR, OP_RX_POP, OP_TX_PUSH, OSR, PADS_BIDIR,
-                  PIN_INV, TICK_CFG, TT_PADS, FIFO_SPLIT, PAU_CFG, PAU_CODE, X, Y, Chip, placer_taps)
+                  PIN_INV, TICK_CFG, TT_PADS, FIFO_SPLIT, PAU_CFG, PAU_CODE, X, Y, Chip, placer_sel)
 from emu import pad_outputs                                             # noqa: E402
 from host import Host                                                   # noqa: E402
 from sm_fuzz import random_sm, random_word                              # noqa: E402
@@ -110,7 +110,6 @@ class LockstepChip(Chip):
         if self.drive_pins is not None:
             self.drive_pins()
         # the model first: the front ends' codes come from its captures of this clock
-        self.inv_before = self.bus.inv_mask      # PIN_INV during the clock (a write lands after)
         if access is None:
             value = None
             super().step()
@@ -175,7 +174,7 @@ class LockstepChip(Chip):
                            self.bus.inv_mask)
 
     def _check_placers(self) -> None:
-        """The timed outputs in use, and each one's taps for the edge it launched."""
+        """The timed outputs in use, and each one's select for the edge it launched."""
         r = self.rtl
         en, pins, taps = r["pl_en"], r["pl_pin"], r["pl_n"]
         rtl = {pins >> 4 * p & 15 for p in range(2 * len(self.sms)) if en >> p & 1}
@@ -184,12 +183,9 @@ class LockstepChip(Chip):
         for p in range(2 * len(self.sms)):
             if en >> p & 1:
                 pin = pins >> 4 * p & 15
-                d, level = self.launches.get(pin, (0, 0))
-                if level is None:                        # a PAU releasing the pin: the latch's
-                    level = self.bus.out >> pin & 1
-                ref = self.ref_rise if level ^ self.inv_before >> pin & 1 else self.ref_fall
-                self._check(f"placer {p} taps (pin {pin}, delay {d})", taps >> 9 * p & 0x1FF,
-                            placer_taps(d, ref))
+                d = self.launches.get(pin, (0, 0))[0]
+                self._check(f"placer {p} select (pin {pin}, delay {d})", taps >> 9 * p & 0x1FF,
+                            placer_sel(d, self.placer_g))
 
     # ------------------------------------------------------------------ comparisons
 
@@ -343,7 +339,9 @@ def run(seed: int, cycles: int) -> None:
     while chip.cycle < cycles:
         k = rng.random()
         n = rng.randrange(len(chip.sms))
-        if k < .2:                                       # bursts fill the SRAM rings
+        if chip.now >> 8 & 255 == 255 and k < .3:        # a gain write lands after the window
+            chip.host(OP_REG_WR, 0, TICK_CFG, rng.randrange(1 << 16) & ~(1 if pau_mask else 0))
+        elif k < .2:                                     # bursts fill the SRAM rings
             for _ in range(rng.choice([1, 1, rng.randrange(2, 150)])):
                 chip.host(OP_TX_PUSH, n, 0, rng.randrange(1 << 16))
         elif k < .2 + pop:
@@ -368,10 +366,12 @@ def run(seed: int, cycles: int) -> None:
         elif k < .565:
             chip.host(OP_REG_WR, 0, GPIO, rng.randrange(256))
         elif k < .57:
-            reg = PIN_INV if pau_mask else rng.choice([TICK_CFG, PIN_INV])   # raw mode bypasses calibration
+            reg = rng.choice([TICK_CFG, PIN_INV])
             val = rng.randrange(1 << 16)
             if reg == PIN_INV:
                 val &= ~lb_mask
+            elif pau_mask:
+                val &= ~1                                 # raw mode leaves the PAU undefined
             chip.host(OP_REG_WR, 0, reg, val)
         elif k < .58 and not (chip.en | chip.stepping) >> n & 1:
             addr = rng.randrange(IMEM_WORDS)

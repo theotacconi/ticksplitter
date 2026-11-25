@@ -17,7 +17,7 @@ from chip import (                                                   # noqa: E40
     OP_REG_RD, OP_RX_POP, OP_TX_PUSH, OUT_TIMED, PADS_BIDIR, PADS_IN, PADS_OUT,
     PAU_CFG, PAU_CODE, PAU_HALF_HI, PAU_HALF_LO, PC, PIN_INV, PIN_MASK, PINS, PINS_IN,
     PINS_OE, REF_FALL, REF_RISE, SM_STATUS, STATUS, T_HI, T_LO, TICK_CFG,
-    TICK_PINS, UNIT, WRAP, X, Chip, TAP_TYP, header,
+    TICK_PINS, UNIT, WRAP, X, Chip, TAP_TYP, header, placer_factor, placer_sel,
 )
 from host import Host                                                # noqa: E402
 from seeds import seeded                                             # noqa: E402
@@ -43,7 +43,7 @@ class HostInterface(unittest.TestCase):
         self.assertEqual(chip.reg_read(0, UNIT), 0x0000)
         self.assertEqual(chip.reg_read(0, TICK_PINS), 0x0000)
         self.assertEqual(chip.reg_read(0, OUT_TIMED), 0x0000)
-        self.assertEqual(chip.reg_read(0, TICK_CFG), 0x0000)
+        self.assertEqual(chip.reg_read(0, TICK_CFG), 0xC800)          # gain 800
         self.assertEqual(chip.reg_read(0, REF_RISE), 0x9100)
         self.assertEqual(chip.reg_read(0, REF_FALL), 0x9100)
         self.assertEqual(chip.reg_read(0, PIN_INV), 0x0000)
@@ -65,7 +65,7 @@ class HostInterface(unittest.TestCase):
         self.assertEqual((chip.reg_read(0, PAU_HALF_LO), chip.reg_read(0, PAU_HALF_HI)), (0x1234, 0x5678))
         self.assertEqual(chip.sms[0].H, 0x56781234)
         self.assertEqual(chip.reg_read(0, PAU_CFG), 0x0003)
-        self.assertEqual(chip.reg_read(0, TICK_CFG), 0x0001)
+        self.assertEqual(chip.reg_read(0, TICK_CFG), 0xFFC1)
 
         # T_LO / T_HI: RW* while stopped, clears passed; ignored while running
         self.assertTrue(chip.sms[0].passed)
@@ -103,6 +103,27 @@ class HostInterface(unittest.TestCase):
         expected = (int(128.0 / (TAP_TYP * 1.1)) - 1) * 256
         self.assertEqual((chip.ref_rise, chip.ref_fall), (expected, expected))
         self.assertEqual((chip.reg_read(0, REF_RISE), chip.reg_read(0, REF_FALL)), (expected, expected))
+
+    def test_placer_factor_follows_ref_and_gain(self):
+        """G of the window's REF and of the gain during its last clock, in use with the factors
+        R (from 32 clocks after the window); the select's fine part is (4 i + 2) / 5."""
+        chip = Chip(2, tap=TAP_TYP * 1.1)
+        self.assertEqual(chip.placer_g, placer_factor(0x9100, 0x9100, 800))
+        self.assertEqual(chip.placer_g, 3663)
+        chip.step(255)
+        chip.reg_write(0, TICK_CFG, 600 << 6)                        # before its last clock
+        chip.step(1)
+        ref = (int(128.0 / (TAP_TYP * 1.1)) - 1) * 256
+        chip.step(31)
+        self.assertEqual(chip.placer_g, 3663, "not yet in use")
+        r_rise = chip._r_rise
+        chip.step(1)
+        self.assertEqual(chip.placer_g, ((2 * ref + 768) * 600 + 8192) >> 14)
+        self.assertNotEqual(chip._r_rise, r_rise, "with the factors")
+        self.assertEqual([placer_sel(f, 2048) & 15 for f in range(16)],
+                         [0, 1, 2, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 10, 11, 12])
+        self.assertEqual(placer_sel(255, 8191), 511 & ~15 | 12)
+        self.assertEqual(placer_sel(0, 8191), 0)
 
     def test_status_late_and_overrun_bits(self):
         chip = Chip(2)

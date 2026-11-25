@@ -664,7 +664,7 @@ def timed_out():
     # Main delay path
     g.box(215, 86, 110, 94, "Launch FF", ["pad_q", "≤ 1 edge/clk"])
     g.arrow([(325, 133), (368, 133)], "data", "d", (346, 123))
-    g.box(370, 80, 185, 106, "512-tap line", ["512 × buf_1", "~440 taps = 20 ns (fast)", "tap every 16 buffers"], cls="time", gap=18)
+    g.box(370, 80, 185, 106, "512-tap line", ["512 × buf_1", "~505 taps = 20 ns (fast)", "tap every 16 buffers"], cls="time", gap=18)
     g.arrow([(555, 133), (613, 133)], "data", "32 taps", (584, 123))
     g.box(615, 86, 125, 94, "Coarse mux", ["32:1 tree", "31 × mux2_1"], cls="sel", gap=18)
     g.arrow([(740, 133), (773, 133)])
@@ -679,14 +679,14 @@ def timed_out():
 
     # Tap calculation block
     g.box(40, 266, 200, 66, "f = T[7:0]", ["0 … 255 ticks into clock"], cls="time")
-    g.box(40, 356, 200, 74, "REF_RISE / REF_FALL", ["Q8.8 taps / half-clock", "(by pad edge polarity)"], cls="time", gap=17)
+    g.box(40, 356, 200, 74, "G (every 256 clocks)", ["(REF_RISE + REF_FALL + 768)", "× gain (TICK_CFG) >> 14"], cls="time", gap=17)
     g.arrow([(240, 299), (280, 299), (280, 326), (318, 326)], "data")
     g.arrow([(240, 393), (280, 393), (280, 370), (318, 370)], "data")
 
     g.box(320, 272, 460, 156, "Tap count n  (registered with pad_q → sel[8:0])",
-          ["n = min((f × ((REF + 384) >> 4) + 1024) >> 11, 511)",
-           "≈ (f / 128) × measured taps per half-clock, rounded",
-           "REF + 384 adds the 1.5-tap offset of 256 summed codes"], cls="time", gap=24)
+          ["n = min((f × G + 1024) >> 11, 511)",
+           "≈ (f / 256) × placer taps per clock, rounded",
+           "sel = n >> 4 coarse groups, (4 (n & 15) + 2) / 5 fine taps"], cls="time", gap=24)
 
     # Select lines to coarse and fine muxes
     g.arrow([(677, 272), (677, 182)], "ctl", "sel[8:4]", (686, 232), anchor="start")

@@ -416,11 +416,26 @@ each placer (`pin0` with enable, `pin1` with enable; reset off).
 
 - Each timed output is one launch flip-flop followed by a tapped delay line: the flip-flop takes
   the new level at rising edge `T & ~255`, and the line delays it by `n` taps chosen from
-  `f = T[7:0]` with the reference factor of the edge's polarity (the taps a half clock holds,
-  Timed inputs): `n = min((f * ((REF + 384) >> 4) + 2^10) >> 11, 511)`. Every edge is glitch-free (one flip-flop
-  drives the pin) and a timed output changes at most once per clock. The model places the edge at
-  `T`; silicon adds the same fixed latency (flip-flop, line entry, pad) to every edge, and tap
-  mismatch.
+  `f = T[7:0]`:
+
+  ```
+  G = ((REF_RISE + REF_FALL + 768) * gain + 2^13) >> 14
+  n = min((f * G + 2^10) >> 11, 511)
+  ```
+
+  `REF_RISE + REF_FALL + 768` is the reference taps a clock holds, in Q8.8 (Timed inputs), and
+  `gain = TICK_CFG[15:6]` (`HOST.md`, reset 800) the placer taps per reference tap, times 512: the
+  placers' taps drive no latches and are faster than the reference line's (by 1.54, 1.58 and 1.59
+  in the fast, typical and slow corners of the Tiny Tapeout layout; the gain trims it per chip).
+  `G` changes with the factors `R` (from 32 clocks after a window ends), of the window's `REF` and
+  the gain during its last clock (a host write in that clock lands after it); before the first
+  window ends,
+  `G = 3663`, of the reset `REF` and gain. The line takes `n >> 4` groups of 16 coarse taps, then
+  `(4 * (n & 15) + 2) / 5` taps of a fine line, whose taps (each drives a mux) are 5/4 of a coarse
+  one. Every edge is glitch-free (one flip-flop drives the pin) and a timed output changes at most
+  once per clock. The model places the edge at `T`; silicon adds the same fixed latency
+  (flip-flop, line entry, pad) to every edge, a little more for one polarity than the other, and
+  tap mismatch.
 - A timed output drives its pin within the SM's `PIN_MASK` (for timed `PINS` writes and PAU TX).
   On an open-drain bidirectional pin (`HOST.md`, `GPIO`), the delayed output feeds the open-drain
   gate so falling and release edges are placed to a tick while `dirs = 1`.

@@ -5,8 +5,10 @@
 //              last 256 edges): exact while a bank is closed, so at every edge tick_in reads it;
 //              not updated while transparent. Under Verilator (no delays) both banks are
 //              transparent latches of {226{din}}.
-//   tick_out   a timed output's line: d delayed by sel taps (coarse taps every 16, then a
-//              16-tap fine line; the muxes' own delay is the same for every sel)
+//   tick_out   a timed output's line: d through sel[8:4] groups of 16 coarse taps, then sel[3:0]
+//              fine taps (the muxes' own delay is the same for every sel). As on silicon
+//              (ts16), its taps drive no latches: a coarse tap is the reference line's / 1.5625
+//              (the placers' default gain, 800 / 512), a fine tap, which drives a mux, 5/4 of it.
 
 `timescale 1ns / 1fs
 `default_nettype none
@@ -90,7 +92,8 @@ module tick_line #(
 endmodule
 
 module tick_out #(
-    parameter real TAP = 0.0683
+    parameter real TAP  = 0.0683 / 1.5625,
+    parameter real FINE = 0.0683 / 1.25
 ) (
     input  wire       d,
     input  wire [8:0] sel,
@@ -107,7 +110,7 @@ module tick_out #(
             assign #(TAP) t[k+1] = t[k];
         end
         for (k = 0; k < 15; k = k + 1) begin : g_fine
-            assign #(TAP) f[k+1] = f[k];
+            assign #(FINE) f[k+1] = f[k];
         end
     endgenerate
 

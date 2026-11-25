@@ -15,7 +15,9 @@
 // codes sum over 256 clocks into REF_RISE / REF_FALL, and a serial divider makes the factors R.
 //
 // Timed outputs: the latch bit of a timed output's pin is its launch flip-flop; pl_n is the
-// number of taps the edge placer outside delays it this clock (0 for an edge on the clock).
+// select of the edge placer outside this clock: coarse taps n >> 4 (16 each), fine taps after
+// them (0 for an edge on the clock). A serial product makes the placers' factor G from REF and
+// the gain in TICK_CFG.
 
 `default_nettype none
 
@@ -93,7 +95,8 @@ module ticksplitter #(
     reg  [23:0] now;                       // chip time in clocks
     reg  [23:0] now_n;                     // now + 1
     reg  [15:0] now_hi;                    // NOW_HI: now[31:16] at the last NOW_LO read
-    reg         raw;                       // TICK_CFG
+    reg         raw;                       // TICK_CFG[0]
+    reg  [9:0]  pl_gain;                   // TICK_CFG[15:6]
     reg  [15:0] ref_rise, ref_fall, sum_rise, sum_fall;
     reg  [11:0] r_rise, r_fall;            // calibration factors in use
 
@@ -331,27 +334,43 @@ module ticksplitter #(
     assign pin_out = (pad_val & ~od_mask & PADS_BIDIR) | (pad_val & PADS_ONLY);
     assign pin_oe  = (latch_dir & ~(pad_val & od_mask) & PADS_BIDIR) | PADS_ONLY;
 
-    // the taps of each timed output for the next clock: n = (d * ((REF + 384) >> 4) + 2^10) >> 11
-    // (ISA.md, Timed outputs) for the edge its SM places this clock, a timed write's or its
-    // PAU's, with REF of the level it launches (a PAU releasing the pin: the latch's) at the pad.
-    // Three products per SM, all of operands from registers (a timed write's delay and level
-    // come from its queue, the PAU's delay is its tx_d): n_x, the timed write (placer 1's when
-    // both have one) by its level's REF; n_r and n_f, the PAU's delay (placer 0's timed write
-    // when both have one) by both REFs. The PAU's level and pin_hit, which the instruction
-    // decides, only pick among them at the end.
-    wire [16:0] r_den   = {1'b0, ref_rise} + 17'd384;
-    wire [16:0] f_den   = {1'b0, ref_fall} + 17'd384;
-    wire [12:0] g_rise  = r_den[16:4];
-    wire [12:0] g_fall  = f_den[16:4];
+    // the select of each timed output for the next clock (ISA.md, Timed outputs): the edge its
+    // SM places this clock, a timed write's or its PAU's, d ticks into the clock, is
+    // n = min((d * G + 2^10) >> 11, 511) placer taps; the coarse line takes n >> 4 groups of 16,
+    // the fine line, whose taps are 5/4 of a coarse one (each drives a mux), (4 (n & 15) + 2) / 5.
+    // Two products per SM, of operands from registers (a timed write's delay comes from its
+    // queue, the PAU's is its tx_d): n_x, the timed write (placer 1's when both have one); n_p,
+    // the PAU's delay (placer 0's timed write when both have one). pin_hit, which the
+    // instruction decides, only picks among them at the end.
+    reg  [13:0] pl_g;                      // G, in use
 
     // a plain product: a hand-built radix-4 one kept LibreLane's ABC (AREA 2) busy for hours
-    function [8:0] taps(input [7:0] d, input [12:0] g);
+    function [8:0] place(input [7:0] d, input [13:0] g);
         /* verilator lint_off UNUSEDSIGNAL */          // bits 10:0 are rounded off
-        reg [20:0] prd;
+        reg [21:0] prd;
         /* verilator lint_on UNUSEDSIGNAL */
+        reg [8:0]  n;
         begin
-            prd = {13'd0, d} * {8'd0, g} + 21'd1024;
-            taps = prd[20] ? 9'd511 : prd[19:11];
+            prd = {14'd0, d} * {8'd0, g} + 22'd1024;
+            n   = prd[21:20] != 2'd0 ? 9'd511 : prd[19:11];
+            case (n[3:0])                               // (4 i + 2) / 5
+                4'd0:  place = {n[8:4], 4'd0};
+                4'd1:  place = {n[8:4], 4'd1};
+                4'd2:  place = {n[8:4], 4'd2};
+                4'd3:  place = {n[8:4], 4'd2};
+                4'd4:  place = {n[8:4], 4'd3};
+                4'd5:  place = {n[8:4], 4'd4};
+                4'd6:  place = {n[8:4], 4'd5};
+                4'd7:  place = {n[8:4], 4'd6};
+                4'd8:  place = {n[8:4], 4'd6};
+                4'd9:  place = {n[8:4], 4'd7};
+                4'd10: place = {n[8:4], 4'd8};
+                4'd11: place = {n[8:4], 4'd9};
+                4'd12: place = {n[8:4], 4'd10};
+                4'd13: place = {n[8:4], 4'd10};
+                4'd14: place = {n[8:4], 4'd11};
+                default: place = {n[8:4], 4'd12};
+            endcase
         end
     endfunction
 
@@ -368,23 +387,13 @@ module ticksplitter #(
             wire        te1 = te_we[2*s + 1];
             wire [7:0]  td0 = te_d[16*s +: 8];
             wire [7:0]  td1 = te_d[16*s + 8 +: 8];
-            wire        tr0 = te_val[2*s]     ^ inv_mask[pp0];
-            wire        tr1 = te_val[2*s + 1] ^ inv_mask[pp1];
 
             wire [7:0]  xd  = pau_d[8*s +: 8];
             wire [1:0]  ph  = pau_hit[2*s +: 2];
-            wire [1:0]  pon = pau_on[2*s +: 2];
-            wire [1:0]  pvl = pau_val[2*s +: 2];
 
-            // Register-only operands for all three multiplies
-            wire        te_both = te0 & te1;
-            wire [7:0]  d_rf    = te_both ? td0 : xd;
-            wire [7:0]  d_x     = te1 ? td1 : td0;
-            wire        r_x     = te1 ? tr1 : tr0;
-
-            wire [8:0]  n_r     = taps(d_rf, g_rise);
-            wire [8:0]  n_f     = taps(d_rf, g_fall);
-            wire [8:0]  n_x     = taps(d_x,  r_x ? g_rise : g_fall);
+            // register-only operands for both products
+            wire [8:0]  n_p = place(te0 & te1 ? td0 : xd, pl_g);
+            wire [8:0]  n_x = place(te1 ? td1 : td0, pl_g);
 
             // Late instruction-dependent select (no 16:1 muxes on pau_we / pau_val)
             wire        m00   = pp0 == pb;
@@ -393,19 +402,12 @@ module ticksplitter #(
             wire        m11   = pp1 == pb1;
             wire        hit0  = (m00 & ph[0]) | (m01 & ph[1]);
             wire        hit1  = (m10 & ph[0]) | (m11 & ph[1]);
-            wire        pon0  = m00 ? pon[0] : pon[1];
-            wire        pvl0  = m00 ? pvl[0] : pvl[1];
-            wire        pon1  = m10 ? pon[0] : pon[1];
-            wire        pvl1  = m10 ? pvl[0] : pvl[1];
-            wire        pr0   = (pon0 ? pvl0 : latch_out[pp0]) ^ inv_mask[pp0];
-            wire        pr1   = (pon1 ? pvl1 : latch_out[pp1]) ^ inv_mask[pp1];
-            wire [8:0]  n_rf0 = (te0 ? tr0 : pr0) ? n_r : n_f;
 
             assign pl_n_d[18*s +: 9]     = (te0 & ~te1) ? n_x
-                                         : (te0 | hit0) ? n_rf0
+                                         : (te0 | hit0) ? n_p
                                          : 9'd0;
             assign pl_n_d[18*s + 9 +: 9] = te1  ? n_x
-                                         : hit1 ? (pr1 ? n_r : n_f)
+                                         : hit1 ? n_p
                                          : 9'd0;
         end
     endgenerate
@@ -429,6 +431,14 @@ module ticksplitter #(
     wire [27:0] dv_left = dv_num - dv_sub;
     wire        dv_big  = dv_den <= 17'd16384;           // the quotient reaches 4096
     wire        win_end = now[7:0] == 8'hFF;
+
+    // G = ((REF_RISE + REF_FALL + 768) * gain + 2^13) >> 14, a gain bit a clock from the MSB in
+    // the divider's first 10 steps, of the gain during the window's last clock (a write in it
+    // lands after); in use with the factors. The placers' taps carry no latches: they are faster than the
+    // reference line's by a ratio of the layout (ts16: 1.54 / 1.58 / 1.59), the gain / 512.
+    reg  [27:0] mg_acc;
+    reg  [9:0]  mg_sh;
+    wire [16:0] mg_ref  = {1'b0, ref_rise} + {1'b0, ref_fall} + 17'd768;
 
     // ------------------------------------------------------------------ host reads
     wire [7:0]  s_pc     = pc[8*hsm +: 8];
@@ -455,7 +465,7 @@ module ticksplitter #(
                 A_PADS_OUT:   h_rdata = PADS_OUT;
                 A_PADS_IN:    h_rdata = PADS_IN;
                 A_PADS_BIDIR: h_rdata = PADS_BIDIR;
-                A_TICK_CFG:   h_rdata = {15'd0, raw};
+                A_TICK_CFG:   h_rdata = {pl_gain, 5'd0, raw};
                 A_REF_RISE:   h_rdata = ref_rise;
                 A_REF_FALL:   h_rdata = ref_fall;
                 A_NOW_LO:     h_rdata = {now[7:0], 8'd0};
@@ -489,11 +499,12 @@ module ticksplitter #(
             {latch_out, latch_dir, od_mask, inv_mask, pad_q} <= 80'd0;
             {en, stepping, run4} <= 12'd0;
             {im_rd_v, im_rd_sm} <= 3'd0;
-            now <= 24'd0;  now_n <= 24'd1;  now_hi <= 16'd0;  raw <= 1'b0;
+            now <= 24'd0;  now_n <= 24'd1;  now_hi <= 16'd0;  raw <= 1'b0;  pl_gain <= 10'd800;
             ref_rise <= 16'h9100;  ref_fall <= 16'h9100;  sum_rise <= 16'd0;  sum_fall <= 16'd0;
             r_rise <= 12'd1789;    r_fall <= 12'd1789;
             dv_step <= 5'd0;  dv_wait <= 6'd0;  dv_rem <= 27'd0;  dv_q <= 12'd0;  dv_qr <= 12'd0;
             dv_sat <= 1'b0;   dv_satr <= 1'b0;
+            mg_acc <= 28'd0;  mg_sh <= 10'd0;  pl_g <= 14'd3663;      // G of the reset REF, gain
             pl_n <= {9*NC{1'b0}};
         end else begin
             sync1   <= pin_in & PADS_IN;
@@ -516,7 +527,10 @@ module ticksplitter #(
                     stepping <= (stepping & ~run4) | (h_wdata[11:8] & sm_mask & ~en_new);
                 end
                 if (h_reg == A_GPIO)     od_mask <= h_wdata;
-                if (h_reg == A_TICK_CFG) raw <= h_wdata[0];
+                if (h_reg == A_TICK_CFG) begin
+                    raw     <= h_wdata[0];
+                    pl_gain <= h_wdata[15:6];
+                end
                 if (h_reg == A_PIN_INV)  inv_mask <= h_wdata;
             end
 
@@ -532,7 +546,13 @@ module ticksplitter #(
             end
             if (win_end) begin
                 dv_step <= 5'd1;  dv_wait <= 6'd1;
+                mg_acc  <= 28'd8;                       // 2^13 after the 10 shifts
+                mg_sh   <= pl_gain;
             end else begin
+                if (dv_step != 5'd0 && dv_step <= 5'd10) begin
+                    mg_acc <= {mg_acc[26:0], 1'b0} + (mg_sh[9] ? {11'd0, mg_ref} : 28'd0);
+                    mg_sh  <= {mg_sh[8:0], 1'b0};
+                end
                 if (dv_wait != 6'd0) dv_wait <= dv_wait + 6'd1;
                 if (dv_step != 5'd0) begin
                     dv_rem <= dv_ge ? dv_left[26:0] : dv_num[26:0];
@@ -549,13 +569,14 @@ module ticksplitter #(
                     dv_wait <= 6'd0;
                     r_rise <= dv_satr ? 12'd4095 : dv_qr;
                     r_fall <= dv_sat ? 12'd4095 : dv_q;
+                    pl_g   <= mg_acc[27:14];
                 end
             end
         end
     end
 
     // bits the arithmetic drops by design
-    wire _unused = &{1'b0, tpins, r_den[3:0], f_den[3:0], dv_left[27]};
+    wire _unused = &{1'b0, tpins, dv_left[27], mg_acc[13:0]};
 
 endmodule
 

@@ -48,7 +48,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 <rect x="370" y="80" width="185" height="106" rx="8" class="time"/>
 <text x="462.5" y="111.0" class="h" text-anchor="middle">512-tap line</text>
 <text x="462.5" y="129.0" class="d" text-anchor="middle">512 × buf_1</text>
-<text x="462.5" y="147.0" class="d" text-anchor="middle">~440 taps = 20 ns (fast)</text>
+<text x="462.5" y="147.0" class="d" text-anchor="middle">~505 taps = 20 ns (fast)</text>
 <text x="462.5" y="165.0" class="d" text-anchor="middle">tap every 16 buffers</text>
 <polyline points="555,133 613,133" class="data" marker-end="url(#data)"/>
 <text x="584" y="123" class="ld" text-anchor="middle">32 taps</text>
@@ -76,16 +76,16 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 <text x="140.0" y="295.5" class="h" text-anchor="middle">f = T[7:0]</text>
 <text x="140.0" y="312.5" class="d" text-anchor="middle">0 … 255 ticks into clock</text>
 <rect x="40" y="356" width="200" height="74" rx="8" class="time"/>
-<text x="140.0" y="381.0" class="h" text-anchor="middle">REF_RISE / REF_FALL</text>
-<text x="140.0" y="398.0" class="d" text-anchor="middle">Q8.8 taps / half-clock</text>
-<text x="140.0" y="415.0" class="d" text-anchor="middle">(by pad edge polarity)</text>
+<text x="140.0" y="381.0" class="h" text-anchor="middle">G (every 256 clocks)</text>
+<text x="140.0" y="398.0" class="d" text-anchor="middle">(REF_RISE + REF_FALL + 768)</text>
+<text x="140.0" y="415.0" class="d" text-anchor="middle">× gain (TICK_CFG) &gt;&gt; 14</text>
 <polyline points="240,299 280,299 280,326 318,326" class="data" marker-end="url(#data)"/>
 <polyline points="240,393 280,393 280,370 318,370" class="data" marker-end="url(#data)"/>
 <rect x="320" y="272" width="460" height="156" rx="8" class="time"/>
 <text x="550.0" y="319.0" class="h" text-anchor="middle">Tap count n  (registered with pad_q → sel[8:0])</text>
-<text x="550.0" y="343.0" class="d" text-anchor="middle">n = min((f × ((REF + 384) &gt;&gt; 4) + 1024) &gt;&gt; 11, 511)</text>
-<text x="550.0" y="367.0" class="d" text-anchor="middle">≈ (f / 128) × measured taps per half-clock, rounded</text>
-<text x="550.0" y="391.0" class="d" text-anchor="middle">REF + 384 adds the 1.5-tap offset of 256 summed codes</text>
+<text x="550.0" y="343.0" class="d" text-anchor="middle">n = min((f × G + 1024) &gt;&gt; 11, 511)</text>
+<text x="550.0" y="367.0" class="d" text-anchor="middle">≈ (f / 256) × placer taps per clock, rounded</text>
+<text x="550.0" y="391.0" class="d" text-anchor="middle">sel = n &gt;&gt; 4 coarse groups, (4 (n &amp; 15) + 2) / 5 fine taps</text>
 <polyline points="677,272 677,182" class="ctl" marker-end="url(#ctl)"/>
 <text x="686" y="232" class="lc" text-anchor="start">sel[8:4]</text>
 <polyline points="780,322 990,322 990,182" class="ctl" marker-end="url(#ctl)"/>

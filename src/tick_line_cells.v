@@ -33,7 +33,7 @@ module tick_line (
 
 endmodule
 
-// tick_out: d runs down 512 buf_1 (a clock in the fast corner is about 440); a tree of mux2_1
+// tick_out: d runs down 512 buf_1 (a clock in the fast corner is about 505); a tree of mux2_1
 // takes tap 16 sel[8:4] into a 16-tap fine line, and a second tree its tap sel[3:0]. Explicit
 // mux2 cells: an AOI with its own select inverter keeps its output when both inputs agree, as
 // the taps the select moves between do (the line behind the last edge holds one level);
