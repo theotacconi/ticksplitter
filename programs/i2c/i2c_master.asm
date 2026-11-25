@@ -54,8 +54,9 @@ rstart:
     time + y
     time + y                    ; tLOW (5*Y)
     set pins, 3 @t              ; release SCL
+    time - y                    ; drop events at or before T_rel - Y (prior rise glitches, T_fall)
 r_rsta:
-    wait event a
+    wait event a after t
     jmp !event_level, r_rsta    ; wait for SCL really high (stretching)
     time event + y
     time + y
@@ -72,8 +73,9 @@ do_stop:
     time + y
     time + y                    ; tLOW (5*Y)
     set pins, 1 @t              ; release SCL (SDA=0)
+    time - y
 r_sto:
-    wait event a
+    wait event a after t
     jmp !event_level, r_sto
     time event + y
     time + y
@@ -90,6 +92,7 @@ r_sto:
 busy:                           ; after a byte without STOP: SCL=0, T = t_fall
     pull block
     time at least now + y       ; keep T when back-to-back; lead time after host pause
+    flush a                     ; drop any events from a >167 ms host pause
     out x, 1                    ; repeated START?
     jmp x--, rstart
 byte:                           ; SCL=0, T = t_fall
@@ -105,8 +108,9 @@ wbit:                           ; WRITE: 8 data bits
     time + y
     time + y                    ; tLOW (5*Y)
     set pins, 1 @t              ; release SCL (SDA=0)
+    time - y
 r_w0:
-    wait event a
+    wait event a after t
     jmp !event_level, r_w0
     in pins, 1
     time event + y
@@ -124,8 +128,9 @@ w1:
     time + y
     time + y                    ; tLOW (5*Y)
     set pins, 3 @t              ; release SCL (SDA=1)
+    time - y
 r_w1:
-    wait event a
+    wait event a after t
     jmp !event_level, r_w1
     in pins, 1
     jmp !in_base 0, lost        ; released but low: arbitration lost
@@ -145,8 +150,9 @@ wack_go:                        ; also used for read NACK (SDA released)
     time + y
     time + y                    ; tLOW (5*Y)
     set pins, 3 @t              ; release SCL
+    time - y
 r_wack:
-    wait event a
+    wait event a after t
     jmp !event_level, r_wack
     in pins, 1                  ; 9th bit: ACK/NACK as seen on SDA
     time event + y
@@ -170,8 +176,9 @@ rbit:                           ; T = t_fall + 2*Y
     time + y
     time + y                    ; tLOW (5*Y)
     set pins, 3 @t              ; release SCL
+    time - y
 r_rd:
-    wait event a
+    wait event a after t
     jmp !event_level, r_rd
     in pins, 1                  ; sample SDA while SCL is high
     time event + y
@@ -189,8 +196,9 @@ r_rd:
     time + y
     time + y                    ; tLOW (5*Y)
     set pins, 1 @t              ; release SCL (SDA=0)
+    time - y
 r_rack:
-    wait event a
+    wait event a after t
     jmp !event_level, r_rack
     in pins, 1                  ; 9th bit: ACK (0)
     time event + y

@@ -477,11 +477,15 @@ class I2cTarget(Device):
     lists dicts addr, rw, data, acks."""
 
     def __init__(self, scl: int, sda: int, address: int, read_data: list[int] = (),
-                 stretch=0, valid: int = 0) -> None:
+                 stretch=0, valid: int = 0, glitch=(), glitch_pulse: tuple[int, int] = (320, 384)) -> None:
         super().__init__()
         self.scl, self.sda, self.address = scl, sda, address
         self.read_data = list(read_data)
         self.stretch, self.valid = stretch, valid
+        self.glitch = set(glitch)
+        self.glitch_pulse = glitch_pulse
+        self._rises = 0
+        self._glitch_until = 0
         self._pending: tuple[int, int | None] | None = None  # (clock, SDA level) after SCL fell
         self.transactions: list[dict] = []
         self._prev: tuple[int, int] | None = None
@@ -504,6 +508,8 @@ class I2cTarget(Device):
 
     def tick(self, t: int, levels: int) -> None:
         scl, sda = _bit(levels, self.scl), _bit(levels, self.sda)
+        if 256 * t < self._glitch_until:
+            scl = 1
         if self._pending and t >= self._pending[0]:
             self._sda(self._pending[1])
         if self._hold_scl:
@@ -515,6 +521,15 @@ class I2cTarget(Device):
             return
         pscl, psda = self._prev
         self._prev = scl, sda
+        if not pscl and scl:
+            self._rises += 1
+            if self._rises in self.glitch:
+                delay, width = self.glitch_pulse
+                t_fall = 256 * t + delay
+                t_rise = t_fall + width
+                self.edges.append((t_fall, self.scl, 0))
+                self.edges.append((t_rise, self.scl, None))
+                self._glitch_until = t_rise
         if scl != pscl and sda != psda:
             self.error(t, "SDA changed on the same clock as SCL")
             return

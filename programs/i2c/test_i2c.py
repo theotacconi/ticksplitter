@@ -113,6 +113,65 @@ class I2cController(unittest.TestCase):
         out, oe = bench.chip.pins
         self.assertEqual(oe >> SCL & 3, 0, "both lines released")
 
+    def test_scl_rise_glitch(self):
+        """An extra fall/rise pair (25-40 ns apart, different half-clocks) on a released SCL
+        rising edge — as from a slow open-drain pull-up without input hysteresis — must not leave
+        a stale rise in channel A for the next wait loop. Tested at 100 kHz and 400 kHz across
+        address, data bit, ACK, repeated START, read bit, read ACK and STOP (with a follow-up
+        transaction and clock stretching)."""
+        cmds = [
+            cmd(0x50 << 1, start=1), cmd(0xA5),
+            cmd(0x50 << 1 | 1, start=1), cmd(read=1), cmd(read=1, nack=1, stop=1),
+            cmd(0x50 << 1, start=1), cmd(0x5A, stop=1),
+        ]
+        expect_rx = [
+            (0x50 << 1) << 1, 0xA5 << 1,
+            (0x50 << 1 | 1) << 1, 0x3C << 1, 0xC3 << 1 | 1,
+            (0x50 << 1) << 1, 0x5A << 1,
+        ]
+        expect_tx = [
+            {"addr": 0x50, "rw": 0, "data": [0xA5], "acks": [1, 1]},
+            {"addr": 0x50, "rw": 1, "data": [0x3C, 0xC3], "acks": [1, 1, 0]},
+            {"addr": 0x50, "rw": 0, "data": [0x5A], "acks": [1, 1]},
+        ]
+        # 1-based SCL rises: 1..8 addr, 9 addr ACK, 10..17 data, 18 data ACK, 19 rSTART,
+        # 20..27 raddr, 28 raddr ACK, 29..36 rd0, 37 rd0 ACK, 38..45 rd1, 46 NACK, 47 STOP,
+        # 48..55 addr2, 56 addr2 ACK, 57..64 data2, 65 data2 ACK, 66 STOP (66 clean rises).
+        cases = [
+            ("addr", [2], 0, (320, 384)),
+            ("ack", [9], 0, (320, 384)),
+            ("data_bit", [11], 0, (320, 384)),
+            ("rstart", [19], 0, (320, 384)),
+            ("read_bit", [30], 0, (512, 512)),
+            ("read_ack", [37], 0, (320, 384)),
+            ("stop", [47], 0, (512, 512)),
+            ("multi_and_stretch", [2, 9, 11, 19, 30, 37, 47], 80, (320, 384)),
+        ]
+        for mode in ("sm", "fm"):
+            fscl = I2C_FSCL[mode]
+            y = master_y(fscl, 50.0)
+            period = round(50.0 / fscl)
+            for name, rises, stretch, pulse in cases:
+                with self.subTest(mode=mode, pos=name):
+                    target = I2cTarget(SCL, SDA, 0x50, read_data=[0x3C, 0xC3],
+                                       stretch=stretch, glitch=rises, glitch_pulse=pulse)
+                    bench = setup(target, y=y)
+                    bench.send(0, cmds)
+                    bench.run(len(cmds) * 20 * period + 10_000,
+                              until=lambda: len(bench.received[0]) == len(cmds)
+                              or bench.chip.sms[0].irq_flags[0])
+                    bench.run(2 * period)
+                    sm = bench.chip.sms[0]
+                    self.assertFalse(sm.irq_flags[0], "no false arbitration lost")
+                    self.assertFalse(sm.late, "no late timed writes")
+                    self.assertFalse(sm.overrun, "no channel A overrun")
+                    self.assertEqual(bench.errors(), [])
+                    self.assertEqual(target.transactions, expect_tx)
+                    self.assertEqual(bench.received[0], expect_rx)
+                    self.assertEqual(bench.wave(SCL)[-1] + bench.wave(SDA)[-1], "11", "bus idle")
+                    scl_rises = [t for t, lv in bench.ticks(SCL) if lv == 1]
+                    self.assertEqual(len(scl_rises), 66 + len(rises), "glitch rise(s) actually occurred")
+
     def transfers(self, mode, us, rnd, valid=None, stretch=None, n=4, check_rate=False):
         """n random transactions (a write; a write of a register, a repeated START and a read;
         an address nobody answers) at the top SCL of `mode` at chip clock `us` MHz, judged by

@@ -184,8 +184,10 @@ What each program had to get right (programs/*/test_*.py hold the details):
   (~0.5 us) crossed the GW2AR's input threshold more than once without hysteresis, and channel
   A queued an extra rise/fall pair. i2c_master took the early rise, found SDA still low and
   declared arbitration lost (400 kHz, about one transaction in two; invisible to a 24 MHz
-  analyzer). `HYSTERESIS=HIGH` on the pio pins: 60/60 and every board check passes. A program
-  that waits for a line it releases should assume an extra pair can come.
+  analyzer). `HYSTERESIS=HIGH` on the pio pins: 60/60 and every board check passes. The program
+  holds too: `time - y` then `wait event a after t` after each SCL release drops every edge from
+  before it (80/80 on a bitstream without hysteresis, where the old program hung within 5); the
+  chip's pads may have no hysteresis, so a program that waits for a line it releases does this.
 - RP2350 PWM for exact asynchronous test signals: base 0x400a8000 + 0x14 a slice (DIV +4,
   CC +12, TOP +16), set through mpremote.
 
