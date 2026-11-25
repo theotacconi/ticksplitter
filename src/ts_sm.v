@@ -67,10 +67,10 @@ module ts_sm (
 
     input  wire        tx_empty,      // TX FIFO front
     input  wire [15:0] tx_data,
-    output reg         tx_pop,
+    output wire        tx_pop,
     input  wire        rx_full,       // RX FIFO front
-    output reg         rx_push,
-    output reg  [15:0] rx_data,
+    output wire        rx_push,
+    output wire [15:0] rx_data,
     input  wire        tx_fifo_empty, // the whole FIFOs: SM status 6, 7
     input  wire        rx_fifo_full,
 
@@ -155,31 +155,89 @@ module ts_sm (
                R_OSR = 3'd5, R_NULL = 3'd6, R_SPECIAL = 3'd7;
 
     // reserved encodings execute as a NOP
+    wire low3_z  = instr[10:8] == 3'd0;
     wire v_jmp   = op == OP_JMP & instr[9:8] == 2'd0 & instr[12:10] != 3'd1;
     wire t_meas  = instr[12:10] == 3'd6;
     wire t_src   = instr[2:0] == R_X | instr[2:0] == R_Y | instr[2:0] == R_OSR | instr[2:0] == R_NULL;
     wire v_time  = op == OP_TIME & (t_meas ? ~instr[9] & ~instr[8] & instr[6:4] == 3'd0 & instr[2:0] == 3'd0
                                            : instr[9] | (instr[8:3] == 6'd0 & t_src));
-    wire v_inout = (op == OP_IN | op == OP_OUT) & instr[10:8] == 3'd0 & (~plus | at_t)
-                 & (~at_t | (op == OP_IN ? f_hi == R_PINS : f_hi == R_PINS | f_hi == R_PINDIRS));
+    wire v_in    = op == OP_IN  & low3_z & (~plus | at_t) & (~at_t | (f_hi == R_PINS));
+    wire v_out   = op == OP_OUT & low3_z & (~plus | at_t) & (~at_t | (f_hi[2:1] == 2'd0));
     wire v_alu   = op == OP_ALU & instr[9:8] == 2'd0 & instr[4:3] == 2'd0;
     wire w_until = op == OP_WAIT & instr[11:10] == 2'd0 & instr[12] == 1'b0 & instr[9:0] == 10'd0;
     wire w_event = op == OP_WAIT & instr[11:10] == 2'd1 & instr[9:8] != 2'd3 & ~(instr[12] & instr[7])
                  & instr[6:0] == 7'd0;
     wire w_cond  = op == OP_WAIT & instr[11:10] == 2'd2 & instr[9:8] == 2'd0 & instr[6:2] == 5'd0;
-    wire c_ok    = op == OP_CTRL & instr[12:8] == 5'd0;
+    wire c_ok    = op == OP_CTRL & instr[12:11] == 2'd0 & low3_z;
     wire is_irq  = c_ok & c_type == 2'd0;
     wire is_fifo = c_ok & c_type == 2'd1 & instr[2:0] == 3'd0;
     wire is_fl   = c_ok & c_type == 2'd2 & instr[5:3] == 3'd0;
     wire is_pau  = c_ok & c_type == 2'd3 & (instr[5:4] == 2'd3 | instr[3:0] == 4'd0);
     wire is_feed = is_pau & instr[5:4] == 2'd3;
-    wire set_ok  = op == OP_SET & instr[10:8] <= 3'd4 & (~plus | at_t)
+    wire set_at  = op == OP_SET & (~plus | at_t);
+    wire set_ok  = set_at & instr[10:8] <= 3'd4
                  & ~(at_t & (instr[10:8] == 3'd2 | instr[10:8] == 3'd3));
 
     wire [7:0] pc_next  = (pc == wrap_top) ? wrap_bot : pc + 8'd1;
     wire [4:0] pull_at  = {pull_thr == 4'd0, pull_thr};
     wire [4:0] push_at  = {push_thr == 4'd0, push_thr};
-    wire [15:0] m_n     = ~(16'hFFFF << n);                 // the low n bits
+    wire       n_is_16  = instr[3:0] == 4'd0;
+    wire [3:0] n_rem    = 4'd0 - instr[3:0];                 // 16 - n, in 0..15
+
+    // Explicit mux-stage shift/rotate/mask helpers so Yosys' share pass does not merge
+    // IN, OUT, SET and TIME shifters across exclusive instruction branches.
+    function [15:0] shl16_4(input [15:0] v, input [3:0] sh);
+        reg [15:0] s0, s1, s2;
+        begin
+            s0 = sh[0] ? {v[14:0],  1'd0} : v;
+            s1 = sh[1] ? {s0[13:0], 2'd0} : s0;
+            s2 = sh[2] ? {s1[11:0], 4'd0} : s1;
+            shl16_4 = sh[3] ? {s2[7:0], 8'd0} : s2;
+        end
+    endfunction
+
+    function [15:0] shr16_4(input [15:0] v, input [3:0] sh);
+        reg [15:0] s0, s1, s2;
+        begin
+            s0 = sh[0] ? {1'd0, v[15:1]}  : v;
+            s1 = sh[1] ? {2'd0, s0[15:2]} : s0;
+            s2 = sh[2] ? {4'd0, s1[15:4]} : s1;
+            shr16_4 = sh[3] ? {8'd0, s2[15:8]} : s2;
+        end
+    endfunction
+
+    function [15:0] rotl16(input [15:0] v, input [3:0] sh);
+        reg [15:0] s0, s1, s2;
+        begin
+            s0 = sh[0] ? {v[14:0],  v[15]}    : v;
+            s1 = sh[1] ? {s0[13:0], s0[15:14]} : s0;
+            s2 = sh[2] ? {s1[11:0], s1[15:12]} : s1;
+            rotl16 = sh[3] ? {s2[7:0], s2[15:8]} : s2;
+        end
+    endfunction
+
+    function [15:0] shl16_8(input [7:0] v, input [3:0] sh);
+        reg [15:0] s0, s1, s2;
+        begin
+            s0 = sh[0] ? {7'd0, v, 1'd0} : {8'd0, v};
+            s1 = sh[1] ? {s0[13:0], 2'd0} : s0;
+            s2 = sh[2] ? {s1[11:0], 4'd0} : s1;
+            shl16_8 = sh[3] ? {s2[7:0], 8'd0} : s2;
+        end
+    endfunction
+
+    function [15:0] mask16_n(input [3:0] n4);
+        reg [15:0] s0, s1, s2, s3;
+        begin
+            s0 = n4[0] ? 16'hFFFE : 16'hFFFF;
+            s1 = n4[1] ? {s0[13:0], 2'd0} : s0;
+            s2 = n4[2] ? {s1[11:0], 4'd0} : s1;
+            s3 = n4[3] ? {s2[7:0],  8'd0} : s2;
+            mask16_n = (n4 == 4'd0) ? 16'hFFFF : ~s3;
+        end
+    endfunction
+
+    wire [15:0] m_n = mask16_n(instr[3:0]);                  // the low n bits
 
     // ================================================================== time
     wire [31:0] now_t   = {now, 8'd0};
@@ -188,40 +246,64 @@ module ts_sm (
     wire        passed_e = passed | ge_t;                    // step 2.1
     wire        on_time = ~passed_e & ~d_tn[31] & (d_tn[30:9] != 22'd0);   // T - now >= 512
 
-    // the duration d << U (TIME) and S << U (@t+)
-    reg  [15:0] t_d;
-    always @(*) begin
-        if (instr[9])
-            t_d = {7'd0, instr[8:0]};
-        else case (instr[2:0])
-            R_X:     t_d = x;
-            R_Y:     t_d = y;
-            R_OSR:   t_d = osr;
-            default: t_d = 16'd0;
-        endcase
-    end
+    // the duration d << U (TIME) and S << U (@t+): flat operand select before the unit shifter
     wire        tm_op   = op == OP_TIME;
-    wire [15:0] sh_in   = tm_op ? t_d : step_s;
-    // The shifts by UNIT are mux stages: as << / >> Yosys' share pass merges them with the
-    // instruction's shifters, which puts the adder in front of IN and OUT.
+    wire        sh_imm  = tm_op & instr[9];
+    wire        sh_x    = tm_op & ~instr[9] & (instr[2:0] == R_X);
+    wire        sh_y    = tm_op & ~instr[9] & (instr[2:0] == R_Y);
+    wire        sh_osr  = tm_op & ~instr[9] & (instr[2:0] == R_OSR);
+    wire [15:0] sh_in   = ({16{~tm_op}} & step_s)
+                        | ({16{sh_imm}} & {7'd0, instr[8:0]})
+                        | ({16{sh_x}}   & x)
+                        | ({16{sh_y}}   & y)
+                        | ({16{sh_osr}} & osr);
     wire [30:0] dl0     = unit[0] ? {14'd0, sh_in, 1'd0} : {15'd0, sh_in};
     wire [30:0] dl1     = unit[1] ? {dl0[28:0], 2'd0} : dl0;
     wire [30:0] dl2     = unit[2] ? {dl1[26:0], 4'd0} : dl1;
     wire [30:0] delta   = unit[3] ? {dl2[22:0], 8'd0} : dl2;
-    // one adder: T +- delta, now + delta, E + delta, T + S << U
+    // one 32-bit 4x8 carry-select adder: T +- delta, now + delta, E + delta, T + S << U.
+    // (* keep *) on the 5 byte carry-out bits alone stops ABC from rippling across bytes
+    // while still letting ABC fold the sum bits and muxes for area.
     wire [31:0] add_a   = tm_op & instr[12:10] == 3'd3 ? e_cur
                         : tm_op & (instr[12:10] == 3'd2 | instr[12:10] == 3'd4) ? now_t : t_cur;
     wire        add_sub = tm_op & instr[12:10] == 3'd1;
-    wire [31:0] t_sum   = add_cs(add_a, {1'b0, delta} ^ {32{add_sub}}, add_sub);
+    wire [31:0] add_b   = {1'b0, delta} ^ {32{add_sub}};
+    wire [8:0]  ts_b0   = {1'b0, add_a[7:0]}   + {1'b0, add_b[7:0]}   + {8'd0, add_sub};
+    wire [8:0]  ts_b1_0 = {1'b0, add_a[15:8]}  + {1'b0, add_b[15:8]};
+    wire [8:0]  ts_b1_1 = {1'b0, add_a[15:8]}  + {1'b0, add_b[15:8]}  + 9'd1;
+    wire [8:0]  ts_b2_0 = {1'b0, add_a[23:16]} + {1'b0, add_b[23:16]};
+    wire [8:0]  ts_b2_1 = {1'b0, add_a[23:16]} + {1'b0, add_b[23:16]} + 9'd1;
+    wire [7:0]  ts_b3_0 = add_a[31:24]         + add_b[31:24];
+    wire [7:0]  ts_b3_1 = add_a[31:24]         + add_b[31:24]         + 8'd1;
+    (* keep *) wire ts_c0   = ts_b0[8];
+    (* keep *) wire ts_c1_0 = ts_b1_0[8];
+    (* keep *) wire ts_c1_1 = ts_b1_1[8];
+    (* keep *) wire ts_c2_0 = ts_b2_0[8];
+    (* keep *) wire ts_c2_1 = ts_b2_1[8];
+    wire        ts_c1   = ts_c0 ? ts_c1_1 : ts_c1_0;
+    wire        ts_c2   = ts_c1 ? ts_c2_1 : ts_c2_0;
+    wire [31:0] t_sum   = {ts_c2 ? ts_b3_1      : ts_b3_0,
+                           ts_c1 ? ts_b2_1[7:0] : ts_b2_0[7:0],
+                           ts_c0 ? ts_b1_1[7:0] : ts_b1_0[7:0],
+                           ts_b0[7:0]};
     // time at least (used only when passed_e = 0, so 0 < d_tn < 2^31): delta > d_tn[30:0]
-    wire [3:0]  c_gt    = {delta[30:24] > d_tn[30:24], delta[23:16] > d_tn[23:16],
-                           delta[15:8]  > d_tn[15:8],  delta[7:0]   > d_tn[7:0]};
-    wire [3:1]  c_eq    = {delta[30:24] == d_tn[30:24], delta[23:16] == d_tn[23:16],
-                           delta[15:8]  == d_tn[15:8]};
-    wire        cand_af = c_gt[3] | (c_eq[3] & (c_gt[2] | (c_eq[2] & (c_gt[1] | (c_eq[1] & c_gt[0])))));
-    // measure: (now - T) >> U or (E - T) >> U, saturated: 0 when negative, 0xFFFF when it does
-    // not fit. Its own subtractor (on the shared adder it was the critical path); the shift is
-    // mux stages (see delta).
+    // 8 nibbles reduced in a 3-level tree (faster than 8-bit bytes, half the area of a bit tree).
+    wire [7:0]  cg0 = {delta[30:28] > d_tn[30:28], delta[27:24] > d_tn[27:24],
+                       delta[23:20] > d_tn[23:20], delta[19:16] > d_tn[19:16],
+                       delta[15:12] > d_tn[15:12], delta[11:8]  > d_tn[11:8],
+                       delta[7:4]   > d_tn[7:4],   delta[3:0]   > d_tn[3:0]};
+    wire [7:1]  ce0 = {delta[30:28] == d_tn[30:28], delta[27:24] == d_tn[27:24],
+                       delta[23:20] == d_tn[23:20], delta[19:16] == d_tn[19:16],
+                       delta[15:12] == d_tn[15:12], delta[11:8]  == d_tn[11:8],
+                       delta[7:4]   == d_tn[7:4]};
+    wire [3:0]  cg1 = {cg0[7] | (ce0[7] & cg0[6]), cg0[5] | (ce0[5] & cg0[4]),
+                       cg0[3] | (ce0[3] & cg0[2]), cg0[1] | (ce0[1] & cg0[0])};
+    wire [3:1]  ce1 = {ce0[7] & ce0[6], ce0[5] & ce0[4], ce0[3] & ce0[2]};
+    wire [1:0]  cg2 = {cg1[3] | (ce1[3] & cg1[2]), cg1[1] | (ce1[1] & cg1[0])};
+    wire        ce2 = ce1[3] & ce1[2];
+    wire        cand_af = cg2[1] | (ce2 & cg2[0]);
+    // measure: (now - T) >> U or (E - T) >> U, saturated. Both differences are computed from
+    // registers alone so instr[7] selects after the 32-bit subtractors.
     function [15:0] measure(input [31:0] d, input [3:0] u);
         reg [31:0] s0, s1, s2, s3;
         begin
@@ -232,7 +314,9 @@ module ts_sm (
             measure = d[31] ? 16'd0 : (s3[31:16] != 16'd0) ? 16'hFFFF : s3[15:0];
         end
     endfunction
-    wire [15:0] meas    = measure((instr[7] ? now_t : e_cur) - t_cur, unit);
+    wire [31:0] d_nt = ~d_tn + 32'd1;                        // now - T, from register-only d_tn
+    wire [31:0] d_et = e_cur - t_cur;                        // E - T, register-only
+    wire [15:0] meas = measure(instr[7] ? d_nt : d_et, unit);
 
     // IN @t: s(T) = T rounded up to a clock; e = now - s(T) in clocks
     wire [23:0] s_c     = t_cur[31:8] + {23'd0, t_cur[7:0] != 8'd0};
@@ -264,6 +348,7 @@ module ts_sm (
     wire [3:0]  q_vld  = {q_n > 3'd3, q_n > 3'd2, q_n > 3'd1, q_n > 3'd0};
     wire [3:0]  q_due  = {q_c[3:1], q_t[0][31:8] == now_n & ~h_late} & q_vld;
     wire        lp     = q_vld[0] & h_late;                     // the late head pops alone
+    reg  [3:0]  raw_tch0, raw_tch1, cfl0, cfl1;
     reg  [3:0]  tch0, tch1, cfl, pr;                            // touches output 0 / 1, conflict, pops
     reg  [2:0]  npop;
     reg         pl_late;
@@ -275,14 +360,20 @@ module ts_sm (
     integer i, k2;
     always @(*) begin
         for (i = 0; i < 4; i = i + 1) begin
-            tch0[i] = ~q_l[i] & q_m[i][otimed[3:0]] & to0;
-            tch1[i] = ~q_l[i] & q_m[i][otimed[11:8]] & to1;
+            raw_tch0[i] = ~q_l[i] & q_m[i][otimed[3:0]];
+            raw_tch1[i] = ~q_l[i] & q_m[i][otimed[11:8]];
+            tch0[i] = raw_tch0[i] & to0;
+            tch1[i] = raw_tch1[i] & to1;
         end
-        cfl = 4'd0;
+        cfl0 = 4'd0;
+        cfl1 = 4'd0;
         for (i = 1; i < 4; i = i + 1)
             for (k2 = 0; k2 < i; k2 = k2 + 1)
-                if (q_t[k2][7:0] != q_t[i][7:0] & ((tch0[k2] & tch0[i]) | (tch1[k2] & tch1[i])))
-                    cfl[i] = 1'b1;
+                if (q_t[k2][7:0] != q_t[i][7:0]) begin
+                    if (raw_tch0[k2] & raw_tch0[i]) cfl0[i] = 1'b1;
+                    if (raw_tch1[k2] & raw_tch1[i]) cfl1[i] = 1'b1;
+                end
+        cfl = (cfl0 & {4{to0}}) | (cfl1 & {4{to1}});
         pr[0] = q_due[0];
         for (i = 1; i < 4; i = i + 1)
             pr[i] = pr[i - 1] & q_due[i] & ~cfl[i];
@@ -323,8 +414,8 @@ module ts_sm (
     wire        q_full = q_n == 3'd4 & ~h_late & ~q_due[0];
 
     // ================================================================== PAU
-    reg        p_ctl_we, p_tx_push, p_rx_take, p_crc_reset, p_append, p_abort, p_feed;
-    reg        p_feed_bit;
+    wire        p_ctl_we, p_tx_push, p_rx_take, p_crc_reset, p_append, p_abort, p_feed;
+    wire        p_feed_bit;
     wire       pau_tx, pau_rx;
     wire [12:0] pau_status;           // PAU state at the clock start, as the instruction sees it
     wire [4:0]  tx_len, rx_len;
@@ -351,25 +442,6 @@ module ts_sm (
     endgenerate
 
     // ================================================================== operands
-    // a + b + c, carry select over bytes: a 32-bit ripple after the instruction's operand
-    // would be the critical path (6.5 ns of the slow corner)
-    function [31:0] add_cs(input [31:0] a, input [31:0] d, input c);
-        reg [8:0] s0, s1;
-        reg       cy;
-        integer   b;
-        begin
-            s0 = {1'b0, a[7:0]} + {1'b0, d[7:0]} + {8'd0, c};
-            add_cs[7:0] = s0[7:0];
-            cy = s0[8];
-            for (b = 1; b < 4; b = b + 1) begin
-                s0 = {1'b0, a[8*b +: 8]} + {1'b0, d[8*b +: 8]};
-                s1 = {1'b0, a[8*b +: 8]} + {1'b0, d[8*b +: 8]} + 9'd1;
-                add_cs[8*b +: 8] = cy ? s1[7:0] : s0[7:0];
-                cy = cy ? s1[8] : s0[8];
-            end
-        end
-    endfunction
-
     function [15:0] rev16;
         input [15:0] v;
         integer j;
@@ -393,21 +465,44 @@ module ts_sm (
         endcase
     endfunction
 
+    wire [15:0] gpio_sh = shr16_4(gpio_in, in_base);         // register-only
     wire        in_pau  = f_hi == R_PINS & pau_rx;
-    wire [15:0] in_src  = in_pau ? (in_shr ? rx_bits : rev16(rx_bits) >> (5'd16 - n))
-                        : f_hi == R_PINS    ? gpio_in >> in_base
+    wire [15:0] in_raw  = in_pau ? rx_bits
+                        : f_hi == R_PINS    ? gpio_sh
                         : f_hi == R_PINDIRS ? 16'd0
                         : operand(f_hi, gpio_in, latch_dir, x, y, isr, osr, status_w);
-    wire [15:0] in_v    = in_src & m_n;
-    wire [15:0] isr_in  = in_shr ? (isr >> n) | (in_v << (5'd16 - n)) : (isr << n) | in_v;
+    wire [15:0] in_v    = in_raw & m_n;
+    wire [15:0] isr_sh  = shr16_4(in_shr ? isr : rev16(isr), instr[3:0]);
+    wire [15:0] isr_sft = n_is_16 ? 16'd0 : (in_shr ? isr_sh : rev16(isr_sh));
+    wire [15:0] in_shl  = shl16_4(in_v, n_rem);
+    wire [15:0] isr_in  = isr_sft | (in_shr ? in_shl : (in_pau ? rev16(in_shl) : in_v));
     wire [5:0]  isr_sum = isr_cnt + n;
     wire [4:0]  isr_cnt_in = isr_sum > 6'd16 ? 5'd16 : isr_sum[4:0];
 
-    wire [15:0] out_v   = out_shr ? osr & m_n : (osr >> (5'd16 - n)) & m_n;
-    wire [15:0] osr_out = out_shr ? osr >> n : osr << n;
+    // One rotl16 produces both out_v (low n bits) and osr_out (remaining bits) for both shift dirs
+    wire [15:0] osr_rot = rotl16(out_shr ? rev16(osr) : osr, instr[3:0]);
+    wire [15:0] out_v   = (out_shr ? osr : osr_rot) & m_n;
+    wire [15:0] osr_out = out_shr ? rev16(osr_rot & ~m_n) : (osr_rot & ~m_n);
     wire [5:0]  osr_sum = osr_cnt + n;
     wire [4:0]  osr_cnt_out = osr_sum > 6'd16 ? 5'd16 : osr_sum[4:0];
-    wire [15:0] tx_bits = out_shr ? out_v : rev16(osr) & m_n;
+    wire [15:0] tx_bits = (out_shr ? osr : rev16(osr)) & m_n;
+
+    // OUT pin value aligned to out_base: single rotate by out_base + (out_shr ? 0 : n mod 16)
+    // matches (out_v << out_base) on every bit inside out_m.
+    wire [3:0]  out_pin_sh = out_shr ? out_base : (out_base + instr[3:0]);
+    wire [15:0] out_pin_v  = rotl16(osr, out_pin_sh);
+    wire [15:0] set_pin_v  = shl16_8(imm, set_base);
+
+    // Register-only threshold precomputes for autopush, autopull and PAU queue room checks
+    wire        isr_ge_push   = isr_cnt >= push_at;
+    wire [4:0]  need_push     = push_at - isr_cnt;
+    wire        isr_will_push = isr_ge_push | n_is_16 | (~need_push[4] & (instr[3:0] >= need_push[3:0]));
+    wire        osr_ge_pull   = osr_cnt >= pull_at;
+    wire [4:0]  need_pull     = pull_at - osr_cnt;
+    wire        osr_will_pull = osr_ge_pull | n_is_16 | (~need_pull[4] & (instr[3:0] >= need_pull[3:0]));
+    wire [4:0]  tx_room       = 5'd16 - tx_len;
+    wire        tx_no_room    = ~tx_room[4] & (n_is_16 | (tx_room[3:0] < instr[3:0]));
+    wire        rx_short      = ~rx_len[4]  & (n_is_16 | (rx_len[3:0]  < instr[3:0]));
 
     reg  [15:0] alu_d, alu_r;
     wire [15:0] alu_s = operand(alu_src, gpio_in, latch_dir, x, y, isr, osr, status_w);
@@ -421,6 +516,10 @@ module ts_sm (
             R_OSR:     alu_d = osr;
             default:   alu_d = 16'd0;
         endcase
+    end
+    wire [15:0] alu_b      = alu_s ^ {16{alu_op[0]}};
+    wire [15:0] alu_addsub = alu_d + alu_b + {15'd0, alu_op[0]};
+    always @(*) begin
         case (alu_op)
             3'd0:    alu_r = alu_s;
             3'd1:    alu_r = rev16(alu_s);
@@ -428,14 +527,19 @@ module ts_sm (
             3'd3:    alu_r = alu_d | alu_s;
             3'd4:    alu_r = alu_d ^ alu_s;
             3'd5:    alu_r = ~(alu_d ^ alu_s);
-            3'd6:    alu_r = alu_d + alu_s;
-            default: alu_r = alu_d - alu_s;
+            default: alu_r = alu_addsub;
         endcase
     end
 
     // pin groups from a base stop at pin 15 (ISA.md, Multiple state machines)
-    wire [15:0] out_m = m_n << out_base;
-    wire [15:0] set_m = {9'd0, ~(7'h7F << set_count)} << set_base;
+    wire [15:0] out_m  = shl16_4(m_n, out_base);
+    wire [6:0]  set_m_lo = set_count == 3'd0 ? 7'h00 : set_count == 3'd1 ? 7'h01
+                         : set_count == 3'd2 ? 7'h03 : set_count == 3'd3 ? 7'h07
+                         : set_count == 3'd4 ? 7'h0F : set_count == 3'd5 ? 7'h1F
+                         : set_count == 3'd6 ? 7'h3F : 7'h7F;
+    wire [15:0] set_m  = shl16_8({1'b0, set_m_lo}, set_base);
+    wire [15:0] set_mp = set_m & pin_mask;
+    wire [15:0] out_mp = out_m & pin_mask;
 
     wire [3:0]  feed_r   = (stalled & ~retry) ? cnt[3:0] : instr[3:0];   // 0: 16
     wire [3:0]  feed_idx = in_shr ? 4'd0 - feed_r : feed_r - 4'd1;
@@ -466,24 +570,88 @@ module ts_sm (
     wire        take_b  = ~w_drop & sel_b;
     wire        take_a  = ~w_drop & ~sel_b & w_ch != 2'd1 & has_a;
 
+    // ================================================================== direct decoded controls
+    // Decoded per-path so pin writes, timed-write queue, T update, FIFO handshakes and PAU
+    // actions do not serialize through one shared retry_d / case funnel.
+    wire        out_pin_op    = ph_exec & v_out & (f_hi[2:1] == 2'd0) & ~(f_hi == R_PINS & pau_tx);
+    wire        out_pin_ok    = out_pin_op & ~(f_auto & osr_ge_pull) & ~(at_t ? q_full : q_busy);
+    wire        set_pin_op    = ph_exec & set_at & (instr[10:9] == 2'd0);
+    wire        set_pin_ok    = set_pin_op & ~(at_t ? q_full : q_busy);
+    wire        alu_pin_op    = ph_exec & (op == OP_ALU) & v_alu & (f_hi[2:1] == 2'd0);
+    wire        alu_pin_ok    = alu_pin_op & ~q_busy;
+
+    // Timed-write queue append (only OP_OUT @t or OP_SET @t; op[2] distinguishes SET from OUT)
+    wire        tw_ok         = (out_pin_ok | set_pin_ok) & at_t;
+    wire        qw            = tw_ok & (on_time | q_busy);
+    wire        qw_f          = qw & ~on_time;
+    wire        qw_l          = op[2] ? instr[8] : instr[5];
+    wire [15:0] qw_m          = op[2] ? set_mp : out_mp;
+    wire [15:0] qw_v          = (op[2] ? set_pin_v : out_pin_v) & qw_m;
+
+    // Immediate (next-edge) instruction pin writes
+    wire        imm_go        = ~q_busy & (~at_t | ~on_time);
+    wire        out_imm       = out_pin_ok & imm_go;
+    wire        set_imm       = set_pin_ok & imm_go;
+    wire        alu_imm       = alu_pin_ok;
+    wire [15:0] imm_m         = alu_imm ? pin_mask : set_imm ? set_mp : out_imm ? out_mp : 16'd0;
+    wire [15:0] imm_v         = ~op[2] ? out_pin_v : op[1] ? set_pin_v : alu_r;
+    wire        imm_is_d      = (op == OP_SET) ? instr[8] : instr[5];
+    wire [15:0] wo_m          = imm_is_d ? 16'd0 : imm_m;
+    wire [15:0] wd_m          = imm_is_d ? imm_m : 16'd0;
+
+    // T update enable
+    wire        t_we_time     = v_time
+                              & (~instr[12] | (~instr[11] & ~instr[10] & (passed_e | cand_af)));
+    wire        t_we_in       = v_in  & ~in_pau & at_t & plus
+                              & ~smp_wait & ~(f_auto & isr_will_push & rx_full);
+    wire        t_we_out      = v_out & at_t & plus & ~(f_hi == R_PINS & pau_tx)
+                              & ~(f_auto & osr_ge_pull) & ~q_full;
+    wire        t_we_set      = (op == OP_SET) & at_t & plus
+                              & ((instr[10:8] == 3'd4) | ((instr[10:9] == 2'd0) & ~q_full));
+    wire        t_we          = ph_exec & (t_we_time | t_we_in | t_we_out | t_we_set);
+    wire [31:0] t_d2          = t_we ? t_sum : t_cur;
+
+    // PAU commands
+    assign      p_ctl_we      = ph_exec & set_at & (instr[10:8] == 3'd4);
+    assign      p_abort       = ph_exec & is_pau & (instr[5:4] == 2'd2);
+    assign      p_crc_reset   = ph_exec & is_pau & (instr[5:4] == 2'd0) & ~crc_busy;
+    assign      p_append      = ph_exec & is_pau & (instr[5:4] == 2'd1) & ~crc_busy & (tx_len == 5'd0);
+    assign      p_feed        = (ph_stall & is_feed) | (ph_exec & is_feed & ~crc_busy);
+    assign      p_tx_push     = ph_exec & v_out & (f_hi == R_PINS) & pau_tx
+                              & ~(f_auto & osr_ge_pull) & ~tx_no_room;
+    assign      p_rx_take     = ph_exec & v_in & in_pau & ~rx_short;
+    assign      p_feed_bit    = isr[feed_idx];
+
+    // FIFO handshakes
+    wire        out_stall_any = (f_hi == R_PINS & pau_tx) ? tx_no_room
+                              : ((f_hi[2:1] == 2'd0) & (at_t ? q_full : q_busy));
+    wire        stall_push    = ph_stall & ~w_event & ~w_cond & ~(is_fifo & instr[5])
+                              & ~is_irq & ~is_feed;
+    wire        tx_can_pop    = run & ~tx_empty;
+    wire        pull_hi       = (instr[15:12] == 4'b1100) & (instr[11:8] == 4'b0000);
+    wire        pull_lo       = (instr[7:5] == 3'b011) & (instr[2:0] == 3'b000);
+    wire        pull_pop      = pull_hi & pull_lo & ((stalled & ~retry) | ~instr[3] | osr_ge_pull);
+    wire        out_pop       = (~stalled | retry) & v_out & f_auto
+                              & (osr_ge_pull | (~out_stall_any & osr_will_pull));
+    assign      tx_pop        = tx_can_pop & (pull_pop | out_pop);
+    wire        push_exec     = ph_exec & is_fifo & ~instr[5] & (~instr[3] | isr_ge_push);
+    wire        in_push_exec  = ph_exec & v_in & ~(in_pau ? rx_short : (at_t & smp_wait))
+                              & f_auto & isr_will_push;
+    assign      rx_push       = ~rx_full & (stall_push | push_exec | in_push_exec);
+    assign      rx_data       = (ph_exec & (op == OP_IN)) ? isr_in : isr;
+
+    wire        flush_q       = ph_exec & is_fl & instr[0];
+
     // ================================================================== next state
     reg  [7:0]  pc_d;
     reg  [15:0] x_d, y_d, isr_d, osr_d;
     reg  [4:0]  isr_cnt_d, osr_cnt_d, cnt_d;
     reg         stalled_d, retry_d, tmo_flag_d, done;
     reg  [7:0]  irq_d, done_pc;
-    reg  [31:0] cond_d, t_d2, e_d;
+    reg  [31:0] cond_d, e_d;
     reg  [15:0] s_d;
-    reg         t_we, late_d, ev_level_d, ev_chan_d;
+    reg         late_d, ev_level_d, ev_chan_d;
     reg  [31:0] half_d;
-    reg  [15:0] wo_m, wo_v, wd_m, wd_v;  // the instruction's untimed or late writes, next edge
-    reg         qw, qw_f, qw_l;          // the instruction queues a timed write
-    reg  [15:0] qw_m, qw_v;
-    reg         wr_t, wr_l;              // a timed write issues (latch wr_l)
-    reg  [15:0] wr_m, wr_v;
-    reg         flush_q;
-    reg         pop_a, pop_b;            // head consumed by the instruction (drop or take)
-    reg         clr_a, clr_b;
 
     wire        irq_sel  = instr[3] ? peer_irq[instr[2:0]] : irq[instr[2:0]];
     // wait cond until t clears tmo_flag before testing the condition (emu.py _wait): if the slot
@@ -501,21 +669,15 @@ module ts_sm (
         isr_cnt_d = isr_cnt;  osr_cnt_d = osr_cnt;  cnt_d = cnt;
         stalled_d = stalled;  retry_d = 1'b0;  tmo_flag_d = tmo_flag;
         irq_d = irq;  cond_d = cond;
-        t_d2 = t_cur;  e_d = e_cur;  s_d = step_s;  t_we = 1'b0;  half_d = half;
-        late_d = late | pl_late;  ev_level_d = ev_level;  ev_chan_d = ev_chan;
-        {wo_m, wo_v, wd_m, wd_v} = 64'd0;
-        {qw, qw_f, qw_l, wr_t, wr_l, flush_q} = 6'd0;
-        qw_m = 16'd0;  qw_v = 16'd0;  wr_m = 16'd0;  wr_v = 16'd0;
-        pop_a = 1'b0;  pop_b = 1'b0;  clr_a = 1'b0;  clr_b = 1'b0;
-        tx_pop = 1'b0;  rx_push = 1'b0;  rx_data = isr;  peer_we = 1'b0;
-        {p_ctl_we, p_tx_push, p_rx_take, p_crc_reset, p_append, p_abort, p_feed} = 7'd0;
-        p_feed_bit = isr[feed_idx];
+        e_d = e_cur;  s_d = step_s;  half_d = half;
+        late_d = late | pl_late | (tw_ok & ~on_time) | (p_ctl_we & pau_late);
+        ev_level_d = ev_level;  ev_chan_d = ev_chan;
+        peer_we = 1'b0;
         done = 1'b0;
         done_pc = pc_next;
 
         if (ph_stall) begin
             if (w_event) begin
-                pop_a = drop_a | take_a;  pop_b = drop_b | take_b;
                 if (take_a | take_b) begin
                     e_d = sel_b ? eb_t[0] : ea_t[0];
                     ev_level_d = sel_b ? eb_l[0] : ea_l[0];
@@ -534,7 +696,6 @@ module ts_sm (
                 end
             end else if (is_fifo & instr[5]) begin              // PULL
                 if (~tx_empty) begin
-                    tx_pop = 1'b1;
                     osr_d = tx_data;
                     osr_cnt_d = 5'd0;
                     done = 1'b1;
@@ -542,11 +703,9 @@ module ts_sm (
             end else if (is_irq) begin
                 done = ~irq_sel;
             end else if (is_feed) begin
-                p_feed = 1'b1;
                 cnt_d = cnt - 5'd1;
                 done = cnt == 5'd1;
             end else if (~rx_full) begin                        // PUSH, IN autopush
-                rx_push = 1'b1;
                 isr_d = 16'd0;
                 isr_cnt_d = 5'd0;
                 done = 1'b1;
@@ -570,31 +729,25 @@ module ts_sm (
             endcase
 
             OP_TIME: if (v_time) case (instr[12:10])
-                3'd4: if (passed_e | cand_af) begin t_d2 = t_sum; t_we = 1'b1; end
                 3'd5: half_d = {1'b0, delta};
                 3'd6: if (instr[3]) y_d = meas; else x_d = meas;
-                3'd7: s_d = t_d;
-                default: begin t_d2 = t_sum; t_we = 1'b1; end
+                3'd7: s_d = sh_in;
+                default: ;
             endcase
 
-            OP_IN: if (v_inout) begin
-                if (in_pau & (rx_len < n)) begin
+            OP_IN: if (v_in) begin
+                if (in_pau & rx_short) begin
                     retry_d = 1'b1;
                 end else if (~in_pau & at_t & (smp_wait
-                             | (f_auto & (isr_cnt_in >= push_at) & rx_full))) begin
+                             | (f_auto & isr_will_push & rx_full))) begin
                     retry_d = 1'b1;                             // the sample is not through yet
                 end else begin
-                    if (~in_pau & at_t) begin
+                    if (~in_pau & at_t)
                         late_d = late_d | smp_late;
-                        if (plus) begin t_d2 = t_sum; t_we = 1'b1; end
-                    end
-                    p_rx_take = in_pau;
                     isr_d = isr_in;
                     isr_cnt_d = isr_cnt_in;
-                    if (f_auto & (isr_cnt_in >= push_at)) begin
-                        rx_data = isr_in;
+                    if (f_auto & isr_will_push) begin
                         if (~rx_full) begin
-                            rx_push = 1'b1;
                             isr_d = 16'd0;
                             isr_cnt_d = 5'd0;
                         end else begin
@@ -605,37 +758,29 @@ module ts_sm (
                 end
             end
 
-            OP_OUT: if (v_inout) begin
-                if (f_auto & (osr_cnt >= pull_at)) begin        // autopull, then issue again
+            OP_OUT: if (v_out) begin
+                if (f_auto & osr_ge_pull) begin                 // autopull, then issue again
                     if (~tx_empty) begin
-                        tx_pop = 1'b1;
                         osr_d = tx_data;
                         osr_cnt_d = 5'd0;
                     end
                     retry_d = 1'b1;
-                end else if (f_hi == R_PINS & pau_tx ? (5'd16 - tx_len < n)
-                             : (f_hi == R_PINS | f_hi == R_PINDIRS)
-                               & (at_t ? q_full : untimed_busy)) begin
+                end else if (out_stall_any) begin
                     retry_d = 1'b1;
                 end else begin
                     osr_d = osr_out;
                     osr_cnt_d = osr_cnt_out;
-                    if (f_auto & (osr_cnt_out >= pull_at) & ~tx_empty) begin
-                        tx_pop = 1'b1;
+                    if (f_auto & osr_will_pull & ~tx_empty) begin
                         osr_d = tx_data;
                         osr_cnt_d = 5'd0;
                     end
                     case (f_hi)
-                        R_PINS: if (pau_tx) p_tx_push = 1'b1;
-                                else begin wr_t = at_t; wr_m = out_m; wr_v = out_v << out_base; end
-                        R_PINDIRS: begin wr_t = at_t; wr_l = 1'b1; wr_m = out_m; wr_v = out_v << out_base; end
                         R_X:       x_d = out_v;
                         R_Y:       y_d = out_v;
                         R_ISR:     begin isr_d = out_v; isr_cnt_d = n; end
                         R_SPECIAL: done_pc = out_v[7:0];
                         default:   ;
                     endcase
-                    if (at_t & plus & ~(f_hi == R_PINS & pau_tx)) begin t_d2 = t_sum; t_we = 1'b1; end
                 end
             end
 
@@ -643,8 +788,6 @@ module ts_sm (
                 if ((f_hi == R_PINS | f_hi == R_PINDIRS) & untimed_busy)
                     retry_d = 1'b1;
                 else case (f_hi)
-                    R_PINS:    begin wr_m = 16'hFFFF; wr_v = alu_r; end
-                    R_PINDIRS: begin wr_l = 1'b1; wr_m = 16'hFFFF; wr_v = alu_r; end
                     R_X:       x_d = alu_r;
                     R_Y:       y_d = alu_r;
                     R_ISR:     begin isr_d = alu_r; isr_cnt_d = 5'd0; end
@@ -658,7 +801,6 @@ module ts_sm (
                 if (~passed_e) retry_d = 1'b1;
             end else if (w_event) begin
                 if (instr[12]) tmo_flag_d = 1'b0;
-                pop_a = drop_a | take_a;  pop_b = drop_b | take_b;
                 if (take_a | take_b) begin
                     e_d = sel_b ? eb_t[0] : ea_t[0];
                     ev_level_d = sel_b ? eb_l[0] : ea_l[0];
@@ -691,9 +833,8 @@ module ts_sm (
                     end
                 end else if (is_fifo) begin
                     if (instr[5]) begin                         // PULL
-                        if (instr[3] & (osr_cnt < pull_at)) begin
+                        if (instr[3] & ~osr_ge_pull) begin
                         end else if (~tx_empty) begin
-                            tx_pop = 1'b1;
                             osr_d = tx_data;
                             osr_cnt_d = 5'd0;
                         end else if (~instr[4]) begin
@@ -704,9 +845,8 @@ module ts_sm (
                             done = 1'b0;
                         end
                     end else begin                              // PUSH
-                        if (instr[3] & (isr_cnt < push_at)) begin
+                        if (instr[3] & ~isr_ge_push) begin
                         end else if (~rx_full | ~instr[4]) begin
-                            rx_push = ~rx_full;
                             isr_d = 16'd0;
                             isr_cnt_d = 5'd0;
                         end else begin
@@ -714,17 +854,12 @@ module ts_sm (
                             done = 1'b0;
                         end
                     end
-                end else if (is_fl) begin
-                    flush_q = instr[0];
-                    clr_a = instr[1];
-                    clr_b = instr[2];
                 end else if (is_pau) begin
                     case (instr[5:4])
-                        2'd0: if (crc_busy) retry_d = 1'b1; else p_crc_reset = 1'b1;
-                        2'd1: if (crc_busy | (tx_len != 5'd0)) retry_d = 1'b1; else p_append = 1'b1;
-                        2'd2: p_abort = 1'b1;
+                        2'd0: if (crc_busy) retry_d = 1'b1;
+                        2'd1: if (crc_busy | (tx_len != 5'd0)) retry_d = 1'b1;
+                        2'd2: ;
                         default: if (crc_busy) retry_d = 1'b1; else begin   // CRC feed, a bit a clock
-                            p_feed = 1'b1;
                             if (n != 5'd1) begin
                                 cnt_d = n - 5'd1;
                                 stalled_d = 1'b1;
@@ -735,41 +870,18 @@ module ts_sm (
                 end else if (op == OP_SET & set_ok) begin
                     case (instr[10:8])
                         3'd0: if (at_t ? q_full : untimed_busy) retry_d = 1'b1;
-                              else begin wr_t = at_t; wr_m = set_m; wr_v = {8'd0, imm} << set_base; end
                         3'd1: if (at_t ? q_full : untimed_busy) retry_d = 1'b1;
-                              else begin wr_t = at_t; wr_l = 1'b1; wr_m = set_m; wr_v = {8'd0, imm} << set_base; end
                         3'd2: x_d = {8'd0, imm};
                         3'd3: y_d = {8'd0, imm};
-                        default: p_ctl_we = 1'b1;
+                        default: ;
                     endcase
-                    if (at_t & plus & ~retry_d) begin t_d2 = t_sum; t_we = 1'b1; end
                 end
             end
             endcase
 
-            // the pin write: untimed at the next edge; timed into the queue, or late
-            if (~retry_d & (|wr_m | wr_t)) begin
-                if (~wr_t) begin
-                    if (wr_l) begin wd_m = wr_m & pin_mask; wd_v = wr_v & wr_m & pin_mask; end
-                    else      begin wo_m = wr_m & pin_mask; wo_v = wr_v & wr_m & pin_mask; end
-                end else if (on_time) begin
-                    qw = 1'b1;  qw_l = wr_l;  qw_m = wr_m & pin_mask;  qw_v = wr_v & wr_m & pin_mask;
-                end else begin
-                    late_d = 1'b1;
-                    if (~q_busy) begin
-                        if (wr_l) begin wd_m = wr_m & pin_mask; wd_v = wr_v & wr_m & pin_mask; end
-                        else      begin wo_m = wr_m & pin_mask; wo_v = wr_v & wr_m & pin_mask; end
-                    end else begin
-                        qw = 1'b1;  qw_f = 1'b1;  qw_l = wr_l;  qw_m = wr_m & pin_mask;
-                        qw_v = wr_v & wr_m & pin_mask;
-                    end
-                end
-            end
-
             if (retry_d) begin
                 stalled_d = 1'b1;
                 done = 1'b0;
-                t_we = 1'b0;  t_d2 = t_cur;
             end
         end
 
@@ -777,7 +889,6 @@ module ts_sm (
             stalled_d = 1'b0;
             pc_d = done_pc;
         end
-        late_d = late_d | (p_ctl_we & pau_late);
     end
 
     // the SM's writes at the next edge: deferred, then the queue's, then the instruction's
@@ -786,9 +897,9 @@ module ts_sm (
     wire [15:0] dm1 = nx_dm | pp_dm;
     wire [15:0] dv1 = (nx_dv & ~pp_dm) | pp_dv;
     assign out_we  = run ? om1 | wo_m : 16'd0;
-    assign out_val = (ov1 & ~wo_m) | wo_v;
+    assign out_val = (ov1 & ~wo_m) | (imm_v & wo_m);
     assign dir_we  = run ? dm1 | wd_m : 16'd0;
-    assign dir_val = (dv1 & ~wd_m) | wd_v;
+    assign dir_val = (dv1 & ~wd_m) | (imm_v & wd_m);
     always @(*) begin
         te_we  = run ? ar_v : 2'd0;
         te_val = ar_val;
@@ -932,16 +1043,48 @@ module ts_sm (
     wire [1:0] q_last = q_n[1:0] - 2'd1;
     wire [23:0] q_tail = q_t[q_last][31:8];        // the last entry's clock (kept when q_keep != 0)
 
-    // the event queues after this clock: at most one pop (or FLUSH), then the events due
-    // next clock (dropped while the PAU uses the channel; full: overrun)
-    wire [2:0] a_keep = clr_a ? 3'd0 : ea_n - {2'd0, pop_a};
-    wire [2:0] b_keep = clr_b ? 3'd0 : eb_n - {2'd0, pop_b};
-    wire [2:0] a_base = reset ? 3'd0 : run ? a_keep : ea_n;
-    wire [2:0] b_base = reset ? 3'd0 : run ? b_keep : eb_n;
-    wire       a_sh   = ~reset & run & pop_a;
-    wire       b_sh   = ~reset & run & pop_b;
-    wire       a_in0  = rcv & ev_v[0] & ~uses_a, a_in1 = rcv & ev_v[1] & ~uses_a;
-    wire       b_in0  = rcv & ev_v[2] & ~uses_b, b_in1 = rcv & ev_v[3] & ~uses_b;
+    // the event queues after this clock: decode ea_n/eb_n once to one-hot (ea_bp == k is
+    // en_a[k+1], ea_bn+1 == k is en_a[k-1]) and let the decoded instruction select late.
+    wire        a_pop  = ~reset & run & w_event & (drop_a | take_a);
+    wire        b_pop  = ~reset & run & w_event & (drop_b | take_b);
+    wire        a_clr  = ~reset & ph_exec & is_fl & instr[1];
+    wire        b_clr  = ~reset & ph_exec & is_fl & instr[2];
+    wire        a_en   = rcv & ~uses_a;
+    wire        b_en   = rcv & ~uses_b;
+    wire [2:0]  ea_bn  = reset ? 3'd0 : ea_n;
+    wire [2:0]  eb_bn  = reset ? 3'd0 : eb_n;
+    wire [4:0]  en_a   = {ea_bn == 3'd4, ea_bn == 3'd3, ea_bn == 3'd2, ea_bn == 3'd1, ea_bn == 3'd0};
+    wire [4:0]  en_b   = {eb_bn == 3'd4, eb_bn == 3'd3, eb_bn == 3'd2, eb_bn == 3'd1, eb_bn == 3'd0};
+    wire [3:0]  en_am1 = {en_a[2:0], 1'b0};
+    wire [3:0]  en_bm1 = {en_b[2:0], 1'b0};
+    wire [3:0]  en_ap0 = {en_a[3:1], 1'b0};
+    wire [3:0]  en_bp0 = {en_b[3:1], 1'b0};
+    wire [3:0]  a_w0, a_w1, b_w0, b_w1;
+    generate
+        for (k = 0; k < 4; k = k + 1) begin : g_evw
+            wire a0_n = ev_v[0] & en_a[k];
+            wire a0_p = ev_v[0] & en_a[k + 1];
+            wire a0_c = ev_v[0] & (k == 0);
+            wire a1_n = ev_v[1] & (ev_v[0] ? en_am1[k] : en_a[k]);
+            wire a1_p = ev_v[1] & (ev_v[0] ? en_ap0[k] : en_a[k + 1]);
+            wire a1_c = ev_v[1] & (ev_v[0] ? (k == 1) : (k == 0));
+            assign a_w0[k] = a_en & (a_pop ? a0_p : a_clr ? a0_c : a0_n);
+            assign a_w1[k] = a_en & (a_pop ? a1_p : a_clr ? a1_c : a1_n);
+
+            wire b0_n = ev_v[2] & en_b[k];
+            wire b0_p = ev_v[2] & en_b[k + 1];
+            wire b0_c = ev_v[2] & (k == 0);
+            wire b1_n = ev_v[3] & (ev_v[2] ? en_bm1[k] : en_b[k]);
+            wire b1_p = ev_v[3] & (ev_v[2] ? en_bp0[k] : en_b[k + 1]);
+            wire b1_c = ev_v[3] & (ev_v[2] ? (k == 1) : (k == 0));
+            assign b_w0[k] = b_en & (b_pop ? b0_p : b_clr ? b0_c : b0_n);
+            assign b_w1[k] = b_en & (b_pop ? b1_p : b_clr ? b1_c : b1_n);
+        end
+    endgenerate
+    wire [2:0] a_base = a_clr ? 3'd0 : a_pop ? (ea_n - 3'd1) : ea_bn;
+    wire [2:0] b_base = b_clr ? 3'd0 : b_pop ? (eb_n - 3'd1) : eb_bn;
+    wire       a_in0  = a_en & ev_v[0], a_in1 = a_en & ev_v[1];
+    wire       b_in0  = b_en & ev_v[2], b_in1 = b_en & ev_v[3];
     wire [2:0] a_n1   = a_base + {2'd0, a_in0 & a_base != 3'd4};
     wire [2:0] a_n2   = a_n1 + {2'd0, a_in1 & a_n1 != 3'd4};
     wire [2:0] b_n1   = b_base + {2'd0, b_in0 & b_base != 3'd4};
@@ -1030,11 +1173,11 @@ module ts_sm (
                         q_c[j] <= q_c[j + {29'd0, npop}];
                     end
                 if (qw) begin
-                    q_t[q_keep[1:0]] <= t_cur;  q_m[q_keep[1:0]] <= qw_m;  q_v[q_keep[1:0]] <= qw_v;
-                    q_l[q_keep[1:0]] <= qw_l;   q_f[q_keep[1:0]] <= qw_f;
-                    q_c[q_keep[1:0]] <= q_keep != 3'd0 & ~qw_f & t_cur[31:8] == q_tail;
+                    q_t[q_left[1:0]] <= t_cur;  q_m[q_left[1:0]] <= qw_m;  q_v[q_left[1:0]] <= qw_v;
+                    q_l[q_left[1:0]] <= qw_l;   q_f[q_left[1:0]] <= qw_f;
+                    q_c[q_left[1:0]] <= q_left != 3'd0 & on_time & t_cur[31:8] == q_tail;
                 end
-                q_n <= q_keep + {2'd0, qw};
+                q_n <= qw ? q_left + 3'd1 : q_keep;
             end
             h_late <= h_late_n;
             overrun <= overrun | ovr;
@@ -1058,14 +1201,18 @@ module ts_sm (
         if (!rst_n) begin
             ea_n <= 3'd0;  eb_n <= 3'd0;
         end else begin
-            if (a_sh)
-                for (j = 0; j < 3; j = j + 1) begin ea_t[j] <= ea_t[j + 1];  ea_l[j] <= ea_l[j + 1]; end
-            if (b_sh)
-                for (j = 0; j < 3; j = j + 1) begin eb_t[j] <= eb_t[j + 1];  eb_l[j] <= eb_l[j + 1]; end
-            if (a_in0 & a_base != 3'd4) begin ea_t[a_base[1:0]] <= ev_t0;  ea_l[a_base[1:0]] <= ev_l[0]; end
-            if (a_in1 & a_n1 != 3'd4)   begin ea_t[a_n1[1:0]] <= ev_t1;    ea_l[a_n1[1:0]] <= ev_l[1]; end
-            if (b_in0 & b_base != 3'd4) begin eb_t[b_base[1:0]] <= ev_t2;  eb_l[b_base[1:0]] <= ev_l[2]; end
-            if (b_in1 & b_n1 != 3'd4)   begin eb_t[b_n1[1:0]] <= ev_t3;    eb_l[b_n1[1:0]] <= ev_l[3]; end
+            for (j = 0; j < 3; j = j + 1) begin
+                if (a_w1[j])      begin ea_t[j] <= ev_t1;     ea_l[j] <= ev_l[1];   end
+                else if (a_w0[j]) begin ea_t[j] <= ev_t0;     ea_l[j] <= ev_l[0];   end
+                else if (a_pop)   begin ea_t[j] <= ea_t[j+1]; ea_l[j] <= ea_l[j+1]; end
+                if (b_w1[j])      begin eb_t[j] <= ev_t3;     eb_l[j] <= ev_l[3];   end
+                else if (b_w0[j]) begin eb_t[j] <= ev_t2;     eb_l[j] <= ev_l[2];   end
+                else if (b_pop)   begin eb_t[j] <= eb_t[j+1]; eb_l[j] <= eb_l[j+1]; end
+            end
+            if (a_w1[3])      begin ea_t[3] <= ev_t1; ea_l[3] <= ev_l[1]; end
+            else if (a_w0[3]) begin ea_t[3] <= ev_t0; ea_l[3] <= ev_l[0]; end
+            if (b_w1[3])      begin eb_t[3] <= ev_t3; eb_l[3] <= ev_l[3]; end
+            else if (b_w0[3]) begin eb_t[3] <= ev_t2; eb_l[3] <= ev_l[2]; end
             ea_n <= a_n2;  eb_n <= b_n2;
         end
 

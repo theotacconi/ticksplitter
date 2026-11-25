@@ -165,16 +165,18 @@ module ticksplitter #(
 
     // timed outputs: a pin taken by a higher SM's timed output is lost to the lower ones
     reg  [2*N_SM-1:0] lost;
-    reg  [15:0]       claimed;
-    integer q;
+    integer q, p;
     always @(*) begin
-        claimed = 16'd0;
         lost = {2*N_SM{1'b0}};
-        for (q = N_SM - 1; q >= 0; q = q - 1) begin
-            lost[2*q]     = claimed[tout[10*q +: 4]];
-            lost[2*q + 1] = claimed[tout[10*q + 4 +: 4]];
-            if (tout[10*q + 8]) claimed = claimed | (16'd1 << tout[10*q +: 4]);
-            if (tout[10*q + 9]) claimed = claimed | (16'd1 << tout[10*q + 4 +: 4]);
+        for (q = 0; q < N_SM; q = q + 1) begin
+            for (p = q + 1; p < N_SM; p = p + 1) begin
+                if ((tout[10*p + 8] & (tout[10*p +: 4]     == tout[10*q +: 4]))
+                  | (tout[10*p + 9] & (tout[10*p + 4 +: 4] == tout[10*q +: 4])))
+                    lost[2*q] = 1'b1;
+                if ((tout[10*p + 8] & (tout[10*p +: 4]     == tout[10*q + 4 +: 4]))
+                  | (tout[10*p + 9] & (tout[10*p + 4 +: 4] == tout[10*q + 4 +: 4])))
+                    lost[2*q + 1] = 1'b1;
+            end
         end
     end
 

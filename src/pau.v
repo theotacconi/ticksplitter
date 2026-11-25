@@ -306,13 +306,27 @@ module pau (
     wire        b_shf    = b0_shf | b1_shf;
     wire        b_smp_ca = b0_smp ? ch_a_b0 : ch_a_b1;
 
-    // RX time comparisons: purely from registers (ready well before instr arrives)
-    wire        rx_ev_any = ev_v[0] | ev_v[1];
-    wire [31:0] rx_ev_t   = ev_v[1] ? ev_t1 : ev_t0;
-    wire [31:0] rx_cmp_t  = ev_v[0] ? ev_t0 : ev_v[1] ? ev_t1 : horizon;
-    wire [31:0] rx_cd     = rx_cmp_t - rx_t;
-    wire        rx_lt_c   = ~rx_cd[31] & (rx_cd != 32'd0);       // before(rx_t, rx_cmp_t)
-    wire        rx_le_h   = ~rx_cd[31];                          // at_or_after(horizon, rx_t)
+    // RX time comparisons: purely from registers (ready well before instr arrives).
+    // rx_lt_c uses 2x16 carry-select on the sign bit alone (keeping only the 3 carry/sign
+    // bits so unused low sum bits are pruned) and a parallel != check; rx_le_h compares
+    // horizon = {now - 2, 8'h80} >= rx_t directly from now.
+    wire        rx_ev_any  = ev_v[0] | ev_v[1];
+    wire [31:0] rx_ev_t    = ev_v[1] ? ev_t1 : ev_t0;
+    wire [31:0] rx_ev_a    = ev_v[0] ? ev_t0 : ev_t1;
+    wire [31:0] rx_ev_b    = ~rx_t;
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire [16:0] rx_cd_lo   = {1'b0, rx_ev_a[15:0]}  + {1'b0, rx_ev_b[15:0]} + 17'd1;
+    wire [15:0] rx_cd_hi0  = rx_ev_a[31:16] + rx_ev_b[31:16];
+    wire [15:0] rx_cd_hi1  = rx_ev_a[31:16] + rx_ev_b[31:16] + 16'd1;
+    /* verilator lint_on UNUSEDSIGNAL */
+    (* keep *) wire rx_cd_c16 = rx_cd_lo[16];
+    (* keep *) wire rx_cd_s0  = rx_cd_hi0[15];
+    (* keep *) wire rx_cd_s1  = rx_cd_hi1[15];
+    wire        rx_cd_neg  = rx_cd_c16 ? rx_cd_s1 : rx_cd_s0;
+    wire        rx_lt_c    = ~rx_cd_neg & (rx_ev_a != rx_t);     // before(rx_t, ev_t)
+    wire        rx_h_brw   = rx_t[7] & (|rx_t[6:0]);              // 8'h80 < rx_t[7:0]
+    wire [23:0] rx_h_hi    = now + ~rx_t[31:8] + {23'd0, ~rx_h_brw};
+    wire        rx_le_h    = rx_h_hi[23] ^ (rx_h_hi[22:1] != 22'd0); // at_or_after(horizon, rx_t)
 
     wire [31:0] rx_anchor = level_code ? half : {1'b0, half[31:1]};
     wire [31:0] rx_step   = level_code ? {half[30:0], 1'b0} : half;
@@ -929,8 +943,7 @@ module pau (
         end
     end
 
-    wire tx_pending_2 = (tq_len_2 != 5'd0) | ts_pend_2 | (a_cnt_2 != 6'd0);
-    wire tx_drives_2  = ~t_err_2 & (ctl_1[0] | t_act_2 | tx_pending_2 | (|pn_v_2));
+    wire tx_drives_2  = ~t_err_2 & (ctl_1[0] | t_act_2 | tx_pending_1 | (|pn_v_2));
 
     // ================================================================== step 2.3: RX late-select commit
     // All decoder and destuffer values are ready from registers; late ctl_1/rx_rise/rx_take select here.
@@ -1023,7 +1036,11 @@ module pau (
     assign pin_on  = reset ? 2'b00 : (run ? p_on_end  : p_on);
     assign pin_val = run ? p_val_end : p_val;
 
-    wire [2:0]  ctl_next = reset ? 3'd0 : (run ? {ctl_1[4], ctl_1[1:0]} : {ctl[4], ctl[1:0]});
+    wire [2:0]  ctl_use_r = {ctl[4], ctl[1:0]};
+    wire [2:0]  ctl_use_1 = tx_abort ? {ctl[4], ctl[1], 1'b0}
+                          : ctl_we   ? {ctl_val[4], ctl_val[1:0]}
+                          : ctl_use_r;
+    wire [2:0]  ctl_next  = reset ? 3'd0 : (run ? ctl_use_1 : ctl_use_r);
     assign uses_a = ctl_next[1] | (ctl_next[0] & ctl_next[2]);
     assign uses_b = ext & (ctl_next[0] | ctl_next[1]);
 
@@ -1108,7 +1125,7 @@ module pau (
         end
     end
 
-    wire _unused = &{1'b0, ctl_val[7:5], b0_shf, ev_t2[31:10], ev_t3[31:10]};
+    wire _unused = &{1'b0, ctl_val[7:5], b0_shf, ev_t2[31:10], ev_t3[31:10], rx_h_hi[0]};
 
 endmodule
 
