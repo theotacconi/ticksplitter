@@ -44,7 +44,8 @@ def frames_from(words: list[int]) -> list[tuple[int, int, list[int], int, bool]]
 
 class Sent(unittest.TestCase):
 
-    def run_sensor(self, frames, scale=1.0, low=5, nom_tick=TICK, jitter=0, seed=0):
+    def run_sensor(self, frames, scale=1.0, low=5, nom_tick=TICK, jitter=0, seed=0,
+                   glitch=(), glitch_pulse=(320, 384)):
         bench = Bench(pullups=1 << LINE)
         if nom_tick == TICK:
             prog = bench.load(0, (HERE / "sent_rx.asm").read_text())
@@ -53,12 +54,13 @@ class Sent(unittest.TestCase):
             unit, y = cfg_for(nom_tick)
             bench.load(0, (HERE / "sent_rx.asm").read_text(), unit=unit, y=y)
         sensor = bench.add(SentTx(LINE, frames, nom_tick * scale, start=2000, low=low,
-                                  jitter=jitter, seed=seed))
+                                  jitter=jitter, seed=seed, glitch=glitch,
+                                  glitch_pulse=glitch_pulse))
         bench.start(1)
         bench.run(sensor.end + 2000)
         self.assertEqual(bench.errors(), [])
         self.assertFalse(bench.chip.sms[0].overrun)
-        return frames_from(bench.received[0]), unit
+        return frames_from(bench.received[0]), unit, bench
 
     def test_frames(self):
         rng = seeded(11)
@@ -66,7 +68,7 @@ class Sent(unittest.TestCase):
             with self.subTest(scale=scale, low=low):
                 frames = [(rng.randrange(16), [rng.randrange(16) for _ in range(6)])
                           for _ in range(6)]
-                got, unit = self.run_sensor(frames, scale, low)
+                got, unit, _ = self.run_sensor(frames, scale, low)
                 self.assertEqual([(s, d, c, ok) for _, s, d, c, ok in got],
                                  [(s, d, sent_crc4(d), True) for s, d in frames])
                 for sync, *_ in got:                     # 4 x sync in 2^U-tick units (160 ns)
@@ -85,7 +87,7 @@ class Sent(unittest.TestCase):
                       for _ in range(4)]
             tick = nom_tick * scale
             with self.subTest(trial=trial, nom_tick=f"{nom_tick:.1f}", scale=f"{scale:.3f}", low=low):
-                got, _ = self.run_sensor(frames, scale, low, nom_tick, tick / 8, rnd.randrange(1 << 30))
+                got, _, _ = self.run_sensor(frames, scale, low, nom_tick, tick / 8, rnd.randrange(1 << 30))
                 self.assertEqual([(s, d, c, ok) for _, s, d, c, ok in got],
                                  [(s, d, sent_crc4(d), True) for s, d in frames])
 
@@ -93,7 +95,7 @@ class Sent(unittest.TestCase):
         frames = [(v, [v, 15 - v, v, 15 - v, v, 15 - v]) for v in range(16)]
         bad = [3, 1, 4, 1, 5, 9]
         frames[5] = (2, bad, sent_crc4(bad) ^ 0b0100)
-        got, _ = self.run_sensor(frames, 1.13)
+        got, _, _ = self.run_sensor(frames, 1.13)
         self.assertEqual(len(got), len(frames))
         for (_, s, d, c, ok), frame in zip(got, frames):
             self.assertEqual((s, d, c), (frame[0], frame[1], frame[2] if len(frame) > 2
@@ -123,6 +125,55 @@ class Sent(unittest.TestCase):
         got = frames_from(bench.received[0])
         self.assertEqual([(s, d, c, ok) for _, s, d, c, ok in got],
                          [(s, d, sent_crc4(d), True) for s, d in frames])
+
+    def test_line_rise_glitch(self):
+        """A 25-40 ns fall/rise glitch pair across different half-clocks after SENT open-drain
+        rising edges (sync, status, min/max nibbles, CRC, fast clock, fast tick rate, and initial
+        rising edge) must not be taken as a pulse or overrun channel A."""
+        frames = [(0x5, [0x0, 0xF, 0xA, 0x5, 0x3, 0xC]),
+                  (0xA, [0x1, 0x2, 0x3, 0x4, 0x5, 0x6])]
+        expect = [(s, d, sent_crc4(d), True) for s, d in frames]
+        # 1-based rises: 1 sync, 2 status, 3 nibble 0 (val 0, shortest 12 ticks), 4 nibble 1 (val 15),
+        # 9 CRC, 10 second sync, ..., 19 trailing (19 clean rises).
+        cases = [
+            ("sync", [1], 1.0, 5, TICK, (320, 384)),
+            ("status", [2], 1.0, 5, TICK, (320, 384)),
+            ("min_nibble", [3], 1.0, 5, TICK, (512, 512)),
+            ("max_nibble", [4], 1.0, 5, TICK, (320, 384)),
+            ("crc", [9], 1.0, 5, TICK, (512, 512)),
+            ("multi_fast_clk", [1, 2, 3, 4, 9, 10, 14, 18], 0.8, 5, TICK, (320, 384)),
+            ("multi_fast_rate", [1, 2, 3, 9, 10, 18], 0.8, 5, 80, (512, 512)),
+        ]
+        for name, rises, scale, low, nom_tick, pulse in cases:
+            with self.subTest(pos=name):
+                got, _, bench = self.run_sensor(frames, scale=scale, low=low, nom_tick=nom_tick,
+                                                glitch=rises, glitch_pulse=pulse)
+                self.assertEqual([(s, d, c, ok) for _, s, d, c, ok in got], expect)
+                line_rises = [t for t, lv in bench.ticks(LINE) if lv == 1]
+                self.assertEqual(len(line_rises), 19 + len(rises), "glitch rise(s) actually occurred")
+
+        # Initial rising edge with a slow-rise glitch before the first frame (tests init blanking)
+        with self.subTest(pos="init_rise"):
+            tick_ticks = TICK * 256
+            steps = [(0, {LINE: 0}), (500 * 256, {LINE: None}),
+                     (500 * 256 + 320, {LINE: 0}), (500 * 256 + 704, {LINE: None})]
+            t = 2000 * 256
+            for status, data in frames[:1]:
+                crc = sent_crc4(data)
+                for n in [56] + [12 + v for v in [status, *data, crc]]:
+                    steps += [(t, {LINE: 0}), (t + 5 * tick_ticks, {LINE: None})]
+                    t += n * tick_ticks
+            steps += [(t, {LINE: 0}), (t + 5 * tick_ticks, {LINE: None})]
+            bench = Bench(pullups=1 << LINE)
+            bench.load(0, (HERE / "sent_rx.asm").read_text())
+            bench.add(EdgeScript(steps))
+            bench.start(1)
+            bench.run(t // 256 + 2000)
+            self.assertEqual(bench.errors(), [])
+            self.assertFalse(bench.chip.sms[0].overrun)
+            self.assertGreater(bench.received[0][0], 31, "first word must be sync, not bogus glitch nibble")
+            got = frames_from(bench.received[0])
+            self.assertEqual([(s, d, c, ok) for _, s, d, c, ok in got], expect[:1])
 
 
 if __name__ == "__main__":

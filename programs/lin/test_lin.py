@@ -149,6 +149,35 @@ class LinMaster(unittest.TestCase):
                                [tx_frame_bits(lin_pid(pub)), tx_frame_bits(p, mine + [chk])],
                                actual_bit_ticks)
 
+    def test_pid_stop_and_rx_rise_glitch(self):
+        """A 25-40 ns fall/rise glitch pair after the PID stop bit's rising edge on RX (and on
+        slave stop-bit rises) must not be taken as the slave's first response start bit."""
+        # PID lin_pid(0x10) = 0x50 (bit 7 = 0 -> stop bit is a rising edge, 9th RX rise:
+        # 1 break delimiter, 2..6 sync 0x55, 7..8 PID data bits 4 & 6, 9 PID stop bit).
+        pid = lin_pid(0x10)
+        data = [0x11, 0x22, 0x33]
+        chk = lin_checksum(pid, data)
+        # Test at 19200 baud (50 MHz default) and at minimum 8-clock bit with space=0
+        for label, bit_clocks, y, space, rises, pulse in [
+            ("19200_pid_stop", round(50e6 / 19200), None, 0, [9], (320, 384)),
+            ("19200_pid_and_resp", round(50e6 / 19200), None, 1, [9, 12, 16], (512, 512)),
+            ("min8_pid_stop", 8, y_for(8), 0, [9], (320, 384)),
+        ]:
+            with self.subTest(case=label):
+                slave = LinSlave(bit_clocks, publish={0x10: data}, space=space)
+                bench = Bench(pullups=1 << TX | 1 << RX)
+                cfg = {} if y is None else {"y": y}
+                bench.load(0, (HERE / "lin_master.asm").read_text(), **cfg)
+                bench.add(WiredAndBus([TX], [RX], [slave], glitch=rises, glitch_pulse=pulse))
+                bench.send(0, [pid | (len(data) + 1) << 8])
+                bench.start(1)
+                bench.run(bit_clocks * 90)
+                self.assertEqual(bench.errors(), [])
+                self.assertFalse(bench.chip.sms[0].late)
+                self.assertFalse(bench.chip.sms[0].overrun)
+                self.assertEqual([w >> 8 for w in bench.received[0]], data + [chk])
+                self.assertEqual(slave.frames, [(0x10, data, True)])
+
 
 if __name__ == "__main__":
     unittest.main()

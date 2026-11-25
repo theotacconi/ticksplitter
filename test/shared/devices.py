@@ -16,6 +16,41 @@ def _bit(levels: int, pin: int) -> int:
     return levels >> pin & 1
 
 
+class RiseGlitch:
+    """A slow open-drain rise that crosses the input threshold twice: after the 1-based rising
+    edges `rises` of a line, a fall `pulse[0]` ticks into the clock and a rise (to `release`:
+    None lets the pull-up take it) `pulse[1]` later, on `pins`. The device sees the line high
+    through its own glitch."""
+
+    def __init__(self, pins: list[int], rises=(), pulse: tuple[int, int] = (320, 384),
+                 release: int | None = None) -> None:
+        self.pins, self.rises, self.pulse, self.release = pins, set(rises), pulse, release
+        self.count = 0
+        self.prev = 1
+        self.fall = self.until = 0
+
+    def level(self, t: int, lv: int, edges: list) -> int:
+        """The line as the device takes it at clock t; queues a glitch after a numbered rise."""
+        if self.active(t):
+            lv = 1
+        if not self.prev and lv:
+            self.count += 1
+            if self.count in self.rises:
+                self.fall = 256 * t + self.pulse[0]
+                self.until = self.fall + self.pulse[1]
+                for p in self.pins:
+                    edges += [(self.fall, p, 0), (self.until, p, self.release)]
+        self.prev = lv
+        return lv
+
+    def active(self, t: int) -> bool:
+        return 256 * t < self.until
+
+    def low_next(self, t: int) -> bool:
+        """The glitch holds the line low over the next clock."""
+        return self.fall <= 256 * (t + 1) < self.until
+
+
 # ---------------------------------------------------------------------------------- UART
 
 class UartRx(Device):
@@ -482,10 +517,7 @@ class I2cTarget(Device):
         self.scl, self.sda, self.address = scl, sda, address
         self.read_data = list(read_data)
         self.stretch, self.valid = stretch, valid
-        self.glitch = set(glitch)
-        self.glitch_pulse = glitch_pulse
-        self._rises = 0
-        self._glitch_until = 0
+        self._glitch = RiseGlitch([scl], glitch, glitch_pulse)
         self._pending: tuple[int, int | None] | None = None  # (clock, SDA level) after SCL fell
         self.transactions: list[dict] = []
         self._prev: tuple[int, int] | None = None
@@ -508,8 +540,7 @@ class I2cTarget(Device):
 
     def tick(self, t: int, levels: int) -> None:
         scl, sda = _bit(levels, self.scl), _bit(levels, self.sda)
-        if 256 * t < self._glitch_until:
-            scl = 1
+        scl = self._glitch.level(t, scl, self.edges)
         if self._pending and t >= self._pending[0]:
             self._sda(self._pending[1])
         if self._hold_scl:
@@ -521,15 +552,6 @@ class I2cTarget(Device):
             return
         pscl, psda = self._prev
         self._prev = scl, sda
-        if not pscl and scl:
-            self._rises += 1
-            if self._rises in self.glitch:
-                delay, width = self.glitch_pulse
-                t_fall = 256 * t + delay
-                t_rise = t_fall + width
-                self.edges.append((t_fall, self.scl, 0))
-                self.edges.append((t_rise, self.scl, None))
-                self._glitch_until = t_rise
         if scl != pscl and sda != psda:
             self.error(t, "SDA changed on the same clock as SCL")
             return
@@ -935,20 +957,25 @@ class CanNode:
 class WiredAndBus(Device):
     """Wired-AND bus (dominant 0: CAN, LIN): the chip's TX pins and the reference nodes (objects
     with step(t, bus), tx and errors) drive it; the bus level goes to the chip's RX pins one clock
-    later, as through a transceiver."""
+    later, as through a transceiver. glitch: 1-based RX rising edge numbers after which a fall/rise
+    glitch pair (glitch_pulse = (delay, width) in ticks) is injected on RX."""
 
-    def __init__(self, tx_pins: list[int], rx_pins: list[int], nodes: list[CanNode]) -> None:
+    def __init__(self, tx_pins: list[int], rx_pins: list[int], nodes: list[CanNode],
+                 glitch=(), glitch_pulse: tuple[int, int] = (320, 384)) -> None:
         super().__init__()
         self.tx_pins, self.rx_pins, self.nodes = tx_pins, rx_pins, nodes
+        self._glitch = RiseGlitch(rx_pins, glitch, glitch_pulse, release=1)
         self.wave: list[int] = []
         self.drive = {p: 1 for p in rx_pins}
 
     def tick(self, t: int, levels: int) -> None:
+        if self._glitch.rises and self.rx_pins:
+            self._glitch.level(t, _bit(levels, self.rx_pins[0]), self.edges)
         bus = min([_bit(levels, p) for p in self.tx_pins] + [n.tx for n in self.nodes])
         self.wave.append(bus)
         for n in self.nodes:
             n.step(t, bus)
-        self.drive = {p: bus for p in self.rx_pins}
+        self.drive = {p: 0 if self._glitch.low_next(t) else bus for p in self.rx_pins}
         self.errors = [e for n in self.nodes for e in n.errors]
 
 
@@ -1353,10 +1380,7 @@ class Ps2Device(Device):
                  glitch_pulse: tuple[int, int] = (320, 384), us: int = 1) -> None:
         super().__init__()
         self.clk, self.data, self.us = clk, data, us
-        self.glitch = set(glitch)
-        self.glitch_pulse = glitch_pulse
-        self._rises = 0
-        self._glitch_until = 0
+        self._glitch = RiseGlitch([clk], glitch, glitch_pulse)
         self.received: list[int] = []
         self._out: list[tuple[int, dict]] = []   # (clock, drive)
         self._t = start * us
@@ -1382,20 +1406,10 @@ class Ps2Device(Device):
     def tick(self, t: int, levels: int) -> None:
         u = self.us
         clk, dat = _bit(levels, self.clk), _bit(levels, self.data)
-        glitching = 256 * t < self._glitch_until
-        if glitching:
-            clk = 1
+        glitching = self._glitch.active(t)
+        clk = self._glitch.level(t, clk, self.edges)
         driving_clk = self.clk in self.drive and not glitching
         rising = clk and not self._prev[0]
-        if rising:
-            self._rises += 1
-            if self._rises in self.glitch:
-                delay, width = self.glitch_pulse
-                t_fall = 256 * t + delay
-                t_rise = t_fall + width
-                self.edges.append((t_fall, self.clk, 0))
-                self.edges.append((t_rise, self.clk, None))
-                self._glitch_until = t_rise
         if self._rx is not None and rising and self._clocking:
             self._rx.append(dat)                   # our rising edge: sample the host's bit
             if len(self._rx) == 10:
@@ -1570,13 +1584,17 @@ class NecRemote(Device):
     clock `start`, `gap` microseconds apart; `us` clocks per microsecond. A frame is
     (address, command), "repeat", or ("glitch", length in us): a lone burst. A module stretches
     or shortens every mark by `mark` us (its output's pulse width error, the spaces shorter or
-    longer as much), and moves each edge by up to +- `jitter` us (`seed`)."""
+    longer as much), and moves each edge by up to +- `jitter` us (`seed`). glitch: 1-based rising
+    edge numbers after which a fall/rise glitch pair (glitch_pulse = (delay, width) in ticks) is
+    injected on the line."""
 
     def __init__(self, pin: int, frames: list, us: float = 1, start: int = 0, gap: float = 5000,
-                 mark: float = 0, jitter: float = 0, seed: int = 0):
+                 mark: float = 0, jitter: float = 0, seed: int = 0, glitch=(),
+                 glitch_pulse: tuple[int, int] = (320, 384)):
         super().__init__()
         rng = random.Random(seed)
         self.pin = pin
+        self._glitch = RiseGlitch([pin], glitch, glitch_pulse, release=1)
         self.schedule: list[tuple[int, int]] = []
         t = start
         for f in frames:
@@ -1591,6 +1609,7 @@ class NecRemote(Device):
         self.drive = {pin: 1}
 
     def tick(self, t: int, levels: int) -> None:
+        self._glitch.level(t, _bit(levels, self.pin), self.edges)
         while self.schedule and self.schedule[0][0] <= t + 1:
             self.drive = {self.pin: self.schedule.pop(0)[1]}
 
@@ -1799,13 +1818,16 @@ class SentTx(Device):
     until the next falling edge: sync 56 ticks, then the status nibble, the data nibbles and the
     CRC, each 12 + value ticks. A frame is (status, [data nibbles]), or (status, [data], crc)
     to send a wrong CRC. `jitter` moves each falling edge by a uniform random time within
-    +- jitter clocks (`seed`)."""
+    +- jitter clocks (`seed`). glitch: 1-based rising edge numbers after which a fall/rise
+    glitch pair (glitch_pulse = (delay, width) in ticks) is injected on the line."""
 
     def __init__(self, pin: int, frames: list, tick: float, start: int = 0, low: int = 5,
-                 jitter: float = 0, seed: int = 0):
+                 jitter: float = 0, seed: int = 0, glitch=(),
+                 glitch_pulse: tuple[int, int] = (320, 384)):
         super().__init__()
         rng = random.Random(seed)
         self.pin = pin
+        self._glitch = RiseGlitch([pin], glitch, glitch_pulse)
         self.schedule: list[tuple[int, int | None]] = []
         t = start
         for frame in frames:
@@ -1820,6 +1842,7 @@ class SentTx(Device):
         self.end = round(t + low * tick)
 
     def tick(self, t: int, levels: int) -> None:
+        self._glitch.level(t, _bit(levels, self.pin), self.edges)
         while self.schedule and self.schedule[0][0] <= t + 1:
             lv = self.schedule.pop(0)[1]
             self.drive = {} if lv is None else {self.pin: lv}
@@ -1856,12 +1879,7 @@ class IsoCard(Device):
         self.io, self.clk, self.rst = io, clk, rst
         self.atr, self.data = atr, data
         self.bad_parity, self.reject = set(bad_parity), set(reject)
-        self.glitch = set(glitch)
-        self.glitch_pulse = glitch_pulse
-        self._rises = 0
-        self._io_line_prev = 1
-        self._glitch_fall = 0
-        self._glitch_until = 0
+        self._glitch = RiseGlitch([io], glitch, glitch_pulse)
         self.c = 0                          # card clocks (CLK rising edges)
         self.clk_prev = self.io_prev = 1     # io_prev: at the last card clock
         self.rst_prev = 0
@@ -1878,24 +1896,13 @@ class IsoCard(Device):
 
     def tick(self, t: int, levels: int) -> None:
         io, clk, rst = (levels >> self.io & 1, levels >> self.clk & 1, levels >> self.rst & 1)
-        if 256 * t < self._glitch_until:
-            io = 1
-        if not self._io_line_prev and io:
-            self._rises += 1
-            if self._rises in self.glitch:
-                delay, width = self.glitch_pulse
-                t_fall = 256 * t + delay
-                t_rise = t_fall + width
-                self.edges.append((t_fall, self.io, 0))
-                self.edges.append((t_rise, self.io, None))
-                self._glitch_fall, self._glitch_until = t_fall, t_rise
-        self._io_line_prev = io
+        io = self._glitch.level(t, io, self.edges)
         if clk and not self.clk_prev:
             self.c += 1
             self._clock(t, io, rst)
             self.io_prev = io
         self.clk_prev = clk
-        if self._glitch_fall <= 256 * (t + 1) < self._glitch_until:
+        if self._glitch.low_next(t):
             self.drive[self.io] = 0
 
     def _lead(self, t: int, who: str) -> None:

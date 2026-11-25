@@ -11,6 +11,9 @@
 ; times, +-1/8 tick edge jitter, zero event overruns; no pause pulse.
 ; CRC4 x^4 + x^3 + x^2 + 1 via PAU crc_feed (seed 5 fed after status nibble; CRC == 0 is good).
 ; RX FIFO: a sync pushes 4 S (> 31); each nibble pushes value in bits 3:0 and CRC == 0 in bit 4.
+; Rising edges are blanked for 12 units (~0.6..1.3 ticks, < 1/3 of the shortest legal 5.4-tick
+; high time) while flushing channel A and preserving T, and falling edges within 12 units of T
+; are ignored so a slow open-drain rise glitch cannot be taken as a pulse.
 .clock 50MHz
 .unit 11                        ; 2048 ticks = 160 ns = 8 clocks at 50 MHz
 .y 8401                         ; 8 * 1050 + 1: nominal 3 us tick (56 * 3 us = 168 us = 1050 units)
@@ -24,12 +27,21 @@
     mov osr, x                  ; OSR = 5 (for nibble offset q + 5 / q + 4)
 init:
     wait event a
-    jmp event_level, init       ; wait for first falling edge
+    jmp event_level, init_r     ; wait for first falling edge; blank rising edges
+reanchor:
     time event + 0              ; T = E
 edge:
     wait event a
-    jmp event_level, edge       ; ignore rising edges
+    jmp event_level, rise       ; rising edge: blank slow-rise glitches without touching T
     time x                      ; P = (E - T) >> U
+    jmp x 15, reanchor          ; idle gap >= 32768 units: re-anchor T = E
+    mov isr, x                  ; save P
+    set x, 12
+    sub isr, x                  ; P - 12
+    mov x, isr
+    jmp x 15, edge              ; P < 12 units: ignore spurious falling edge, keep T
+    set x, 12
+    add x, isr                  ; restore X = P
     time event + 0              ; T = E
     add x, x
     add x, x                    ; 4 P
@@ -88,4 +100,21 @@ got:
     mov isr, null
     in osr, 4                   ; OSR = 5
     pau crc_feed, 4
+    jmp edge
+init_r:
+    time event + 12             ; blank 12 units after rising edge
+    wait until t
+    flush a
+    jmp init
+rise:
+    time x                      ; (E_rise - T) >> U (low time in units)
+    jmp x 15, init_r            ; stale T (>= 32768 units): blank from E_rise and re-init
+    mov isr, x                  ; ISR = low_units
+    set x, 12                   ; blank 12 units (< 1/3 of shortest 5.4-tick high time)
+    add isr, x                  ; ISR = low_units + 12
+r_blk:
+    flush a                     ; drop any slow-rise glitch edges (zero overrun)
+    time x now                  ; X = (now - T) >> U (T untouched)
+    sub x, isr                  ; X < ISR ?
+    jmp x 15, r_blk
     jmp edge

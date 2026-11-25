@@ -67,7 +67,7 @@ idbit:
     out null, 8
     out x, 8                ; X[3:0] = n, X[7] = dir
     jmp x 7, pub            ; dir == 1: master sends response
-    time + 512ticks         ; past own PID stop edge on RX (<= T_stop + 511)
+    time + y                ; middle of PID stop bit (0.5 bit: past RX delay & rise glitch)
     mov isr, null
     jmp rnext
 rbyte:

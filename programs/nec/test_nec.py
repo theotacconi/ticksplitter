@@ -111,6 +111,66 @@ class Nec(unittest.TestCase):
                 a, c = key
                 self.assertEqual(bench.received[0], [a | (a ^ 0xFF) << 8, c | (c ^ 0xFF) << 8])
 
+    def test_ir_rise_glitch(self):
+        """A 25-40 ns fall/rise glitch pair across different half-clocks after IR rising edges
+        (as from an open-collector IR receiver's slow pull-up) must not turn a frame into a repeat,
+        corrupt a 0 or 1 bit, or overrun channel A."""
+        key = (0x5A, 0xC3)
+        frames = [("glitch", 3000), key, "repeat"]
+        # 1-based rises: 1 noise burst; 2..35 key (2 leader, 3 bit0=0, 4 bit1=1, ..., 34 bit31,
+        # 35 trailing); 36..37 repeat (36 leader, 37 trailing) -> 37 clean rises.
+        cases = [
+            ("leader", [2], (380, 8)),
+            ("bit0_zero", [3], (380, 8)),
+            ("bit1_one", [4], (378, 10)),
+            ("multi", [1, 2, 3, 4, 19, 34, 35, 36, 37], (378, 10)),
+        ]
+        a, c = key
+        want = [a | (a ^ 0xFF) << 8, c | (c ^ 0xFF) << 8]
+        src = (HERE / "nec_rx.asm").read_text()
+        for name, rises, pulse in cases:
+            with self.subTest(pos=name):
+                bench = Bench(pullups=1 << IR)
+                bench.load(0, src, y=y_for(1.0))
+                remote = bench.add(NecRemote(IR, frames, us=1.0, start=500, gap=2000,
+                                             glitch=rises, glitch_pulse=pulse))
+                bench.start(1)
+                repeats = 0
+                while bench.t < remote.end:
+                    bench.run(1000)
+                    if bench.chip.reg_read(0, IRQ):
+                        repeats += 1
+                        bench.write(0, IRQ, 1)
+                self.assertEqual(bench.errors(), [])
+                self.assertFalse(bench.chip.sms[0].overrun)
+                self.assertEqual(bench.received[0], want)
+                self.assertEqual(repeats, 1)
+                ir_rises = [t for t, lv in bench.ticks(IR) if lv == 1]
+                self.assertEqual(len(ir_rises), 37 + len(rises), "glitch rise(s) actually occurred")
+
+        # 50 MHz default (.y 562.5us) with 30 ns fall/rise glitches on a repeat code
+        # (2 clean rises: 1 leader, 2 trailing).
+        with self.subTest(mhz=50):
+            bench = Bench(pullups=1 << IR)
+            bench.load(0, src)
+            remote = bench.add(NecRemote(IR, ["repeat"], us=50.0, start=500, gap=200,
+                                         glitch=[1, 2], glitch_pulse=(320, 384)))
+            bench.start(1)
+            repeats, irq_at = 0, []
+            while bench.t < remote.end:
+                bench.run(5000)
+                if bench.chip.reg_read(0, IRQ):
+                    repeats += 1
+                    irq_at.append(bench.t)
+                    bench.write(0, IRQ, 1)
+            self.assertEqual(bench.errors(), [])
+            self.assertFalse(bench.chip.sms[0].overrun)
+            self.assertEqual(bench.received[0], [])
+            self.assertEqual(repeats, 1)
+            self.assertGreater(irq_at[0], 500 + 11_000 * 50, "repeat IRQ only after 2.25 ms space, not leader glitch")
+            ir_rises = [t for t, lv in bench.ticks(IR) if lv == 1]
+            self.assertEqual(len(ir_rises), 2 + 2, "glitch rises actually occurred")
+
 
 if __name__ == "__main__":
     unittest.main()
