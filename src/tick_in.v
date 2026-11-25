@@ -14,6 +14,12 @@
 // Two edges inside one half (a pulse shorter than half a period) are not seen. A tap's delay
 // differs between rising and falling edges and with the corner: the reference line (an input
 // whose edges are the clock's own) measures both.
+//
+// LEAD: the encoders start at tap LEAD and add it to k. The reference line needs it: its din is
+// the clock, taken from the clock tree above the latches' gates, so the edge that freezes a bank
+// is already in the line when the bank closes (ts16: 111 / 90 / 37 ps ahead in the fast /
+// typical / slow corner, two fast taps), and taps 0..2 would read the new level. 16 taps
+// (>= 0.7 ns) keep it out; the line still holds half a clock behind them (159 taps fast).
 
 `default_nettype none
 
@@ -67,7 +73,9 @@ module tick_enc (
 
 endmodule
 
-module tick_in (
+module tick_in #(
+    parameter LEAD = 0
+) (
     input  wire       clk,
     input  wire       rst_n,
     input  wire       din,
@@ -81,8 +89,19 @@ module tick_in (
     wire         lh, ll;
     wire [7:0]   kh, kl;
     tick_line u_line (.clk(clk), .rst_n(rst_n), .din(din), .qh(qh), .ql(ql));
-    tick_enc  u_eh   (.q(qh), .lvl(lh), .k(kh));
-    tick_enc  u_el   (.q(ql), .lvl(ll), .k(kl));
+    // taps from LEAD on; the far end repeats the oldest tap
+    wire [225:0] eh, el;
+    generate
+        if (LEAD == 0) begin : g_all
+            assign eh = qh;
+            assign el = ql;
+        end else begin : g_lead
+            assign eh = {{LEAD{qh[225]}}, qh[225:LEAD]};
+            assign el = {{LEAD{ql[225]}}, ql[225:LEAD]};
+        end
+    endgenerate
+    tick_enc  u_eh   (.q(eh), .lvl(lh), .k(kh));
+    tick_enc  u_el   (.q(el), .lvl(ll), .k(kl));
 
     // ql froze at the rising edge and opens at the falling one: its code is taken there
     reg       a_lvl;
@@ -93,7 +112,7 @@ module tick_in (
             a_k   <= 8'd0;
         end else begin
             a_lvl <= ll;
-            a_k   <= kl;
+            a_k   <= kl + LEAD[7:0];
         end
 
     // qh froze at the falling edge and opens at this rising one
@@ -106,7 +125,7 @@ module tick_in (
         end else begin
             ev  <= {lh ^ a_lvl, a_lvl ^ lvl};
             k0  <= a_k;
-            k1  <= kh;
+            k1  <= kh + LEAD[7:0];
             lvl <= lh;
         end
 

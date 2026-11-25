@@ -52,7 +52,9 @@ module tang_top (
     wire [7:0] uo_out, uio_out, uio_oe;
     wire [7:0] uio_in = pio;
 
-    tt_um_theotacconi_ticksplitter u_tt (
+    // the reference line's rising-edge bank samples on the inverted clock, ~20 taps after the
+    // clock's own falling edge entered the line: its encoder starts past them
+    tt_um_theotacconi_ticksplitter #(.REF_LEAD(32)) u_tt (
         .ui_in   ({5'b00000, spi_cs_n, spi_mosi, spi_sclk}),
         .uo_out  (uo_out),
         .uio_in  (uio_in),

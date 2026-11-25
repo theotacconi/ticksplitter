@@ -21,7 +21,7 @@ from board import Board, Model, Serial
 ROOT = Path(__file__).resolve().parents[1]
 from asm import IMEM_WORDS, assemble                     # noqa: E402  (board put it on the path)
 from chip import (CRC_POLY_LO, CTRL, ID, IRQ, ISA_VERSION, OP_IMEM_RD,   # noqa: E402
-                  OP_IMEM_WR, PADS_BIDIR, STATUS, TT_PADS, header)
+                  OP_IMEM_WR, PADS_BIDIR, REF_FALL, REF_RISE, STATUS, TT_PADS, header)
 from host import Host                                    # noqa: E402
 
 ECHO = """
@@ -39,6 +39,14 @@ def check_id(board: Board, host: Host) -> str | None:
         return f"ID {ident:#06x}, not {want:#06x}: MISO stuck, SCLK too fast?"
     if bidir != TT_PADS[2]:
         return f"PADS_BIDIR {bidir:#06x}"
+    return None
+
+
+def check_ref(board: Board, host: Host) -> str | None:
+    """The reference line measures half a clock both ways: the two REFs within 25 %."""
+    rise, fall = host.read(0, REF_RISE)[0], host.read(0, REF_FALL)[0]
+    if not 0.8 < (rise + 1) / (fall + 1) < 1.25:
+        return f"REF_RISE {rise / 256:.1f} taps, REF_FALL {fall / 256:.1f}: one bank sees the new edge?"
     return None
 
 
@@ -114,7 +122,7 @@ def check_uart(board: Board, host: Host) -> str | None:
     return None
 
 
-CHECKS = [check_id, check_lines, check_imem, check_irq, check_echo, check_uart]
+CHECKS = [check_id, check_ref, check_lines, check_imem, check_irq, check_echo, check_uart]
 
 
 def main() -> int:

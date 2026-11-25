@@ -64,6 +64,7 @@ and ground. Other pins: edit the constants at the top of `pico/main.py`.
 ```
 $ python3 board/bringup.py
 ok    id
+ok    ref
 ok    lines
 ok    imem
 ok    irq

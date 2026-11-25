@@ -13,11 +13,15 @@
 //   as the clock edge leaves it, delayed by the taps the core asks for, replaces the pin's pad;
 // - the SM's IMEM (256 x 16) and FIFO SRAM (256 x 16): imem.v and fifo_ram.v here, the IHP
 //   macros in the ASIC build (imem_sram.v, fifo_ram_sram.v, same ports).
-// One SM: two do not fit 8x4 tiles (KNOWLEDGE.md, Ticksplitter area); the FPGA build has two.
+// One SM: two do not fit 8x4 tiles (KNOWLEDGE.md, Ticksplitter area); the FPGA build has one too.
 
 `default_nettype none
 
-module tt_um_theotacconi_ticksplitter (
+module tt_um_theotacconi_ticksplitter #(
+    // taps the reference line's encoder skips: the clock reaches its input before its latches
+    // (tick_in.v); the FPGA's flip-flops on the inverted clock sample ~20 taps late (tang_top.v)
+    parameter REF_LEAD = 16
+) (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
     input  wire [7:0] uio_in,
@@ -123,8 +127,8 @@ module tt_um_theotacconi_ticksplitter (
     endgenerate
     wire [1:0] ref_ev;
     wire       ref_lvl;
-    tick_in u_ref (.clk(clk), .rst_n(rst_n), .din(clk), .ev(ref_ev), .k0(ref_k0), .k1(ref_k1),
-                   .lvl(ref_lvl));
+    tick_in #(.LEAD(REF_LEAD)) u_ref (.clk(clk), .rst_n(rst_n), .din(clk), .ev(ref_ev),
+                                .k0(ref_k0), .k1(ref_k1), .lvl(ref_lvl));
 
     // a timed output's pin takes its line (the core gives each pin one at most)
     reg [15:0] pads;
