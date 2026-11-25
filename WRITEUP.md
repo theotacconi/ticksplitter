@@ -1,0 +1,195 @@
+# Ticksplitter: write-up
+
+*Draft. The architecture is in [ARCHITECTURE.md](ARCHITECTURE.md), the exact rules in
+[sim/model/ISA.md](sim/model/ISA.md) and [sim/model/HOST.md](sim/model/HOST.md); this page says
+what is new, how it was built and, mostly, how it was checked.*
+
+## In one paragraph
+
+Ticksplitter is a programmable I/O chip for serial protocols, in the family of the RP2040's PIO,
+with one change: **time is data**. A program does not time a pin by counting clocks; it computes
+the instant the pin must change, in ticks of 1/256 of a clock (78 ps at 50 MHz), and the chip
+places the edge there through a tapped delay line. An input edge is not sampled on the next clock;
+a delay line frozen twice a clock measures where it fell, and the program receives its instant.
+The delay lines are ordinary standard cells, calibrated every 256 clocks against the chip's own
+clock by a third line. Around this sits a parametric line layer (the PAU: line codes, bit
+stuffing, CRCs, clock recovery, bus monitoring) whose bit time is also in ticks.
+
+## What it makes possible
+
+- **Any rate, exactly.** 115200 baud from 50 MHz is 434.03 clocks a bit. A clock-grid PIO counts
+  434 (and runs 72 ppm fast) or dithers between 434 and 435 (and jitters a clock). Ticksplitter
+  places every edge on its instant: the bit time is 111112 ticks, 8 ppm from exact, with no
+  jitter. The same holds for DALI's 1200 baud, WS2812's 1.25 us, or 10BASE-T's 50 ns half-bit,
+  which is 2.5 clocks: the Ethernet receiver runs at 50 MHz, where openPIO needed 60 MHz.
+- **Measuring instead of oversampling.** A receiver gets each edge's instant, so it measures a
+  bit's width in one step. The PAU recovers a clock from these instants; `learn.py` measures a
+  recording's bit time to a fraction of a clock and writes a receiver for it.
+- **Placed edges for devices that care.** Setup and hold around a clock a program generates, the
+  timing tables of I2C or SD, the guard times of ISO 7816: each is an instant in the program, not
+  a count of instructions.
+- **A protocol is still a program.** 24 protocols and a logic analyzer run as programs of 3 to 161
+  instructions, each tested on its pins against a reference device. `learn.py` writes receivers
+  for lines it has only seen recorded (four families: asynchronous serial, self-clocked frames,
+  clocked lines, pulse-width codes).
+
+## How it was designed
+
+Ticksplitter grew out of openPIO, a cycle-exact PIO with the same line layer that was signed off
+for the same Tiny Tapeout slot (tag `openpio-v3`). Before committing to time as data we checked
+that it could be built:
+
+1. **Delay lines in this process.** One routed `buf_1` delays an edge by 46 / 68 / 109 ps (fast /
+   typical / slow corner). Gate-level simulation with SDF of a line, its two latch banks and the
+   calibration gave 13 / 20 / 33 ps rms error over the corners.
+2. **On real silicon, of a kind.** The same scheme in the Tang Nano 20K's carry chain measured a
+   Pico's edges on the bench: two lines correlated at 0.973, and the clock-fed reference line cut
+   the edge error from 191 to 106 ps.
+3. **In the area.** openPIO plus four channels and two placers was hardened for 8 x 4 tiles and
+   met 20 ns in every corner.
+
+Then, in order: the instruction set (ISA v1) and host interface as documents; a Python model that
+implements them; the assembler; every openPIO program ported and passing its tests on the model;
+the RTL; hardening. The model came first so that every later step had something exact to be
+checked against.
+
+Two choices shaped the RTL. Every pin comes from one flip-flop (or one flip-flop and a delay line),
+so a device never sees a glitch as a clock edge. And the delay lines are instantiated cell by cell
+(`src/tick_line_cells.v`) with their own timing constraints (`src/tick.sdc`): left alone, synthesis
+removes a chain of buffers and clock-tree synthesis builds a clock tree on a line fed by the clock.
+
+Two state machines did not fit 8 x 4 tiles once each had its event queues, timed-write queue and
+32-bit time registers (684k um^2 synthesized against a routable budget near 500k). The chip has
+one; the model and the RTL keep 1, 2 or 4.
+
+## How it was verified
+
+The rule throughout: **every check has an independent judge**, and every judge is itself checked.
+
+### The specification you can run
+
+`sim/model/` (`emu.py`, `chip.py`) implements ISA.md and HOST.md. Its tests check it against the
+documents, instruction by instruction (`test/model/test_isa_conformance.py`, `test_pau.py`,
+`test_chip.py`, `test_asm.py`; with the delay-line front end's, 147). When the RTL and the model
+disagree, the question is what the documents say. Where they were silent, the cheaper hardware
+behaviour was chosen, written into ISA.md and the model in the same commit; where they were
+clear, the side that broke them was fixed.
+
+### Programs, judged by devices written from the protocol specifications
+
+Each program is tested by reference devices (`test/shared/devices.py`) written from the
+protocols' specifications, not from the emulator: a CAN node, an I2C target and controller, a
+USB host, a Manchester receiver, an ISO 7816 card... (126 tests). For 17 protocols the pins are
+also decoded by sigrok, whose decoders were written by another project and never saw this one;
+the test passes only if sigrok reads the same data. Tests draw from fixed seeds and
+`OPENPIO_SEED` remixes them.
+
+### The RTL against the model, every clock
+
+The Verilog runs beside the model through Verilator, and every clock the pins, the host's reads,
+HOST_IRQ and (periodically) every register must match:
+
+| Harness | What runs | What it compares |
+|---|---|---|
+| `sm_fuzz.py` | one SM, random programs and configurations, PAU programs | every port of the SM every clock |
+| `chip_lockstep.py` | the chip core with 1, 2 or 4 SMs, random programs (60 % PAU), host bursts, stops and restarts, edges on the timed inputs, a feeder that loops the PAU's pins back with wire delay and glitches | pads, enables, placer taps for every launched edge, HOST_IRQ, host reads, registers |
+| `top_lockstep.py` | the Tiny Tapeout top through its pads, a bit-banged SPI master | pads and every MISO word |
+| `programs.py` | every program test, with the RTL in the bench | pads, IRQ, reads, registers |
+
+### Testing the tests
+
+A harness that passes may simply not look. Each harness change is checked by **mutation**: a
+deliberate bug in a copy of the RTL (`TS_SRC` points the harness at it) must be caught. This found
+real blind spots. The chip fuzz never loaded PAU programs, so a bug in how the chip feeds the PAU
+an input's level was invisible; once it did, two disagreements appeared at once (one in the
+model, one in the RTL). A later mutant of that path was caught in 1 run of 36; a feeder that
+drives the PAU's lines raised it to 18 of 36, and removing two restrictions the feeder had added
+exposed two more disagreements, both now fixed.
+
+### Formal proofs
+
+SymbiYosys proves by k-induction that the FIFOs pass every word once, in order, unchanged, with any
+SRAM that keeps its contract (`test/formal/fifo.sby`). A Yosys equivalence check proves the chip
+behaves the same with the host's write data on a 2-clock path as on a 1-clock one, which the timing
+constraints rely on (`test/formal/host_wdata_top.ys`).
+
+### Through the pins
+
+cocotb drives the Tiny Tapeout top through its pins (`test/test.py`, 11 tests): registers, SPI
+timing, FIFOs through the SRAM models, UART both ways, timing. The same tests run on the RTL, with
+the IHP SRAM models, and on the hardened gate-level netlist (TODO: gate-level run of the final
+netlist). `test/tick/` checks the delay-line front end on its own.
+
+### Physical design
+
+Hardened locally with LibreLane on IHP sg13cmos5l (the flow Tiny Tapeout uses; the run is longer
+than GitHub's limit). Signed off at 20 ns, setup and hold, in the slow (1.08 V, 125 C: +0.95 ns),
+typical and fast corners; detailed-route DRC, LVS, antenna, slew and capacitance all clean; the
+PDK's KLayout DRC deck on the GDS: no violations. [KNOWLEDGE.md](KNOWLEDGE.md) records what
+closing timing took (timing-driven placement, products from registers, the delay lines'
+constraints, a hold race in the encoders that is real but clears itself).
+
+### On a board
+
+The same Verilog builds for a Tang Nano 20K (`fpga/tang_nano_20k/`), the delay lines in the FPGA's
+carry chain, one SM as on the chip. A Raspberry Pi Pico bridges the PC to its SPI port, so the
+model's host driver runs unchanged on hardware. `board/` checks, in order: the SPI lines bit by
+bit, the program memory, HOST_IRQ, the FIFOs; protocols looped back through the chip's own pads;
+then the chip against the Pico's own UART, SPI and I2C peripherals (hardware written by other
+people), with a logic analyzer whose sigrok decoders must read on the wires what each check sent.
+
+The board found what no simulation could: an open-drain line rising slowly through its pull-up
+crossed the FPGA's input threshold more than once, and the timed input, which sees every
+crossing, queued an extra edge pair; the I2C master took the early edge and declared arbitration
+lost. The fix was twofold. The FPGA's inputs got hysteresis. The programs now ignore edges from
+before the instant they released the line (I2C) or from just after an edge they took (PS/2), with
+tests that inject such glitches in the model. Since the chip's input pads may lack hysteresis,
+the programs must not depend on it.
+
+### What found the bugs
+
+| Bug | Found by |
+|---|---|
+| a masked write could change a pin outside the SM's mask | `sm_fuzz.py`, one seed |
+| channel A's level for the PAU: model kept a history the hardware cannot; RTL zeroed it on reset | chip lockstep once it loaded PAU programs |
+| after a stop, the model caught up in one clock, the hardware one step a clock | chip lockstep once stops were allowed |
+| a pin's value from three registers could glitch when a PAU released it | review against a rule from openPIO's board |
+| I2C and PS/2 taking an extra edge pair on slow open-drain rises | the board, then a logic analyzer and the SM's registers |
+| a hand-written multiplier that made synthesis hang for hours | hardening |
+
+## Tools
+
+Python (model, assembler, tests), Verilator and Icarus Verilog (simulation), cocotb, Yosys and
+SymbiYosys, LibreLane with OpenROAD, Magic and KLayout (hardening, IHP-Open-PDK), nextpnr and
+Apicula (FPGA), openFPGALoader, MicroPython on the Pico, sigrok-cli with a Saleae-compatible
+analyzer. All run in a container (`Containerfile`) except the board tools.
+
+## How AI was used
+
+A human set the direction: the problem, the idea of time as data, the decision to build it, and
+the principles (clarity, minimal but solid code). From the instruction set on, the work was
+delegated to AI agents, with the human answering only for physical wiring:
+
+- **Claude** (Anthropic) orchestrated: it planned the steps, wrote the specification documents,
+  much of the model and RTL, the harnesses and the documentation, and decided what to accept.
+- **Gemini** (Google) took scoped tasks, each in its own git worktree with a written brief that
+  listed the files it could edit: a block of RTL, a timing fix, porting programs, a harness, a
+  drawing. It never touched git.
+- Each agent checked the other. Every change from Gemini was read as a diff and run through the
+  whole suite before it was committed. Some were wrong and were caught: arithmetic written by
+  hand that made synthesis hang, a fuzz feeder that avoided exactly the cases that failed. Some
+  of Claude's were wrong too and were caught by the tests Gemini extended: a revert that broke
+  pin masking, found by the fuzz on one seed.
+
+The method mattered more than the models: a runnable specification, independent judges for every
+check, mutation tests for the judges, and a board.
+
+## Limits and open questions
+
+- One state machine, not two: the peer IRQs and shared pins of several SMs are modelled and tested
+  in RTL, but not on the chip.
+- The delay lines' real taps, their mismatch and the input pads' behaviour are known from
+  simulation and the FPGA, not from this silicon. Raw mode (`TICK_CFG`) reads the lines' codes
+  directly, to characterise them on the chip.
+- A pulse shorter than half a clock (10 ns) is not seen; a timed output changes at most once a
+  clock.
