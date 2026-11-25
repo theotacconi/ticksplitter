@@ -104,8 +104,9 @@ module ticksplitter #(
     wire [3:0]  sm_mask = (4'd1 << N_SM) - 4'd1;
     wire [3:0]  en_new  = h_wdata[3:0] & sm_mask;
     wire [N_SM-1:0] rst_req = ctrl_wr ? h_wdata[4 +: N_SM] : {N_SM{1'b0}};
-    wire [3:0]  run4    = en | stepping;
     wire [3:0]  run_n   = ctrl_wr ? en_new | (h_wdata[11:8] & sm_mask & ~en_new) : en;   // next clock
+    reg  [3:0]  run4;                    // en | stepping, its own flip-flops: placed by the SMs
+                                         // (en drives STATUS, at the SPI; KNOWLEDGE.md)
 
     // ------------------------------------------------------------------ event calibration
     // An event d ticks before its bank froze has code k; offset = (k + 1.5) taps in ticks
@@ -434,7 +435,7 @@ module ticksplitter #(
         if (!rst_n) begin
             {sync1, gpio_in} <= 32'd0;
             {latch_out, latch_dir, od_mask, inv_mask, pau_m, pau_v} <= 96'd0;
-            {en, stepping} <= 8'd0;
+            {en, stepping, run4} <= 12'd0;
             {im_rd_v, im_rd_sm} <= 3'd0;
             now <= 24'd0;  now_n <= 24'd1;  now_hi <= 16'd0;  raw <= 1'b0;
             ref_rise <= 16'h9100;  ref_fall <= 16'h9100;  sum_rise <= 16'd0;  sum_fall <= 16'd0;
@@ -453,6 +454,7 @@ module ticksplitter #(
             now <= now_n;
             now_n <= now_n + 24'd1;
             stepping  <= stepping & ~run4;
+            run4      <= run_n;
             im_rd_v   <= im_host & h_op == OP_IMEM_RD;
             im_rd_sm  <= hsm;
             if (h_valid & h_op == OP_REG_RD & h_reg == A_NOW_LO)
@@ -502,7 +504,7 @@ module ticksplitter #(
     end
 
     // bits the arithmetic drops by design
-    wire _unused = &{1'b0, run_n, tpins, r_den[3:0], f_den[3:0], dv_left[27]};
+    wire _unused = &{1'b0, tpins, r_den[3:0], f_den[3:0], dv_left[27]};
 
 endmodule
 
