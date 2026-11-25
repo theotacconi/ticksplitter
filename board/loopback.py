@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""loopback.py - The protocol programs on a board, each line from one SM to the other through
-the chip's own pads: a transmitter on SM 0, the receiver on SM 1 (or the peer program), and
-what comes back checked by the host. Only the bridge's wires are needed; a logic analyzer on
-the pio pins sees every line (pins in each check's docstring).
+"""loopback.py - Single-SM protocol checks on a board, each looped back through the chip's own
+bidirectional pads: SM 0 drives a pad and reads it back via its PAU, timed sampling, or timed
+input channel A. Only the bridge's wires are needed; a logic analyzer on the pio pins sees every
+line (pins in each check's docstring).
 
     python3 board/loopback.py                 # the Pico on /dev/ttyACM0
-    python3 board/loopback.py uart can        # some checks only
+    python3 board/loopback.py duplex spi      # some checks only
     python3 board/loopback.py --model         # the same checks on the Python model
 
 The rates are those of the board's 27 MHz clock (the chip's 50 MHz runs them faster).
+Two-SM checks (separate uart_tx/rx, autobaud, hdlc, usb, fourb5b, sd, i2s, ethernet) have no
+single-SM loopback; UART, autobaud, SPI target, I2C and edges learning run against the Pico in
+board/peripherals.py.
 """
 
 from __future__ import annotations
@@ -16,7 +19,6 @@ from __future__ import annotations
 import argparse
 import random
 import sys
-import zlib
 from pathlib import Path
 
 from board import Board, Model, Serial
@@ -24,10 +26,9 @@ from board import Board, Model, Serial
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "test" / "shared"))
 from asm import assemble                                 # noqa: E402  (board put it on the path)
-from chip import CTRL, GPIO, IRQ                         # noqa: E402
-from devices import can_bits, crc7_sd                    # noqa: E402
+from chip import CTRL, GPIO, PIN_INV, STATUS             # noqa: E402
+from devices import can_bits                             # noqa: E402
 from host import Host                                    # noqa: E402
-from learn import AsyncSerial, Capture, characters       # noqa: E402
 
 RELEASE = """
 .program release
@@ -35,6 +36,34 @@ RELEASE = """
     mov pindirs, null
 stop:
     jmp stop
+"""
+
+PULSE_MEASURE = """
+.program pulse_measure
+.unit 2                     ; 4 ticks/unit
+.set_pins 0 1
+.out_pins 0
+.timed_out 0
+.tick_a 0
+.pin_mask 0
+
+    set pins, 1             ; idle high
+    set pindirs, 1
+.wrap_target
+    pull block              ; pulse width in 4-tick units (whole clocks: multiple of 64)
+    mov x, osr
+    flush a
+    time now + 256          ; 4 clocks ahead (1024 ticks)
+    set pins, 0 @t          ; falling edge at T_0
+    time + x
+    set pins, 1 @t          ; rising edge at T_0 + (X << 2)
+    wait event a            ; capture falling edge -> E_0
+    time event + 0          ; T = E_0
+    wait event a            ; capture rising edge -> E_1
+    time y                  ; Y = (E_1 - E_0) >> 2
+    mov isr, y
+    push block
+.wrap
 """
 
 
@@ -48,12 +77,13 @@ def wait(done, polls: int = 5000) -> bool:
 
 
 def release(host: Host) -> None:
-    """Every pio pin back to an input, open drain off: the pin latches outlive an SM reset."""
-    host.write(0, CTRL, 0x30)
+    """Every pio pin back to an input, open drain and inversion off: latches outlive SM reset."""
+    host.write(0, CTRL, 0x10)
     host.load(0, assemble(RELEASE))
     host.start(0b01)
-    host.write(0, CTRL, 0x30)
+    host.write(0, CTRL, 0x10)
     host.write(0, GPIO, 0)
+    host.write(0, PIN_INV, 0)
 
 
 def differ(what: str, sent: list, got: list) -> str | None:
@@ -63,102 +93,40 @@ def differ(what: str, sent: list, got: list) -> str | None:
     return f"{what}: {len(got)} of {len(sent)} back, first difference at {k}"
 
 
-def send_whole(host: Host, words: list[int]) -> None:
-    """A frame into SM 0's TX FIFO with SM 0 stopped, then SM 0 run again: through the bridge an
-    SPI word takes 16 us or more, longer than a byte of a fast line, and a frame the program
-    runs out of mid-way is broken (the model's host is the chip's own SCLK, clk / 6)."""
-    host.start(0b10)
-    host.push(0, words)
-    host.start(0b11)
-
-
-def check_uart(host: Host) -> str | None:
-    """uart_tx on pin 0 into uart_rx: 3.375 Mbaud (CLKDIV 1) and 115200 (29 + 76/256)."""
-    for div, frac in ((1, 0), (29, 76)):
-        host.write(0, CTRL, 0x30)
-        host.load(0, program("uart/uart_tx.asm"), clkdiv_int=div, clkdiv_frac=frac)
-        host.load(1, program("uart/uart_rx.asm"), clkdiv_int=div, clkdiv_frac=frac, in_base=0)
-        host.start(0b11)
-        data = random.Random(div).choices(range(256), k=64)
-        host.push(0, data)
-        host.wait_rx(1, len(data), 20000)
-        error = differ(f"CLKDIV {div} + {frac}/256", data, [w >> 8 for w in host.drain(1)])
-        if error or host.flags(1) & 1:
-            return error or f"CLKDIV {div}: framing error"
-    return None
-
-
-def check_autobaud(host: Host) -> str | None:
-    """uart_autobaud (CLKDIV 4) learns 115200 from a leading 0x55 on pin 0."""
-    host.load(0, program("uart/uart_tx.asm"), clkdiv_int=29, clkdiv_frac=76)
-    host.load(1, program("uart/uart_autobaud.asm"), clkdiv_int=4, in_base=0)
-    host.start(0b11)
-    data = random.Random(4).choices(range(256), k=40)
-    host.push(0, [0x55] + data)
-    host.wait_rx(1, 1 + len(data), 20000)
-    words = host.drain(1)
-    if not words:
-        return "nothing measured"
-    if abs(words[0] - 8 * 234.375 / 4) > 2:
-        return f"8 bit times measured as {words[0]} strobes, not 469"
-    return differ("bytes", data, [w >> 8 for w in words[1:]]) or ("framing error" if host.flags(1) & 1 else None)
-
-
 def check_duplex(host: Host) -> str | None:
-    """uart_duplex on both SMs, crossed: SM 0 sends on pin 0 and reads pin 1, SM 1 the other way
-    round; both directions at once, CLKDIV 2 (1.69 Mbaud)."""
-    host.load(0, program("uart/uart_duplex.asm"), clkdiv_int=2)
-    host.load(1, program("uart/uart_duplex.asm"), clkdiv_int=2, out_base=1, set_base=1, in_base=0)
-    rnd = random.Random(5)
-    out = [[rnd.randrange(256) for _ in range(48)] for _ in range(2)]
-    host.push(0, out[0])
-    host.push(1, out[1])
-    host.start(0b11)
-    wait(lambda: host.rx_level(0) >= 48 and host.rx_level(1) >= 48, 20000)
-    for n in (0, 1):
-        error = differ(f"into SM {n}", out[1 - n], [w >> 8 for w in host.drain(n)])
-        if error or host.flags(n) & 1:
-            return error or f"SM {n}: framing error"
+    """uart_duplex on pin 0 (PAU TX into pad 0, channel A + PAU RX back): 1.69 Mbaud (H = 2048
+    ticks = 16 clocks/bit) and 115200 baud (H = 30000 ticks at 27 MHz)."""
+    prog = program("uart/uart_duplex.asm")
+    for half in (2048, 30000):
+        host.write(0, CTRL, 0x10)
+        host.load(0, prog, in_base=0, tick_pins=0x10, pau_half=half)
+        host.start(0b01)
+        data = random.Random(half).choices(range(256), k=64)
+        host.push(0, data)
+        host.wait_rx(0, len(data), 20000)
+        error = differ(f"H={half}", data, [w >> 8 for w in host.drain(0)])
+        st = host.read(0, STATUS)[0]
+        if error or host.flags(0) & 1 or st & 0xC0:
+            return error or f"H={half}: flags {host.flags(0):#x}, STATUS {st:#06x}"
     return None
 
 
-def check_hdlc(host: Host) -> str | None:
-    """hdlc_tx on pin 0 into hdlc_rx, CLKDIV 4 (844 kbit/s): 40 frames of 1 to 20 bytes, some
-    with flag-like bytes, each after an idle line as long as the host takes, each queued whole."""
-    host.load(0, program("hdlc/hdlc_tx.asm"), clkdiv_int=4)
-    host.load(1, program("hdlc/hdlc_rx.asm"), clkdiv_int=4)
-    host.start(0b11)
-    rnd = random.Random(6)
-    for k in range(40):
-        frame = [rnd.choice((0x7E, 0x7D, 0xFF, rnd.randrange(256))) for _ in range(1 + k % 20)]
-        send_whole(host, [len(frame), *frame])
-        host.wait_rx(1, len(frame) + 3)
-        words = host.drain(1)
-        if [w >> 8 for w in words[:-3]] != frame or not words or words[-1] != 0x7E03:
-            return f"frame {k} of {len(frame)} bytes: {len(words)} words back, end {words[-1] if words else None}"
-    return None
-
-
-def check_usb(host: Host) -> str | None:
-    """usb_tx on pins 4 (D-) and 5 (D+) into usb_rx, 1.5 Mbit/s (12 MHz strobes, CLKDIV 2.25):
-    DATA0 / DATA1 packets of 0 to 8 bytes, runs of 1s stuffed, the CRC16 checked by usb_rx; each
-    packet queued whole."""
-    host.load(0, program("usb/usb_tx.asm"), clkdiv_int=2, clkdiv_frac=64, out_base=4, set_base=4)
-    host.load(1, program("usb/usb_rx.asm"), clkdiv_int=2, clkdiv_frac=64, in_base=4)
-    host.start(0b11)
-    rnd = random.Random(7)
-    for k in range(20):
-        payload = [rnd.choice((0xFF, rnd.randrange(256))) for _ in range(k % 9)]
-        pid = (0xC3, 0x4B)[k & 1]
-        send_whole(host, [0x80 | pid << 8, len(payload), *payload])
-        if not wait(lambda: host.flags(1)):
-            return f"packet {k}: no end of packet"
-        f = host.flags(1)
-        got = [w >> 8 for w in host.drain(1)]
-        if f != 1 or got[:2] != [0x80, pid] or got[2:-2] != payload:
-            return f"packet {k}: IRQ {f:#04x}, bytes {bytes(got).hex()}, sent {bytes(payload).hex()}"
-        host.clear_flags(0)
-        host.clear_flags(1)
+def check_spi(host: Host) -> str | None:
+    """spi_master in all 4 modes (SCK 1.69 MHz at 27 MHz, H = 8 clocks): MOSI pin 0, SCK 1,
+    CS_N 2, with MISO (in_base) reading back MOSI on bidirectional pad 0."""
+    prog = program("spi/spi_master.asm")
+    rnd = random.Random(10)
+    for mode in range(4):
+        host.write(0, CTRL, 0x10)
+        host.load(0, prog, in_base=0, x=mode, y=2048)
+        host.start(0b01)
+        data = [rnd.randrange(256) for _ in range(32)]
+        host.push(0, [b << 8 for b in data])
+        host.wait_rx(0, len(data), 10000)
+        error = differ(f"mode {mode}", data, [w & 0xFF for w in host.drain(0)])
+        st = host.read(0, STATUS)[0]
+        if error or st & 0x40:
+            return error or f"mode {mode}: late write/sample (STATUS {st:#06x})"
     return None
 
 
@@ -170,179 +138,49 @@ def frame_words(ident: int, data: list[int]) -> list[int]:
 
 
 def check_can(host: Host) -> str | None:
-    """can_tx and can_rx on one open-drain pad, pin 2, the pad's pull-up the recessive level: a
-    wired-AND bus of two nodes. 125 kbit/s (CLKDIV 27). Each frame acknowledged by can_rx, its
-    CRC right on both sides."""
-    host.load(0, program("can/can_tx.asm"), clkdiv_int=27, out_base=2, set_base=2, in_base=2,
-              open_drain_mask=1 << 2)
-    host.load(1, program("can/can_rx.asm"), clkdiv_int=27, set_base=2, in_base=2,
-              open_drain_mask=1 << 2)
-    host.start(0b11)
+    """can_tx on open-drain pin 2 (125 kbit/s at 27 MHz, H = 6912 * 4 ticks): PAU sends stuffed
+    frames with CRC-15 and monitors every bit back on channel A. With one node, every frame must
+    monitor clean (no bit error, IRQ 2 clear) and report no ACK (IRQ 1)."""
+    host.load(0, program("can/can_tx.asm"), out_base=2, set_base=2, in_base=2,
+              tick_pins=0x12, out_timed=0x12, open_drain_mask=1 << 2, y=6912)
+    host.start(0b01)
     rnd = random.Random(8)
-    frames = [(rnd.randrange(0x7F0), [rnd.randrange(256) for _ in range(rnd.randrange(9))]) for _ in range(12)]
-    frames[1] = (0x7EF, [0xFF, 0xFF])                     # long recessive runs (0x7F0 up: not legal)
+    frames = [(rnd.randrange(0x7F0), [rnd.randrange(256) for _ in range(rnd.randrange(9))])
+              for _ in range(12)]
+    frames[1] = (0x7EF, [0xFF, 0xFF])                     # long recessive runs
     for k, (ident, data) in enumerate(frames):
         host.push(0, frame_words(ident, data))
-        if not wait(lambda: host.flags(0) and host.flags(1), 20000):
-            return f"frame {k}: IRQ {host.flags(0):#x} / {host.flags(1):#x}"
-        tx, rx = host.flags(0), host.flags(1)
-        words = host.drain(1)
-        got = (words[0] >> 3 & 0x7FF, [w & 0xFF for w in words[2:]]) if len(words) >= 2 else None
-        if tx != 1 or rx != 1 or got != (ident, data):
-            return f"frame {k}: can_tx IRQ {tx:#x} (1: acknowledged), can_rx IRQ {rx:#x}, got {got}"
+        if not wait(lambda: host.flags(0), 20000):
+            return f"frame {k}: no IRQ"
+        f = host.flags(0)
+        if f != 0b010:
+            return f"frame {k}: can_tx IRQ {f:#x} (expect 0x2: monitored ok, no ACK)"
         host.clear_flags(0)
-        host.clear_flags(1)
     return None
-
-
-CODES = [0b11110, 0b01001, 0b10100, 0b10101, 0b01010, 0b01011, 0b01110, 0b01111,
-         0b10010, 0b10011, 0b10110, 0b10111, 0b11010, 0b11011, 0b11100, 0b11101]
-
-
-def check_fourb5b(host: Host) -> str | None:
-    """fourb5b_tx on pin 3 into fourb5b_rx, BMC at 844 kbit/s (CLKDIV 4 for the transmitter's 8
-    strobes a bit, 2 for the receiver's 16). The preamble is made of
-    nibbles 4 and 3 (01010, 10101: alternating bits); nibble 2 (10100) starts with the two 0s
-    that start the symbols."""
-    host.load(0, program("fourb5b/fourb5b_tx.asm"), clkdiv_int=4, out_base=3, set_base=3)
-    host.load(1, program("fourb5b/fourb5b_rx.asm"), clkdiv_int=2, in_base=3)
-    rnd = random.Random(9)
-    data = list(range(16)) + [rnd.randrange(16) for _ in range(24)]
-    host.push(0, [2 * n for n in [4, 3] * 16 + [2] + data])
-    host.start(0b11)
-    host.wait_rx(1, 1 + len(data))
-    words = host.drain(1)
-    if any(w & 0x7FF for w in words):
-        return "bits outside a symbol"
-    return differ("symbols", [CODES[2]] + [CODES[n] for n in data], [w >> 11 for w in words]) or (
-        "PAU overrun" if host.flags(1) & 1 else None)
-
-
-def check_spi(host: Host) -> str | None:
-    """spi_master (mode 0, SCK 1.125 MHz) and spi_pau_target: MOSI pin 0, SCK 1, CS_N 2, MISO 3,
-    bytes both ways."""
-    host.load(0, program("spi/spi_master.asm"), clkdiv_int=4, x=0)
-    host.load(1, program("spi/spi_pau_target.asm"))
-    rnd = random.Random(10)
-    mosi, miso = [rnd.randrange(256) for _ in range(32)], [rnd.randrange(256) for _ in range(32)]
-    host.push(1, [b << 8 for b in miso])
-    host.start(0b11)
-    host.push(0, [b << 8 for b in mosi])
-    wait(lambda: host.rx_level(0) >= 32 and host.rx_level(1) >= 32)
-    return (differ("MOSI", mosi, [w & 0xFF for w in host.drain(1)])
-            or differ("MISO", miso, [w & 0xFF for w in host.drain(0)]))
-
-
-def check_sd(host: Host) -> str | None:
-    """sd_command (mode 0, the PAU's clock on SCK, 844 kHz) into spi_pau_target: MOSI pin 0,
-    SCK 1, CS_N 2. Each command's six bytes, the CRC-7 appended by the PAU checked against CRC-7/SD."""
-    host.load(0, program("sd/sd_command.asm"), clkdiv_int=4)
-    host.load(1, program("spi/spi_pau_target.asm"))
-    host.start(0b11)
-    sent = []
-    for index, arg in ((0, 0), (8, 0x1AA), (55, 0), (41, 0x40000000), (17, 0x00012345)):
-        head = [0x40 | index, *(arg >> s & 0xFF for s in (24, 16, 8, 0))]
-        sent += head + [crc7_sd(head) << 1 | 1]
-        host.push(0, [b << 8 for b in head])
-    host.wait_rx(1, len(sent))
-    got = [w & 0xFF for w in host.drain(1)]
-    return differ("command bytes", sent, got) or (None if got[5] == 0x95 else "CMD0 does not end in 0x95")
-
-
-def check_i2s(host: Host) -> str | None:
-    """i2s_out (SDOUT pin 0, BCLK 1, LRCLK 2) into i2s_in reading SDOUT, in lockstep at
-    CLKDIV 4 (BCLK 3.375 MHz): the samples come back in order, between silences."""
-    host.load(0, program("i2s/i2s_out.asm"), clkdiv_int=4)
-    host.load(1, program("i2s/i2s_in.asm"), clkdiv_int=4, in_base=0)
-    rnd = random.Random(11)
-    samples = [rnd.randrange(1, 1 << 16) for _ in range(32)]
-    host.push(0, samples)
-    host.start(0b11)
-    host.wait_rx(1, 100)
-    got = host.drain(1)
-    k = got.index(samples[0]) if samples[0] in got else -1
-    return differ("samples", samples, got[k:k + len(samples)]) if k >= 0 else "the first sample never came"
 
 
 def check_edges(host: Host) -> str | None:
-    """edges.asm on SM 1 timestamps uart_tx's line on pin 0 (both CLKDIV 4, 844 kbaud): the
-    recording, read as the learner reads one, gives the bytes back."""
-    host.load(0, program("uart/uart_tx.asm"), clkdiv_int=4)
-    host.load(1, program("logic/edges.asm"), clkdiv_int=4)
-    host.start(0b11)
-    data = random.Random(12).choices(range(256), k=20)
-    host.push(0, data)
-    words, quiet = [], 0
-    while quiet < 30:                                      # the RX FIFO drained as it fills
-        n = host.rx_level(1)
-        words += host.pop(1, n) if n else []
-        quiet = 0 if n else quiet + 1
-    if len(words) < 2:
-        return "no edge recorded"
-    cap = Capture.from_edges_program(words)
-    chars = characters(cap, AsyncSerial(8, 1, 8, None, 1))     # 8 strobes a bit
-    return differ("bytes", data, [sum(b << k for k, b in enumerate(c[1:9])) for c in chars])
-
-
-def eth_frames(words: list[int]) -> list[tuple[list[int], int]]:
-    """[(bits, verdict)] from eth_rx's RX words: data words of 15 bits in [15:1], an end word
-    (bit 0 = 1: the bits left under a marker 1), then the FCS verdict."""
-    out, bits, k = [], [], 0
-    while k < len(words):
-        w = words[k]
-        if w & 1:
-            if k + 1 >= len(words) or w >> 1 == 0:
-                break
-            top = max(i for i in range(1, 16) if w >> i & 1)
-            out.append((bits + [w >> i & 1 for i in range(1, top)], words[k + 1]))
-            bits, k = [], k + 2
-        else:
-            bits += [w >> i & 1 for i in range(1, 16)]
-            k += 1
-    return out
-
-
-def check_ethernet(host: Host) -> str | None:
-    """eth_tx (TD+ pin 2, TD- pin 3) into eth_rx reading pin 2, both at 3 strobes a half-bit:
-    10BASE-T framing at 4.5 Mbit/s on the board's 27 MHz (10 Mbit/s at 60 MHz). Frames of 64 to
-    450 bytes, each loaded whole into eth_tx's TX FIFO and received whole into eth_rx's RX FIFO:
-    450 bytes take 229 TX words and 245 RX words, more than the default split's 133, so the
-    programs' FIFO_SPLIT (31 and 1) is checked too. eth_rx checks the FCS (verdict 1)."""
-    host.load(0, program("ethernet/eth_tx.asm"), pau_cfg=3, out_base=2, set_base=2)
-    host.load(1, program("ethernet/eth_rx.asm"), in_base=2)
-    host.start(0b11)
-    rnd = random.Random(13)
-    for k, size in enumerate((64, 100, 300, 450)):
-        frame = bytes(rnd.randrange(256) for _ in range(size))
-        words = [size // 2] + [frame[i] | frame[i + 1] << 8 for i in range(0, size, 2)]
-        for i in range(0, len(words), 64):
-            host.push(0, words[i:i + 64])
-        if host.tx_level(0) != len(words):
-            return f"frame {k}: {host.tx_level(0)} words in the TX FIFO, not {len(words)}"
-        host.write(0, IRQ, 1 << 8)                         # flag 0: the frame is in the FIFO
-        if not wait(lambda: host.flags(0) & 2):
-            return f"frame {k}: eth_tx never set flag 1"
-        host.clear_flags(0)
-        least = 8 * (size + 4) // 15 + 2
-        if not host.wait_rx(1, least):
-            return f"frame {k}: {host.rx_level(1)} RX words, not {least} or more"
-        wait(lambda: False, 5)
-        got = eth_frames(host.drain(1))
-        if len(got) != 1:
-            return f"frame {k}: {len(got)} frames received"
-        bits, verdict = got[0]
-        data = bytes(sum(b << j for j, b in enumerate(bits[i:i + 8]))
-                     for i in range(0, 8 * (size + 4), 8))
-        error = differ(f"frame {k} bytes", list(frame), list(data[:size]))
-        if error:
-            return error
-        if data[size:] != zlib.crc32(frame).to_bytes(4, "little") or verdict != 1:
-            return f"frame {k}: FCS {data[size:].hex()}, verdict {verdict}"
+    """SM 0 places timed pulses on pin 0 (20..200 whole clocks) and measures each width back on
+    timed input channel A (calibrated by REF_RISE / REF_FALL)."""
+    host.load(0, assemble(PULSE_MEASURE))
+    host.start(0b01)
+    rnd = random.Random(12)
+    widths = [rnd.randrange(20, 200) * 64 for _ in range(32)]   # whole clocks in 4-tick units
+    host.push(0, widths)
+    if not host.wait_rx(0, len(widths), 10000):
+        return f"{host.rx_level(0)} of {len(widths)} pulses measured"
+    got = host.drain(0)
+    bad = [(k, w, g) for k, (w, g) in enumerate(zip(widths, got)) if abs(g - w) > 64]
+    if bad:
+        k, w, g = bad[0]
+        return f"pulse {k}: sent {w} units, measured {g} (diff {g - w})"
+    st = host.read(0, STATUS)[0]
+    if st & 0xC0:
+        return f"STATUS flags {st:#06x} (late/overrun)"
     return None
 
 
-CHECKS = [check_uart, check_autobaud, check_duplex, check_hdlc, check_usb, check_can,
-          check_fourb5b, check_spi, check_sd, check_i2s, check_edges, check_ethernet]
+CHECKS = [check_duplex, check_spi, check_can, check_edges]
 
 
 def main() -> int:

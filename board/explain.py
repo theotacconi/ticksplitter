@@ -122,8 +122,8 @@ def explain_pulses(cap: Capture, p: Pulses, hz: float, lsb: bool, say) -> list[l
     span = (cap.span or (0, cap.edges[-1]))[1]
     act, rest = ("low", "high") if p.idle else ("high", "low")
     t = (p.short + p.long) / 2
-    div, _, (m, v), n = pulses_timing(p)
-    cut = n * m * v * div                     # the receiver's end of a frame
+    u, _, _, dgap = pulses_timing(p)
+    cut = dgap * (1 << u) / 256               # the receiver's end of a frame, in clocks
     ps = levels(cap)
     say(f"the line rests {rest} (its longest pulse): a mark is {act}, a space {rest}")
     say(f"{BOLD}marks{OFF} ({act}), measured:")
@@ -191,16 +191,16 @@ def explain_check(p, say) -> None:
 
 
 def explain_timing(p: Pulses, hz: float, say) -> None:
-    div, leader, (m, v), n = pulses_timing(p)
-    s = div / hz
-    say(f"{BOLD}for the chip{OFF}: CLKDIV {div}, a strobe every {s * 1e6:.2f} µs; the program "
-        f"times each pulse with WAIT ... TIMEOUT:")
-    for k, ((lm, lv), (xm, xv)) in enumerate(leader):
-        say(f"    leader {('mark', 'space')[k & 1]}: at least {lm * lv} strobes "
-            f"({lm * lv * s * 1e6:.0f} µs), ending within {xm * xv} more "
-            f"({xm * xv * s * 1e6:.0f} µs): another remote's leader is refused")
-    say(f"    a {p.carrier} past T = {m * v} strobes ({m * v * s * 1e6:.0f} µs) is long; "
-        f"{n} T without a mark ({n * m * v * s * 1e3:.1f} ms) end a frame")
+    u, leader, dt, dgap = pulses_timing(p)
+    s = (1 << u) / (256 * hz)
+    say(f"{BOLD}for the chip{OFF}: UNIT {u}, a unit every {s * 1e6:.2f} µs ({1 << u} ticks); "
+        f"the program times each pulse with WAIT ... UNTIL T:")
+    for k, (lo_u, rem_u) in enumerate(leader):
+        say(f"    leader {('mark', 'space')[k & 1]}: at least {lo_u} units "
+            f"({lo_u * s * 1e6:.0f} µs), ending within {rem_u} more "
+            f"({rem_u * s * 1e6:.0f} µs): another remote's leader is refused")
+    say(f"    a {p.carrier} past T = {dt} units ({dt * s * 1e6:.0f} µs) is long; "
+        f"{dgap} units without a mark ({dgap * s * 1e3:.1f} ms) end a frame")
 
 
 def explain_program(src: str, say) -> list[int]:
@@ -212,7 +212,7 @@ def explain_program(src: str, say) -> list[int]:
     return words
 
 
-def explain(cap: Capture, kind: str, p, src: str, div: int, frac: int, hz: float, lsb: bool,
+def explain(cap: Capture, kind: str, p, src: str, rate: str, hz: float, lsb: bool,
             say) -> list[list[int]]:
     """The whole trace after learning; the codes in the recording (pulse codes only)."""
     codes: list[list[int]] = []
@@ -228,7 +228,7 @@ def explain(cap: Capture, kind: str, p, src: str, div: int, frac: int, hz: float
         codes = [list(b) for b in p.frames]
     else:
         say(f"learned: {p}")
-    say(f"CLKDIV {div} + {frac}/256 at {hz / 1e6:g} MHz")
+    say(f"{rate} at {hz / 1e6:g} MHz")
     explain_program(src, say)
     return codes
 
@@ -253,14 +253,14 @@ def main() -> int:
         f"(sha256 {sha(path)})")
     for kind in ("pulses", "frames", "async"):
         try:
-            p, src, div, frac, _ = learn(kind, caps, args.channel, args)
+            p, src, rate, _ = learn(kind, caps, args.channel, args)
             break
         except ValueError as e:
             say(f"not {kind}: {e}")
     else:
         return 1
     say(f"learned: {kind}")
-    explain(cap, kind, p, src, div, frac, args.clock_hz, not args.msb, say)
+    explain(cap, kind, p, src, rate, args.clock_hz, not args.msb, say)
     return 0
 
 

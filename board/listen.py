@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """listen.py - From a recording to a receiver on the board: sim/learn/learn.py finds the line's
 format in a logic analyzer's recording (a sigrok session file, as PulseView saves it), writes
-an openPIO receiver for it, and this loads it on state machine 0 and prints what it receives.
+a Ticksplitter receiver for it, and this loads it on state machine 0 and prints what it receives.
 
     python3 board/listen.py remote.sr --channel D0 --pin 0          # the Pico on /dev/ttyACM0
     python3 board/listen.py bus.sr --channel D2 --pin 3 --kind frames
@@ -16,15 +16,13 @@ an openPIO receiver for it, and this loads it on state machine 0 and prints what
 The line goes to the board's pin --pin (and, for a clocked line, its clock to --pin + 1); the
 recording's times count clocks of --clock-hz, the board's clock (the Tang Nano 20K: 27 MHz).
 Each frame is printed as its bits in hex, and the CRC's verdict when the line has a CRC.
-State machine 1 is left as it is: a transmitter loaded there on the same pin is received, the
-chip learning its own line.
 
 With --record, no logic analyzer: programs/logic/edges.asm on state machine 0 records the line
-on --pin for that many seconds (its times strobes of --record-div clocks), the learner reads the
+on --pin for that many seconds (its times in 2^(--record-unit) ticks), the learner reads the
 recording, and the receiver it writes replaces edges.asm on the same state machine: one chip,
 from recording to receiving. A line of one wire (pulses, frames, asynchronous), whose edges come
-no faster than the host empties the RX FIFO, and with no gap of 65536 strobes or more (16-bit
-times: a longer one is read short), so for a burst of characters or frames.
+no faster than the host empties the RX FIFO, and with no gap of 65536 units or more (16-bit
+times: a longer one saturates), so for a burst of characters or frames.
 """
 
 from __future__ import annotations
@@ -38,7 +36,7 @@ from typing import Callable
 from board import Board, Model, Serial
 
 from asm import assemble                                 # noqa: E402  (board put it on the path)
-from chip import CTRL                                    # noqa: E402
+from chip import STATUS                                  # noqa: E402
 from host import Host                                    # noqa: E402
 from learn import (Capture, clocked_check, clocked_rx_program, clocked_timing,  # noqa: E402
                    crc_check, frame_timing, frames_rx_program, infer_async, infer_clocked,
@@ -49,50 +47,54 @@ from learn import (Capture, clocked_check, clocked_rx_program, clocked_timing,  
 EDGES = Path(__file__).resolve().parents[1] / "programs" / "logic" / "edges.asm"
 
 
-def record(host: Host, pin: int, div: int, done: Callable[[], bool]) -> Capture:
-    """The line on `pin` recorded by the chip: edges.asm on state machine 0 at CLKDIV `div`,
-    the RX FIFO at its largest (253 words), emptied until done(); times in clocks. ValueError
-    when no edge came, or the RX FIFO filled (edges.asm then stalls, and edges are lost)."""
-    host.load(0, assemble(EDGES.read_text()), clkdiv_int=div, in_base=pin, fifo_split=1)
-    host.start(host.read(0, CTRL)[0] | 0b01)
+def record(host: Host, pin: int, unit: int, done: Callable[[], bool]) -> Capture:
+    """The line on `pin` recorded by the chip: edges.asm on state machine 0 with UNIT `unit`
+    (2^unit ticks/unit), the RX FIFO at its largest (253 words), emptied until done(); times in
+    clocks. ValueError when no edge came, channel A overran, or the RX FIFO filled."""
+    host.load(0, assemble(EDGES.read_text()), unit=unit, in_base=pin, tick_pins=0x10 | pin,
+              fifo_split=1)
+    host.start(0b01)
     words: list[int] = []
     full = False
     while not done():
         n = host.rx_level(0)
         full |= n >= 253
         words += host.pop(0, n) if n else []
-    host.start(host.read(0, CTRL)[0] & ~0b01)
+    overrun = bool(host.read(0, STATUS)[0] & 0x80)
+    host.start(0)
     words += host.drain(0)
-    if full:
-        raise ValueError(f"the RX FIFO filled: edges faster than the host reads them "
-                         f"({len(words) - 1} recorded)")
+    if full or overrun:
+        raise ValueError(f"the RX FIFO or channel A overran: edges faster than the host reads them "
+                         f"({max(0, len(words) - 1)} recorded)")
     if len(words) < 2:
         raise ValueError(f"no edge on pin {pin}")
-    return Capture.from_edges_program(words, div)
+    return Capture.from_edges_program(words, unit)
 
 
 def learn(kind: str, caps: dict[str, Capture], channel: str, args) -> tuple:
-    """(what was learned, the receiver's source, CLKDIV, fraction, whether it checks a CRC);
+    """(what was learned, the receiver's source, timing summary, whether it checks a CRC);
     ValueError when the recording is not of that kind."""
     cap = caps[channel]
     if kind == "pulses":
         p = infer_pulses(cap)
         src = pulses_rx_program(p, args.pin)
-        return p, src, pulses_timing(p)[0], 0, pulses_check(p) is not None
+        return p, src, f"UNIT {pulses_timing(p)[0]}", pulses_check(p) is not None
     if kind == "frames":
         p = infer_frames(cap)
-        _, div, frac = frame_timing(p)
-        return p, frames_rx_program(p, args.pin), div, frac, crc_check(p) is not None
+        h = frame_timing(p)
+        return p, frames_rx_program(p, args.pin), f"PAU_HALF {h} ticks", crc_check(p) is not None
     if kind == "async":                                  # breaks (LIN, DMX) only when asked for
         p = infer_async(cap, breaks=getattr(args, "kind", None) == "async")
-        _, div, frac = timing(p)
-        return p, rx_program(p, args.pin), div, frac, False
+        h = timing(p)
+        return p, rx_program(p, args.pin), f"PAU_HALF {h} ticks", False
     pins = {name: caps[name] for name in (channel, args.clock_channel, args.select_channel) if name}
     p = next((q for q in infer_clocked(pins) if q.data == channel), None)
     if p is None:
         raise ValueError(f"{channel} is not data on the clock")
+    u, _ = clocked_timing(p)
     src = clocked_rx_program(p, args.pin, args.select_pin)
-    return p, src, clocked_timing(p)[0], 0, clocked_check(p) is not None
+    rate = "external clock" if p.select else f"external clock, UNIT {u}"
+    return p, src, rate, clocked_check(p) is not None
 
 
 def learn_auto(caps: dict[str, Capture], channel: str, args) -> tuple:
@@ -147,8 +149,8 @@ def main() -> int:
                     help="print the receiver's source and stop: no board needed")
     ap.add_argument("--record", type=float, metavar="SECONDS",
                     help="no recording file: the chip records --pin itself for SECONDS")
-    ap.add_argument("--record-div", type=int, default=4, metavar="CLKDIV",
-                    help="edges.asm's CLKDIV for --record: its times' resolution")
+    ap.add_argument("--record-unit", type=int, default=10, metavar="UNIT",
+                    help="edges.asm's UNIT for --record: 2^UNIT ticks (default 10: 4 clocks)")
     args = ap.parse_args()
     if (args.recording is None) == (args.record is None):
         ap.error("a recording file, or --record")
@@ -167,7 +169,7 @@ def main() -> int:
             done = lambda: time.monotonic() >= t_end     # noqa: E731
         print(f"recording pin {args.pin} for {args.record:g} s")
         try:
-            cap = record(host, args.pin, args.record_div, done)
+            cap = record(host, args.pin, args.record_unit, done)
         except ValueError as e:
             print(f"nothing recorded: {e}")
             return 1
@@ -182,15 +184,15 @@ def main() -> int:
         args.kind = "clocked"
     try:
         if args.kind == "auto":
-            kind, p, src, div, frac, crc = learn_auto(caps, args.channel, args)
+            kind, p, src, rate, crc = learn_auto(caps, args.channel, args)
         else:
             kind = args.kind
-            p, src, div, frac, crc = learn(kind, caps, args.channel, args)
+            p, src, rate, crc = learn(kind, caps, args.channel, args)
     except ValueError as e:
         print(f"nothing learned:\n  {e}")
         return 1
     print(f"learned {kind}: {p}")
-    print(f"receiver on pin {args.pin}, CLKDIV {div} + {frac}/256 at {args.clock_hz / 1e6:g} MHz")
+    print(f"receiver on pin {args.pin}, {rate} at {args.clock_hz / 1e6:g} MHz")
     if args.program:
         print(src)
         return 0
@@ -208,11 +210,11 @@ def main() -> int:
     else:
         port, end = Serial(args.port), None
     host = host or Host(Board(port, args.hz))
-    host.load(0, assemble(src), clkdiv_int=div, clkdiv_frac=frac)
-    host.start(host.read(0, CTRL)[0] | 0b01)            # SM 1 left as it is
+    host.load(0, assemble(src))
+    host.start(0b01)
     if args.model and args.record is None:             # the recording from now on, then the
-        port.chip.t0 = port.chip.cycle                     # line at rest a tenth as long: a
-        end += port.chip.t0 + end // 10 + 1000             # receiver sees the last frame end
+        port.chip.t0 = port.chip.cycle                 # line at rest a tenth as long: a
+        end += port.chip.t0 + end // 10 + 1000         # receiver sees the last frame end
     elif args.model:
         port.chip.t0 = port.chip.cycle
     print("listening (Ctrl-C to stop)" if end is None else "playing the recording")
@@ -239,7 +241,7 @@ def main() -> int:
             words = words[done:]
     except KeyboardInterrupt:
         pass
-    host.start(host.read(0, CTRL)[0] & ~0b01)
+    host.start(0)
     return 0
 
 

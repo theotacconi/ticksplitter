@@ -1,10 +1,10 @@
-"""main.py - USB-to-SPI bridge for the openPIO host interface, MicroPython on a Raspberry Pi
+"""main.py - USB-to-SPI bridge for the Ticksplitter host interface, MicroPython on a Raspberry Pi
 Pico (RP2040 or RP2350). The PC drives the chip through it with sim/model/host.py: see
 board/board.py.
 
 One text line in, one line out, over the Pico's USB serial port:
 
-    ?                 -> openpio-bridge 1
+    ?                 -> ticksplitter-bridge 1
     <hex words>       -> one SPI transaction (CS_N low, the words, CS_N high): the MISO words
     f <hz>            -> SCLK frequency (default 1 MHz; HOST.md: at most clk / 6)
     i                 -> HOST_IRQ, 0 or 1
@@ -60,7 +60,7 @@ def reply(line, xfer, irq, clock, more=None):
             except Exception as e:                  # a peripheral's error, not the bridge's
                 return "e %s %s" % (f[0], e)
         if f[0] == "?":
-            return "openpio-bridge 1"
+            return "ticksplitter-bridge 1"
         if f[0] == "i":
             return str(irq())
         if f[0] == "f":

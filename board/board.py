@@ -53,23 +53,55 @@ class Serial:
 
 
 class Pads(Chip):
-    """The model chip on the board: a bidirectional pin it drives reads its own value back, an
-    undriven one the recording played on it, else its pull-up (tang_top.v, the cst file). The
-    recordings start at clock `t0`, once it is set; until then they hold their first level."""
+    """The model chip on the board (1 SM, as taped out): a bidirectional pin it drives reads its
+    own value back (including sub-clock timed-output edges), an undriven one the recording played
+    on it, else its pull-up (tang_top.v, the cst file). The recordings start at clock `t0`, once
+    it is set; until then they hold their first level."""
 
     def __init__(self, play: dict[int, Capture] | None = None) -> None:
-        super().__init__()
+        super().__init__(n_sm=1)
         self.play = play or {}
         self.played = sum(1 << k for k in self.play)
         self.t0: int | None = None
+        self._pending_in: list[tuple[int, int, int]] = []
+        self._last_in: int | None = None
 
-    def step(self, cycles: int = 1) -> None:
-        for _ in range(cycles):
-            value, oe = self.pins
-            t = -1 if self.t0 is None else self.cycle - self.t0
-            ext = sum(c.level_at(t) << k for k, c in self.play.items())
-            self.pin_in = value & oe | ~oe & (TT_PADS[2] & ~self.played | ext)
-            super().step()
+    def _pad_in(self, out: int, oe: int, ext: int) -> int:
+        return out & oe | ~oe & (TT_PADS[2] & ~self.played | ext)
+
+    def _run_clock(self) -> None:
+        out, oe = self.pins
+        t = -1 if self.t0 is None else self.cycle - self.t0
+        ext = sum(c.level_at(t) << k for k, c in self.play.items())
+        in_0 = self._pad_in(out, oe, ext)
+        edges = list(self._pending_in)
+        self._pending_in.clear()
+        if self._last_in is not None:
+            diff = in_0 ^ self._last_in
+            for pin in range(16):
+                if diff >> pin & 1:
+                    edges.append((self.now, pin, in_0 >> pin & 1))
+        self.pin_in = in_0
+        self.edges_in = edges
+        prev = in_0
+        sub: dict[int, list[tuple[int, int, int]]] = {}
+        for inst, pin, val, p_oe in self.edges_out:
+            d = (inst - self.now) % 0x100000000
+            if 0 < d < 256:
+                sub.setdefault(inst, []).append((pin, val, p_oe))
+        for inst in sorted(sub):
+            for pin, val, p_oe in sub[inst]:
+                mask = 1 << pin
+                out = (out & ~mask) | (val << pin)
+                oe = (oe & ~mask) | (p_oe << pin)
+            in_i = self._pad_in(out, oe, ext)
+            diff = in_i ^ prev
+            for pin in range(16):
+                if diff >> pin & 1:
+                    self._pending_in.append((inst, pin, in_i >> pin & 1))
+            prev = in_i
+        self._last_in = prev
+        super()._run_clock()
 
 
 class Model:
@@ -93,7 +125,7 @@ class Board:
 
     def __init__(self, port: Serial | Model, hz: int = 1_000_000) -> None:
         self.port = port
-        self.ask("?", lambda a: a == "openpio-bridge 1", "not the openPIO bridge")
+        self.ask("?", lambda a: a == "ticksplitter-bridge 1", "not the Ticksplitter bridge")
         self.ask(f"f {hz}")
 
     def ask(self, line: str, ok: Callable[[str], bool] = lambda a: True,

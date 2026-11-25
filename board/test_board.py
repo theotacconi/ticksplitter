@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""The board's tools on the Python model, through the bridge's firmware: the bring-up checks,
-and listen.py from a recording to the frames printed, in each family of the learner. The
-recordings are sigrok session files of the reference devices and the chip's programs, played
-on the model's pins as a logic analyzer would have seen them.
+"""The board's tools on the Python model (1 SM, as taped out), through the bridge's firmware:
+the bring-up checks, single-SM pad loopbacks, listen.py from a recording or --record to the
+frames printed in each family of the learner, bridge commands, and explain.py. The recordings are
+sigrok session files of the reference devices and the chip's programs, played on the model's
+pins as a logic analyzer would have seen them.
 
     python3 board/test_board.py
 """
@@ -18,7 +19,7 @@ import bringup                                           # noqa: E402
 import loopback                                          # noqa: E402
 from board import Board, Model                           # noqa: E402
 from host import Host                                    # noqa: E402
-from learn import write_sigrok                           # noqa: E402
+from learn import Capture, write_sigrok                  # noqa: E402
 from seeds import seeded                                 # noqa: E402
 import test_learn as T                                   # noqa: E402
 
@@ -29,7 +30,7 @@ class BringUp(unittest.TestCase):
         board = Board(Model())
         host = Host(board)
         for check in bringup.CHECKS:
-            host.write(0, 0x20, 0x30)
+            host.write(0, 0x20, 0x10)
             self.assertIsNone(check(board, host), check.__name__)
 
 
@@ -95,7 +96,7 @@ class Listen(unittest.TestCase):
         self.assertEqual([int(line.split()[0]) for line in out[3:]], [len(f) for f in frames])
 
     def test_uart(self):
-        text = b"openPIO, from a recording"
+        text = b"Ticksplitter, from a recording"
         bench = T.Bench(pullups=1)
         tx = bench.add(T.UartTx(0, 40, list(text), start=300))
         bench.run(tx.end + 300)
@@ -104,82 +105,42 @@ class Listen(unittest.TestCase):
         self.assertEqual("".join(eval(line.split(maxsplit=1)[1]) for line in out[3:]),
                          text.decode())
 
-    def test_its_own_line(self):
-        """A transmitter on SM 1 keeps running under listen.py: the learned receiver on SM 0
-        reads it from the same pad, as on the board, where it is loaded before listen.py."""
-        import contextlib
-        import io
-        import listen
-        from asm import assemble
-        text = b"openPIO learns its own line"
-        bench = T.Bench(pullups=1)
-        tx = bench.add(T.UartTx(0, 40, list(b"a recording of the chip's UART"), start=300))
-        bench.run(tx.end + 300)
-
-        class Model(listen.Model):                       # SM 1: uart_tx, 40 clocks a bit
-            def __init__(self, play=None):
-                super().__init__(play)
-                Host(self.chip).load(1, assemble((HERE.parent / "programs/uart/uart_tx.asm")
-                                                 .read_text()), clkdiv_int=5)
-                Host(self.chip).start(0b10)
-                self.sent = False
-
-            def ask(self, line):
-                if self.chip.t0 is not None and not self.sent:   # once SM 0 runs
-                    self.sent = True
-                    Host(self.chip).push(1, list(text))
-                return super().ask(line)
-
-        out = io.StringIO()
-        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out):
-            write_sigrok(Path(d) / "rec.sr", bench.trace, 1e6)
-            argv, sys.argv = sys.argv, ["listen.py", str(Path(d) / "rec.sr"), "--model",
-                                        "--clock-hz", "1e6"]
-            model, listen.Model = listen.Model, Model
-            try:
-                listen.main()
-            finally:
-                sys.argv, listen.Model = argv, model
-        got = out.getvalue().splitlines()[3:]
-        self.assertEqual("".join(eval(line.split(maxsplit=1)[1]) for line in got),
-                         text.decode())
-
     def test_the_chip_records_its_line(self):
-        """--record: edges.asm records the line SM 1's uart_tx sends with even parity, the
-        learner reads the chip's recording, and the receiver replaces edges.asm on SM 0."""
+        """--record: edges.asm on SM 0 records an external 8E1 UART line on pin 0, the learner
+        reads the chip's recording, and the generated receiver replaces edges.asm on SM 0."""
         import contextlib
         import io
         import listen
-        from asm import assemble
-        from chip import CTRL
         first, then = b"a recording made by the chip", b"received by what it learned"
-        src = (HERE.parent / "programs/uart/uart_tx.asm").read_text().replace(
-            "set x, 7", "set x, 8")                      # 9 bits: the 9th the parity
 
-        class Model(listen.Model):                       # SM 1: uart_tx, 8E1, 40 clocks a bit
+        def uart_capture(data: bytes) -> Capture:
+            bench = T.Bench(pullups=1)
+            tx = bench.add(T.UartTx(0, 40, list(data), start=200, parity="even"))
+            bench.run(tx.end + 200)
+            return Capture.from_levels(bench.trace)
+
+        cap1, cap2 = uart_capture(first), uart_capture(then)
+
+        class RecordModel(listen.Model):
             def __init__(self, play=None):
-                super().__init__(play)
-                Host(self.chip).load(1, assemble(src), clkdiv_int=5)
-                Host(self.chip).start(0b10)
-                self.sent = 0
+                super().__init__({0: cap1})
+                self.stage = 0
 
             def ask(self, line):
-                host = Host(self.chip)
-                if self.sent == 0 and host.read(0, CTRL)[0] & 1:     # edges.asm runs
-                    self.sent = 1
-                    host.push(1, [even(b) for b in first])
-                elif self.sent == 1 and self.chip.t0 is not None:    # the receiver runs
-                    self.sent = 2
-                    host.push(1, [even(b) for b in then])
-                return super().ask(line)
-
-        def even(b):
-            return b | bin(b).count("1") % 2 << 8
+                ans = super().ask(line)
+                if self.stage == 0 and self.chip.en & 1:     # edges.asm started: play first burst
+                    self.stage = 1
+                    self.chip.t0 = self.chip.cycle
+                elif self.stage == 1 and not (self.chip.en & 1):  # recording done: arm second burst
+                    self.stage = 2
+                    self.chip.play = {0: cap2}
+                    self.chip.t0 = None
+                return ans
 
         out = io.StringIO()
-        argv, sys.argv = sys.argv, ["listen.py", "--record", "0.02", "--record-div", "1",
+        argv, sys.argv = sys.argv, ["listen.py", "--record", "0.02", "--record-unit", "8",
                                     "--model", "--clock-hz", "1e6"]
-        model, listen.Model = listen.Model, Model
+        model, listen.Model = listen.Model, RecordModel
         try:
             with contextlib.redirect_stdout(out):
                 listen.main()
@@ -208,11 +169,12 @@ class Listen(unittest.TestCase):
 class Bridge(unittest.TestCase):
 
     def test_the_peripherals_commands(self):
-        """pico/main.py: a peripheral's command goes to it, its error is an e answer, and the
-        chip's SPI lines are as before."""
+        """pico/main.py: banner, a peripheral's command goes to it, its error is an e answer,
+        and the chip's SPI lines are as before."""
         import main as bridge
         more = {"ut": lambda a: "r " + a[0], "ur": lambda a: 1 // 0}
         xfer = lambda out: bytes(b ^ 0xFF for b in out)              # noqa: E731
+        self.assertEqual(bridge.reply("?\n", xfer, lambda: 0, None, more), "ticksplitter-bridge 1")
         self.assertEqual(bridge.reply("ut 00ff\n", xfer, lambda: 0, None, more), "r 00ff")
         self.assertTrue(bridge.reply("ur\n", xfer, lambda: 0, None, more).startswith("e ur "))
         self.assertEqual(bridge.reply("1234 00ff\n", xfer, lambda: 0, None, more), "edcb ff00")

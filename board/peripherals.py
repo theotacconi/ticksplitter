@@ -3,7 +3,7 @@
 written by Raspberry Pi, driven by MicroPython, neither of them written by this project, so a
 misreading of a protocol shared by the programs and the reference devices in test/shared would
 show here. The bridge's firmware (pico/main.py) drives the Pico's peripherals; this drives the
-chip and compares.
+chip (SM 0) and compares.
 
 Wiring (board/README.md), besides the bridge's: pio 0-3 SPI (SCK GP10, MOSI GP11, CS_N GP13,
 MISO GP12), pio 4 the chip's UART TX into GP9, pio 5 its UART RX from GP8, pio 6 SCL GP15,
@@ -36,10 +36,11 @@ from loopback import differ, program, release, wait
 from asm import assemble                                 # noqa: E402  (board put it on the path)
 from chip import CTRL, PINS_IN                           # noqa: E402
 from host import Host                                    # noqa: E402
-from learn import infer_async, rx_program, timing, word_value   # noqa: E402
+from learn import infer_async, rx_program, word_value    # noqa: E402
 
 CLK = 27e6
 BAUDS = (9600, 115200, 1_000_000, 3_000_000)
+AUTOBAUDS = (115200, 1_000_000)                          # uart_autobaud: 10..512 clocks/bit
 SPI_HZ = (250_000, 500_000, 900_000)                     # spi_target: SCK up to clk / 28
 I2C_HZ = (100_000, 400_000)
 TARGET = 0x42                                            # the Pico's I2C address
@@ -65,10 +66,11 @@ class Pico:
         return list(bytes.fromhex(self.ask(*words)))
 
 
-def divider(rate: float, steps: int) -> tuple[int, int]:
-    """CLKDIV for `steps` strobes a bit at `rate`, integer and 1/256ths."""
-    d = round(CLK / steps / rate * 256)
-    return d >> 8, d & 0xFF
+def uart_unit_xy(baud: float) -> tuple[int, int, int]:
+    """(UNIT, X, Y) for uart_tx.asm / uart_rx.asm at `baud` on CLK (27 MHz)."""
+    ticks = round(CLK / baud * 256)
+    u = max(1, ticks.bit_length() - 16)
+    return u, round(ticks / (1 << u)), round(ticks / (2 << u))
 
 
 # The wires: (the Pico's GPIO, the chip's pio, who drives it: the Pico, the chip, or both)
@@ -91,7 +93,7 @@ def check_wires(host: Host, pico: Pico) -> str | None:
     """Each wire alone, both levels, in its direction: the Pico drives its GPIO and the chip
     reads PINS_IN, or the chip drives its pio pin and the Pico reads its GPIO; the other wires
     held at the opposite level, so that two swapped or touching wires show too."""
-    host.write(0, CTRL, 0x30)
+    host.write(0, CTRL, 0x10)
     host.load(0, assemble(DRIVE))
     host.start(0b01)
     bad = []
@@ -121,12 +123,12 @@ def check_wires(host: Host, pico: Pico) -> str | None:
 
 def check_uart_out(host: Host, pico: Pico) -> str | None:
     """uart_tx on pio 4 into the Pico's UART1 RX, 128 bytes at each rate."""
+    prog = program("uart/uart_tx.asm")
     for baud in BAUDS:
-        div, frac = divider(baud, 8)
+        u, x, _ = uart_unit_xy(baud)
         pico.ask("u", baud)
-        host.write(0, CTRL, 0x30)
-        host.load(0, program("uart/uart_tx.asm"), clkdiv_int=div, clkdiv_frac=frac,
-                  out_base=4, set_base=4)
+        host.write(0, CTRL, 0x10)
+        host.load(0, prog, unit=u, x=x, out_base=4, set_base=4, out_timed=0x14)
         data = random.Random(baud).choices(range(256), k=128)
         host.push(0, data)
         host.start(0b01)
@@ -141,19 +143,46 @@ def check_uart_out(host: Host, pico: Pico) -> str | None:
 
 def check_uart_in(host: Host, pico: Pico) -> str | None:
     """The Pico's UART1 TX into uart_rx on pio 5, 128 bytes at each rate, no framing error."""
+    prog = program("uart/uart_rx.asm")
     for baud in BAUDS:
-        div, frac = divider(baud, 8)
+        u, x, y = uart_unit_xy(baud)
         pico.ask("u", baud)
-        host.write(0, CTRL, 0x30)
-        host.load(1, program("uart/uart_rx.asm"), clkdiv_int=div, clkdiv_frac=frac, in_base=5)
-        host.clear_flags(1)
-        host.start(0b10)
+        host.write(0, CTRL, 0x10)
+        host.load(0, prog, unit=u, x=x, y=y, in_base=5, tick_pins=0x15)
+        host.clear_flags(0)
+        host.start(0b01)
         data = random.Random(-baud).choices(range(256), k=128)
         pico.ask("ut", bytes(data).hex())
         SEEN.append(("uart", 5, baud, data))
-        host.wait_rx(1, len(data), 20000)
-        error = differ(f"{baud} baud", data, [w >> 8 for w in host.drain(1)])
-        if error or host.flags(1) & 1:
+        host.wait_rx(0, len(data), 20000)
+        error = differ(f"{baud} baud", data, [w >> 8 for w in host.drain(0)])
+        if error or host.flags(0) & 1:
+            return error or f"{baud} baud: framing error"
+    return None
+
+
+def check_autobaud(host: Host, pico: Pico) -> str | None:
+    """The Pico's UART1 TX into uart_autobaud on pio 5: learns each rate from a leading 0x55
+    on timed input A and receives 64 bytes with no framing error."""
+    prog = program("uart/uart_autobaud.asm")
+    for baud in AUTOBAUDS:
+        pico.ask("u", baud)
+        host.write(0, CTRL, 0x10)
+        host.load(0, prog, in_base=5, tick_pins=0x15)
+        host.clear_flags(0)
+        host.start(0b01)
+        data = random.Random(baud + 7).choices(range(256), k=64)
+        pico.ask("ut", bytes([0x55] + data).hex())
+        SEEN.append(("uart", 5, baud, [0x55] + data))
+        host.wait_rx(0, 1 + len(data), 20000)
+        words = host.drain(0)
+        if not words:
+            return f"{baud} baud: nothing measured"
+        expect = 8 * CLK / baud * 16                     # 8 bit times in 16-tick units
+        if abs(words[0] - expect) > expect * 0.02:
+            return f"{baud} baud: 8 bit times measured as {words[0]}, not {expect:.0f}"
+        error = differ(f"{baud} baud", data, [w >> 8 for w in words[1:]])
+        if error or host.flags(0) & 1:
             return error or f"{baud} baud: framing error"
     return None
 
@@ -161,12 +190,13 @@ def check_uart_in(host: Host, pico: Pico) -> str | None:
 def check_spi(host: Host, pico: Pico) -> str | None:
     """The Pico's SPI1 controller, mode 0, into spi_target on pio 0-3: transfers of 1, 7, 32
     and 24 bytes, the answers from the TX FIFO in order, at each SCK."""
+    prog = program("spi/spi_target.asm")
     for hz in SPI_HZ:
         rnd = random.Random(hz)
         transfers = [[rnd.randrange(256) for _ in range(n)] for n in (1, 7, 32, 24)]
         answers = [rnd.randrange(256) for _ in range(64)]
-        host.write(0, CTRL, 0x30)
-        host.load(0, program("spi/spi_target.asm"))
+        host.write(0, CTRL, 0x10)
+        host.load(0, prog)
         host.push(0, [a << 8 for a in answers])
         host.start(0b01)
         real = pico.ask("s", hz)
@@ -199,15 +229,15 @@ def check_i2c(host: Host, pico: Pico) -> str | None:
     memory of 256 bytes: 16 bytes written from a register and found in the Pico's memory, 16
     read back from another (repeated START) as the Pico holds them, and an address nobody
     answers NACKed, at each SCL."""
+    prog = program("i2c/i2c_master.asm")
     for hz in I2C_HZ:
         rnd = random.Random(hz)
-        div, frac = divider(hz, 20)                     # 20 strobes a bit
+        y = round((CLK / hz) * 256 / 9 / 2)              # P / 9 in U=1 units (2 ticks/unit)
         pico.ask("t", f"{TARGET:x}")
         memory = [rnd.randrange(256) for _ in range(256)]
         pico.ask("tw", "0", bytes(memory).hex())
-        host.write(0, CTRL, 0x30)
-        host.load(0, program("i2c/i2c_master.asm"), clkdiv_int=div, clkdiv_frac=frac,
-                  set_base=7, out_base=7, in_base=7, sideset_base=6,
+        host.write(0, CTRL, 0x10)
+        host.load(0, prog, y=y, set_base=6, in_base=7, tick_pins=0x16, out_timed=0x1716,
                   pin_mask=0xC0, open_drain_mask=0xC0)
         host.start(0b01)
 
@@ -266,12 +296,12 @@ def check_i2c_target(host: Host, pico: Pico) -> str | None:
         host.wait_rx(0, count, 3000)
         return host.drain(0)
 
+    prog = program("i2c/i2c_target.asm")
     address = 0x100 | CHIP << 1                          # an address byte in the RX FIFO
     for hz in I2C_HZ:
         rnd = random.Random(hz + 1)
-        host.write(0, CTRL, 0x30)
-        host.load(0, program("i2c/i2c_target.asm"), clkdiv_int=2,     # at 27 MHz: both modes
-                  in_base=6, sideset_base=6, set_base=7, out_base=7,
+        host.write(0, CTRL, 0x10)
+        host.load(0, prog, in_base=6, set_base=6, out_base=7,
                   pin_mask=0xC0, open_drain_mask=0xC0, y=address)
         host.start(0b01)
         pico.ask("c", hz)
@@ -354,9 +384,9 @@ def judge(path: Path) -> list[str]:
 
 def check_learn(host: Host, pico: Pico) -> str | None:
     """The chip learns the Pico's UART1 from its own recording, at rates and parities it is not
-    told: edges.asm records 24 bytes on pio 5 (listen.py's record), sim/learn/learn.py finds
-    the format, and the receiver it writes, on the same SM, takes 128 bytes more, no framing or
-    parity error. Prints what it learned."""
+    told: edges.asm records 24 bytes on pio 5 (listen.py's record, U=8: 1 clock/unit),
+    sim/learn/learn.py finds the format, and the receiver it writes, on the same SM, takes 128
+    bytes more, no framing or parity error. Prints what it learned."""
     for baud, parity in UNTOLD:
         pico.ask("u", baud, parity)
         rnd = random.Random(baud)
@@ -371,7 +401,7 @@ def check_learn(host: Host, pico: Pico) -> str | None:
             return False
 
         try:
-            cap = record(host, 5, 1, done)
+            cap = record(host, 5, 8, done)
             p = infer_async(cap)
         except ValueError as e:
             return f"{baud} baud: {e}"
@@ -379,10 +409,9 @@ def check_learn(host: Host, pico: Pico) -> str | None:
         want = {"n": None, "e": "even", "o": "odd"}[parity]
         if p.data_bits != 8 or p.parity != want or abs(p.bit * baud / CLK - 1) > 0.01:
             return f"{baud} baud {parity}: learned {p}"
-        _, div, frac = timing(p)
-        host.load(0, assemble(rx_program(p, 5)), clkdiv_int=div, clkdiv_frac=frac)
+        host.load(0, assemble(rx_program(p, 5)))
         host.clear_flags(0)
-        host.start(host.read(0, CTRL)[0] | 0b01)
+        host.start(0b01)
         pico.ask("ut", bytes(then).hex())
         host.wait_rx(0, len(then), 20000)
         error = differ(f"{baud} baud", then, [word_value(p, w) for w in host.drain(0)])
@@ -391,8 +420,8 @@ def check_learn(host: Host, pico: Pico) -> str | None:
     return None
 
 
-CHECKS = [check_wires, check_uart_out, check_uart_in, check_spi, check_i2c, check_i2c_target,
-          check_learn]
+CHECKS = [check_wires, check_uart_out, check_uart_in, check_autobaud, check_spi, check_i2c,
+          check_i2c_target, check_learn]
 
 
 def main() -> int:
@@ -447,6 +476,7 @@ def main() -> int:
                   f"{'; '.join(bad) or f'the decoders read all {len(SEEN)} on the wires'}")
             failed += bool(bad)
     return 1 if failed else 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

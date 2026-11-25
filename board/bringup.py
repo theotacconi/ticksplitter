@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""bringup.py - First checks of a chip (or the FPGA build) through the Pico bridge, wire by
-wire: the SPI lines, registers, program memory (all four pages), FIFOs, HOST_IRQ, then a UART on pin 0 read
-back by the other SM. No wires besides the bridge's.
+"""bringup.py - First checks of a Ticksplitter chip (or the 1-SM FPGA build) through the Pico
+bridge, wire by wire: the SPI lines, registers, program memory, FIFOs, HOST_IRQ, then
+full-duplex UART looped back through bidirectional pad 0 (PAU TX -> pad 0 -> channel A PAU RX).
+No wires besides the bridge's.
 
     python3 board/bringup.py                  # the Pico on /dev/ttyACM0
     python3 board/bringup.py /dev/ttyACM1 --hz 2000000
@@ -20,7 +21,7 @@ from board import Board, Model, Serial
 ROOT = Path(__file__).resolve().parents[1]
 from asm import IMEM_WORDS, assemble                     # noqa: E402  (board put it on the path)
 from chip import (CRC_POLY_LO, CTRL, ID, IRQ, ISA_VERSION, OP_IMEM_RD,   # noqa: E402
-                  OP_IMEM_WR, PADS_BIDIR, TT_PADS, header)
+                  OP_IMEM_WR, PADS_BIDIR, STATUS, TT_PADS, header)
 from host import Host                                    # noqa: E402
 
 ECHO = """
@@ -33,87 +34,83 @@ ECHO = """
 
 def check_id(board: Board, host: Host) -> str | None:
     ident, bidir = host.read(0, ID)[0], host.read(0, PADS_BIDIR)[0]
-    if ident != (ISA_VERSION << 12 | 2 << 8 | 0x50):
-        return f"ID {ident:#06x}, not {ISA_VERSION << 12 | 0x250:#06x}: MISO stuck, SCLK too fast?"
+    want = ISA_VERSION << 12 | 1 << 8 | 0x54
+    if ident != want:
+        return f"ID {ident:#06x}, not {want:#06x}: MISO stuck, SCLK too fast?"
     if bidir != TT_PADS[2]:
         return f"PADS_BIDIR {bidir:#06x}"
     return None
 
 
 def check_lines(board: Board, host: Host) -> str | None:
-    """Each MOSI and MISO bit both ways, in a register of each SM."""
-    for n in (0, 1):
-        for v in [1 << i for i in range(16)] + [0xFFFF ^ 1 << i for i in range(16)]:
-            host.write(n, CRC_POLY_LO, v)
-            got = host.read(n, CRC_POLY_LO)[0]
-            if got != v:
-                return f"SM {n}: wrote {v:#06x}, read {got:#06x} (bits {v ^ got:#06x})"
+    """Each MOSI and MISO bit both ways, in a register of SM 0."""
+    for v in [1 << i for i in range(16)] + [0xFFFF ^ 1 << i for i in range(16)]:
+        host.write(0, CRC_POLY_LO, v)
+        got = host.read(0, CRC_POLY_LO)[0]
+        if got != v:
+            return f"SM 0: wrote {v:#06x}, read {got:#06x} (bits {v ^ got:#06x})"
     return None
 
 
 def check_imem(board: Board, host: Host) -> str | None:
     rng = random.Random(1)
-    for n in (0, 1):
-        words = [rng.randrange(1 << 16) for _ in range(IMEM_WORDS)]
-        board.spi(header(OP_IMEM_WR, n), [0, *words])
-        got = board.spi(header(OP_IMEM_RD, n), [0] * (IMEM_WORDS + 1))[2:]
-        bad = [a for a in range(IMEM_WORDS) if got[a] != words[a]]
-        if bad:
-            a = bad[0]
-            return f"SM {n}: {len(bad)} words differ, at {a}: {words[a]:#06x} -> {got[a]:#06x}"
+    words = [rng.randrange(1 << 16) for _ in range(IMEM_WORDS)]
+    board.spi(header(OP_IMEM_WR, 0), [0, *words])
+    got = board.spi(header(OP_IMEM_RD, 0), [0] * (IMEM_WORDS + 1))[2:]
+    bad = [a for a in range(IMEM_WORDS) if got[a] != words[a]]
+    if bad:
+        a = bad[0]
+        return f"SM 0: {len(bad)} words differ, at {a}: {words[a]:#06x} -> {got[a]:#06x}"
     return None
 
 
 def check_irq(board: Board, host: Host) -> str | None:
     if board.host_irq:
         return "HOST_IRQ high after reset"
-    host.write(1, IRQ, 0x0800)                             # set flag 3 of SM 1
+    host.write(0, IRQ, 0x0800)                             # set flag 3 of SM 0
     if not board.host_irq:
         return "HOST_IRQ low with a flag set (wire to the Pico?)"
-    host.write(1, IRQ, 0x0008)
+    host.write(0, IRQ, 0x0008)
     if board.host_irq:
         return "HOST_IRQ stays high after the flag is cleared"
     return None
 
 
 def check_echo(board: Board, host: Host) -> str | None:
-    """100 words through both FIFOs of SM 0 and its program, 25 from each IMEM page: the other
-    pages hold `jmp 0` (word 0), which loops in its page and echoes nothing."""
+    """100 words through both FIFOs (and SRAM rings) of SM 0 and its program."""
     rng = random.Random(2)
-    for page in range(4):
-        host.write(0, CTRL, 0x10)                          # stop and reset SM 0
-        board.spi(header(OP_IMEM_WR, 0), [0] + [0] * IMEM_WORDS)
-        host.load(0, assemble(ECHO), page=page)
-        host.start(0b01)
-        words = [rng.randrange(1 << 16) for _ in range(25)]
-        host.push(0, words)
-        if not host.wait_rx(0, len(words), 3000):
-            return f"page {page}: RX FIFO holds {host.rx_level(0)} words of {len(words)}"
-        got = host.pop(0, len(words))
-        bad = [i for i in range(len(words)) if got[i] != words[i]]
-        if bad:
-            i = bad[0]
-            return (f"page {page}: {len(bad)} words differ, word {i}: sent {words[i]:#06x}, "
-                    f"got {got[i]:#06x}")
+    host.load(0, assemble(ECHO))
+    host.start(0b01)
+    words = [rng.randrange(1 << 16) for _ in range(100)]
+    host.push(0, words)
+    if not host.wait_rx(0, len(words), 3000):
+        return f"RX FIFO holds {host.rx_level(0)} words of {len(words)}"
+    got = host.pop(0, len(words))
+    bad = [i for i in range(len(words)) if got[i] != words[i]]
+    if bad:
+        i = bad[0]
+        return f"{len(bad)} words differ, word {i}: sent {words[i]:#06x}, got {got[i]:#06x}"
     return None
 
 
 def check_uart(board: Board, host: Host) -> str | None:
-    """SM 0 sends bytes on pin 0, SM 1 reads them back from the same pad."""
-    uart = ROOT / "programs" / "uart"
-    host.load(0, assemble((uart / "uart_tx.asm").read_text()), clkdiv_int=4)
-    host.load(1, assemble((uart / "uart_rx.asm").read_text()), clkdiv_int=4, in_base=0)
-    host.start(0b11)
+    """SM 0 runs uart_duplex on pin 0: PAU TX drives pad 0, channel A + PAU RX reads it back."""
+    uart = ROOT / "programs" / "uart" / "uart_duplex.asm"
+    host.load(0, assemble(uart.read_text()), in_base=0, tick_pins=0x10, pau_half=2048)
+    host.start(0b01)
     rng = random.Random(3)
     data = [rng.randrange(256) for _ in range(32)]
     host.push(0, data)
-    if not host.wait_rx(1, len(data), 3000):
-        return f"{host.rx_level(1)} bytes of {len(data)} back: pin 0 loaded?"
-    got = [w >> 8 for w in host.pop(1, len(data))]
+    if not host.wait_rx(0, len(data), 5000):
+        return f"{host.rx_level(0)} bytes of {len(data)} back: pin 0 loaded?"
+    got = [w >> 8 for w in host.pop(0, len(data))]
     if got != data:
         return f"bytes differ: sent {bytes(data[:8]).hex()}.., got {bytes(got[:8]).hex()}.."
-    if host.flags(1) & 1:
+    if host.flags(0) & 1:
         return "framing error flagged"
+    st = host.read(0, STATUS)[0]
+    if st & 0xC0:
+        return f"STATUS flags {st:#06x} (late/overrun)"
     return None
 
 
@@ -130,7 +127,7 @@ def main() -> int:
     host = Host(board)
     failed = 0
     for check in CHECKS:
-        host.write(0, CTRL, 0x30)                          # stop and reset both SMs
+        host.write(0, CTRL, 0x10)                          # stop and reset SM 0
         error = check(board, host)
         name = check.__name__[6:]
         print(f"{'FAIL' if error else 'ok':4}  {name:6} {error or ''}".rstrip())
