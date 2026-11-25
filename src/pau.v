@@ -25,8 +25,9 @@
 // tx_push, rx_take, crc_reset, crc_append, tx_abort, feed) only select at the end.
 //
 // Pins: pin_on / pin_val is the PAU's drive of pin out_base [0] and out_base + 1 [1] after the
-// next rising edge; pin_d [8 j +: 8] is the delay in ticks of that change after the edge, nonzero
-// only on a pin in timed (the SM's timed outputs; elsewhere a change rounds up to the edge).
+// next rising edge; where pin_hit [j], the change is pin_d ticks after the edge (only on a pin in
+// timed, the SM's timed outputs; elsewhere a change rounds up to the edge). pin_d is tx_d, from
+// registers: the chip's placers multiply it before pin_hit, which the instruction decides.
 
 `default_nettype none
 
@@ -90,7 +91,8 @@ module pau (
     output wire [15:0] rx_bits,      // the oldest 16 bits of the RX queue
     output wire [1:0]  pin_on,
     output wire [1:0]  pin_val,
-    output wire [15:0] pin_d,
+    output wire [7:0]  pin_d,
+    output wire [1:0]  pin_hit,
     output wire [31:0] crc           // CRC_LO / CRC_HI, MSB-aligned
 );
 
@@ -728,8 +730,7 @@ module pau (
     reg         tx_feed, a_feed;
     reg         mon_pop, mon_push, mon_clr, mon_push_l;
 
-    reg  [1:0]  pe_v_2, pe_on_2, pe_val_2;
-    reg  [7:0]  pe_d0_2, pe_d1_2;
+    reg  [1:0]  pe_v_2, pe_on_2, pe_val_2, pe_hit_2;
     reg  [1:0]  pn_v_2, pn_on_2, pn_val_2;
 
     reg         tx_fail, tx_start;
@@ -756,8 +757,7 @@ module pau (
         pe_v_2      = pe_v_1;
         pe_on_2     = pe_on_1;
         pe_val_2    = pe_val_1;
-        pe_d0_2     = 8'd0;
-        pe_d1_2     = 8'd0;
+        pe_hit_2    = 2'b00;
         pn_v_2      = 2'b00;
         pn_on_2     = 2'b00;
         pn_val_2    = 2'b00;
@@ -897,7 +897,7 @@ module pau (
                         pn_v_2[0] = 1'b1; pn_on_2[0] = 1'b1; pn_val_2[0] = v0_t;
                     end else begin
                         pe_v_2[0] = 1'b1; pe_on_2[0] = 1'b1; pe_val_2[0] = v0_t;
-                        pe_d0_2   = (sp_mode == 2'd2 & is_timed[0]) ? tx_d : 8'd0;
+                        pe_hit_2[0] = (sp_mode == 2'd2) & is_timed[0] & (tx_d != 8'd0);
                     end
                 end
                 if (has_p1) begin
@@ -905,7 +905,7 @@ module pau (
                         pn_v_2[1] = 1'b1; pn_on_2[1] = 1'b1; pn_val_2[1] = v1_t;
                     end else begin
                         pe_v_2[1] = 1'b1; pe_on_2[1] = 1'b1; pe_val_2[1] = v1_t;
-                        pe_d1_2   = (sp_mode == 2'd2 & is_timed[1]) ? tx_d : 8'd0;
+                        pe_hit_2[1] = (sp_mode == 2'd2) & is_timed[1] & (tx_d != 8'd0);
                     end
                 end
             end else begin
@@ -914,7 +914,7 @@ module pau (
                         pn_v_2[0] = 1'b1; pn_on_2[0] = 1'b0; pn_val_2[0] = 1'b0;
                     end else begin
                         pe_v_2[0] = 1'b1; pe_on_2[0] = 1'b0; pe_val_2[0] = 1'b0;
-                        pe_d0_2   = (sp_mode == 2'd2 & is_timed[0]) ? tx_d : 8'd0;
+                        pe_hit_2[0] = (sp_mode == 2'd2) & is_timed[0] & (tx_d != 8'd0);
                     end
                 end
                 if (has_p1 | p_on[1] | pe_v_2[1]) begin
@@ -922,7 +922,7 @@ module pau (
                         pn_v_2[1] = 1'b1; pn_on_2[1] = 1'b0; pn_val_2[1] = 1'b0;
                     end else begin
                         pe_v_2[1] = 1'b1; pe_on_2[1] = 1'b0; pe_val_2[1] = 1'b0;
-                        pe_d1_2   = (sp_mode == 2'd2 & is_timed[1]) ? tx_d : 8'd0;
+                        pe_hit_2[1] = (sp_mode == 2'd2) & is_timed[1] & (tx_d != 8'd0);
                     end
                 end
             end
@@ -1012,6 +1012,9 @@ module pau (
     wire [31:0] crc_4    = feed ? crc_step(crc_line_r, feed_bit, cpoly) : crc_line;
 
     // ================================================================== outputs: pins & uses_a/b
+    assign pin_d   = tx_d;
+    assign pin_hit = run ? pe_hit_2 : 2'b00;
+
     wire [1:0]  p_on_end  = {(pe_v_2[1] ? pe_on_2[1]  : p_on[1]),
                              (pe_v_2[0] ? pe_on_2[0]  : p_on[0])};
     wire [1:0]  p_val_end = {(pe_v_2[1] ? pe_val_2[1] : p_val[1]),
@@ -1019,7 +1022,6 @@ module pau (
 
     assign pin_on  = reset ? 2'b00 : (run ? p_on_end  : p_on);
     assign pin_val = run ? p_val_end : p_val;
-    assign pin_d   = run ? {pe_v_2[1] ? pe_d1_2 : 8'd0, pe_v_2[0] ? pe_d0_2 : 8'd0} : 16'd0;
 
     wire [2:0]  ctl_next = reset ? 3'd0 : (run ? {ctl_1[4], ctl_1[1:0]} : {ctl[4], ctl[1:0]});
     assign uses_a = ctl_next[1] | (ctl_next[0] & ctl_next[2]);

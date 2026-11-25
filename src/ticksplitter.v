@@ -144,15 +144,15 @@ module ticksplitter #(
     endgenerate
 
     // ------------------------------------------------------------------ the SMs and FIFOs
-    wire [16*N_SM-1:0] sm_rdata, out_we, out_val, dir_we, dir_val, pau_we, pau_val, pau_d;
+    wire [16*N_SM-1:0] sm_rdata, out_we, out_val, dir_we, dir_val;
     wire [16*N_SM-1:0] tx_data, rx_data, fifo_rdata, te_d;
     wire [8*N_SM-1:0]  irq, tx_level, rx_level;
-    wire [8*N_SM-1:0]  pc, sm_imem;
+    wire [8*N_SM-1:0]  pc, sm_imem, pau_d;
     wire [10*N_SM-1:0] irq_mask, tout;
     wire [4*N_SM-1:0]  pau_pin;
     wire [13*N_SM-1:0] tpins;
     wire [3*N_SM-1:0]  peer_idx;
-    wire [2*N_SM-1:0]  te_we, te_val, tout_on;
+    wire [2*N_SM-1:0]  te_we, te_val, tout_on, pau_on, pau_val, pau_hit;
     wire [N_SM-1:0]    stalled, late, overrun, peer_we, peer_val, tx_empty, tx_pop, rx_full, rx_push,
                        h_room;
     wire [N_SM-1:0]    irq_req;
@@ -217,10 +217,11 @@ module ticksplitter #(
                 .tout_lost     (lost[2*i +: 2]),
                 .tout_on       (tout_on[2*i +: 2]),
                 .tick_pins     (tpins[13*i +: 13]),
-                .pau_we        (pau_we[16*i +: 16]),
-                .pau_val       (pau_val[16*i +: 16]),
-                .pau_d         (pau_d[16*i +: 16]),
                 .pau_pin       (pau_pin[4*i +: 4]),
+                .pau_on        (pau_on[2*i +: 2]),
+                .pau_val       (pau_val[2*i +: 2]),
+                .pau_hit       (pau_hit[2*i +: 2]),
+                .pau_d         (pau_d[8*i +: 8]),
                 .ev_v          (tk_ev[4*i +: 4]),
                 .ev_t          (ev_t[128*i +: 128]),
                 .ev_l          (ev_l[4*i +: 4]),
@@ -290,12 +291,14 @@ module ticksplitter #(
     // outputs' edges; the PAUs drive over the latch in SM order; PIN_INV, then open drain on the
     // bidirectional pads (outside, after a timed output's delay).
     reg [15:0] lo_d, ld_d, pm_d, pv_d;
+    reg [3:0]  pq;
     integer k, b;
     always @(*) begin
         lo_d = latch_out;
         ld_d = latch_dir;
         pm_d = 16'd0;
         pv_d = 16'd0;
+        pq   = 4'd0;
         for (k = 0; k < N_SM; k = k + 1) begin
             lo_d = (lo_d & ~out_we[16*k +: 16]) | (out_val[16*k +: 16] & out_we[16*k +: 16]);
             ld_d = (ld_d & ~dir_we[16*k +: 16]) | (dir_val[16*k +: 16] & dir_we[16*k +: 16]);
@@ -305,10 +308,13 @@ module ticksplitter #(
                 if (te_we[2*k + b])
                     lo_d[tout[10*k + 4*b +: 4]] = te_val[2*k + b];
         end
-        for (k = 0; k < N_SM; k = k + 1) begin
-            pm_d = pm_d | pau_we[16*k +: 16];
-            pv_d = (pv_d & ~pau_we[16*k +: 16]) | (pau_val[16*k +: 16] & pau_we[16*k +: 16]);
-        end
+        for (k = 0; k < N_SM; k = k + 1)
+            for (b = 0; b < 2; b = b + 1)
+                if (pau_on[2*k + b]) begin
+                    pq = pau_pin[4*k +: 4] + b[3:0];
+                    pm_d[pq] = 1'b1;
+                    pv_d[pq] = pau_val[2*k + b];
+                end
     end
 
     wire [15:0] pins = (latch_out & ~pau_m) | (pau_v & pau_m);
@@ -321,42 +327,82 @@ module ticksplitter #(
 
     // the taps of each timed output for the next clock: n = (d * ((REF + 384) >> 4) + 2^10) >> 11
     // (ISA.md, Timed outputs) for the edge its SM places this clock, a timed write's or its
-    // PAU's, with REF of the level it launches (a PAU releasing the pin: the latch's) at the pad
-    wire [16:0] r_den  = {1'b0, ref_rise} + 17'd384;
-    wire [16:0] f_den  = {1'b0, ref_fall} + 17'd384;
-    wire [12:0] g_rise = r_den[16:4];
-    wire [12:0] g_fall = f_den[16:4];
-    reg  [9*NC-1:0] pl_n_d;
-    reg  [3:0]      pp, pb;
-    reg  [7:0]      pd;
-    reg             pv;
-    reg  [15:0]     pw, pu;              // the SM's PAU drive and level
-    /* verilator lint_off UNUSEDSIGNAL */
-    reg  [20:0]     prod;                // bits 10:0 are rounded off
-    /* verilator lint_on UNUSEDSIGNAL */
-    integer p;
-    always @(*) begin
-        for (p = 0; p < NC; p = p + 1) begin
-            pp = pl_pin[4*p +: 4];
-            pb = pau_pin[4*(p/2) +: 4];
-            pw = pau_we[16*(p/2) +: 16];
-            pu = pau_val[16*(p/2) +: 16];
-            pd = 8'd0;
-            pv = latch_out[pp];
-            if (te_we[p]) begin
-                pd = te_d[8*p +: 8];
-                pv = te_val[p];
-            end else if (pp == pb & pau_d[16*(p/2) +: 8] != 8'd0) begin
-                pd = pau_d[16*(p/2) +: 8];
-                pv = pw[pp] ? pu[pp] : latch_out[pp];
-            end else if (pp == pb + 4'd1 & pau_d[16*(p/2) + 8 +: 8] != 8'd0) begin
-                pd = pau_d[16*(p/2) + 8 +: 8];
-                pv = pw[pp] ? pu[pp] : latch_out[pp];
-            end
-            prod = {13'd0, pd} * {8'd0, pv ^ inv_mask[pp] ? g_rise : g_fall} + 21'd1024;
-            pl_n_d[9*p +: 9] = prod[20] ? 9'd511 : prod[19:11];
+    // PAU's, with REF of the level it launches (a PAU releasing the pin: the latch's) at the pad.
+    // Three products per SM, all of operands from registers (a timed write's delay and level
+    // come from its queue, the PAU's delay is its tx_d): n_x, the timed write (placer 1's when
+    // both have one) by its level's REF; n_r and n_f, the PAU's delay (placer 0's timed write
+    // when both have one) by both REFs. The PAU's level and pin_hit, which the instruction
+    // decides, only pick among them at the end.
+    wire [16:0] r_den   = {1'b0, ref_rise} + 17'd384;
+    wire [16:0] f_den   = {1'b0, ref_fall} + 17'd384;
+    wire [12:0] g_rise  = r_den[16:4];
+    wire [12:0] g_fall  = f_den[16:4];
+
+    // a plain product: a hand-built radix-4 one kept LibreLane's ABC (AREA 2) busy for hours
+    function [8:0] taps(input [7:0] d, input [12:0] g);
+        /* verilator lint_off UNUSEDSIGNAL */          // bits 10:0 are rounded off
+        reg [20:0] prd;
+        /* verilator lint_on UNUSEDSIGNAL */
+        begin
+            prd = {13'd0, d} * {8'd0, g} + 21'd1024;
+            taps = prd[20] ? 9'd511 : prd[19:11];
         end
-    end
+    endfunction
+
+    wire [9*NC-1:0] pl_n_d;
+    genvar s;
+    generate
+        for (s = 0; s < N_SM; s = s + 1) begin : g_pl
+            wire [3:0]  pp0 = pl_pin[8*s +: 4];
+            wire [3:0]  pp1 = pl_pin[8*s + 4 +: 4];
+            wire [3:0]  pb  = pau_pin[4*s +: 4];
+            wire [3:0]  pb1 = pb + 4'd1;
+
+            wire        te0 = te_we[2*s];
+            wire        te1 = te_we[2*s + 1];
+            wire [7:0]  td0 = te_d[16*s +: 8];
+            wire [7:0]  td1 = te_d[16*s + 8 +: 8];
+            wire        tr0 = te_val[2*s]     ^ inv_mask[pp0];
+            wire        tr1 = te_val[2*s + 1] ^ inv_mask[pp1];
+
+            wire [7:0]  xd  = pau_d[8*s +: 8];
+            wire [1:0]  ph  = pau_hit[2*s +: 2];
+            wire [1:0]  pon = pau_on[2*s +: 2];
+            wire [1:0]  pvl = pau_val[2*s +: 2];
+
+            // Register-only operands for all three multiplies
+            wire        te_both = te0 & te1;
+            wire [7:0]  d_rf    = te_both ? td0 : xd;
+            wire [7:0]  d_x     = te1 ? td1 : td0;
+            wire        r_x     = te1 ? tr1 : tr0;
+
+            wire [8:0]  n_r     = taps(d_rf, g_rise);
+            wire [8:0]  n_f     = taps(d_rf, g_fall);
+            wire [8:0]  n_x     = taps(d_x,  r_x ? g_rise : g_fall);
+
+            // Late instruction-dependent select (no 16:1 muxes on pau_we / pau_val)
+            wire        m00   = pp0 == pb;
+            wire        m01   = pp0 == pb1;
+            wire        m10   = pp1 == pb;
+            wire        m11   = pp1 == pb1;
+            wire        hit0  = (m00 & ph[0]) | (m01 & ph[1]);
+            wire        hit1  = (m10 & ph[0]) | (m11 & ph[1]);
+            wire        pon0  = m00 ? pon[0] : pon[1];
+            wire        pvl0  = m00 ? pvl[0] : pvl[1];
+            wire        pon1  = m10 ? pon[0] : pon[1];
+            wire        pvl1  = m10 ? pvl[0] : pvl[1];
+            wire        pr0   = (pon0 ? pvl0 : latch_out[pp0]) ^ inv_mask[pp0];
+            wire        pr1   = (pon1 ? pvl1 : latch_out[pp1]) ^ inv_mask[pp1];
+            wire [8:0]  n_rf0 = (te0 ? tr0 : pr0) ? n_r : n_f;
+
+            assign pl_n_d[18*s +: 9]     = (te0 & ~te1) ? n_x
+                                         : (te0 | hit0) ? n_rf0
+                                         : 9'd0;
+            assign pl_n_d[18*s + 9 +: 9] = te1  ? n_x
+                                         : hit1 ? (pr1 ? n_r : n_f)
+                                         : 9'd0;
+        end
+    endgenerate
 
     // ------------------------------------------------------------------ calibration factors
     // R = min(floor(2^26 / (REF + 384)), 4095), rising then falling, a quotient bit a clock

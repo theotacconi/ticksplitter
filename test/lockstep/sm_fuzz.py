@@ -391,7 +391,7 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
         c.eval()
         out = {k: c.get(k) for k in ("tx_pop", "rx_push", "rx_data", "out_we", "out_val", "dir_we",
                                      "dir_val", "te_we", "te_val", "te_d", "tout", "tout_on",
-                                     "pau_we", "pau_val", "pau_d", "pau_pin",
+                                     "pau_pin", "pau_on", "pau_val", "pau_hit", "pau_d",
                                      "peer_we", "peer_idx", "peer_val", "imem_addr")}
         tx_len, rx_len = len(sm.tx_fifo), len(sm.rx_fifo)
         latch, dirs, peer = sm.bus.out, sm.bus.dirs, bits(sm.peer_irq_flags)
@@ -424,16 +424,18 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
                 out_l = out_l & ~(1 << p) | (out["te_val"] >> j & 1) << p
                 if out["te_d"] >> 8 * j & 0xFF:
                     launches[p] = (out["te_d"] >> 8 * j & 0xFF, out["te_val"] >> j & 1)
+        pau_m = pau_v = 0
         for j in range(2):
-            d = out["pau_d"] >> 8 * j & 0xFF
-            if d:
-                p = (out["pau_pin"] + j) & 15
-                launches[p] = (d, (out["pau_val"] >> p & 1) if (out["pau_we"] >> p & 1) else None)
+            p = (out["pau_pin"] + j) & 15
+            on, val = out["pau_on"] >> j & 1, out["pau_val"] >> j & 1
+            pau_m |= on << p
+            pau_v |= (on & val) << p
+            if out["pau_hit"] >> j & 1:
+                launches[p] = (out["pau_d"], val if on else None)
         pushed = len(sm.rx_fifo) > rx_len
         peer_rtl = peer
         if out["peer_we"]:
             peer_rtl = peer & ~(1 << out["peer_idx"]) | out["peer_val"] << out["peer_idx"]
-        pau_m, pau_v = out["pau_we"], out["pau_val"]
         errs = [f"{n}: rtl={h} model={e}" for n, h, e in [
             ("tx_pop", out["tx_pop"], int(len(sm.tx_fifo) < tx_len)),
             ("rx_push", out["rx_push"], int(pushed)),

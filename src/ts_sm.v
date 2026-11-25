@@ -55,10 +55,11 @@ module ts_sm (
     input  wire [1:0]  tout_lost,     // a higher SM's timed output has that pin
     output wire [1:0]  tout_on,       // the timed outputs in use
     output wire [12:0] tick_pins,     // TICK_PINS
-    output wire [15:0] pau_we,        // pins the PAU drives over the latch after the next edge
-    output wire [15:0] pau_val,
-    output wire [15:0] pau_d,         // delay of the PAU's change on pin out_base [7:0], out_base + 1 [15:8]
-    output wire [3:0]  pau_pin,       // out_base
+    output wire [3:0]  pau_pin,       // out_base: the PAU's pins are pau_pin + j, j = 0, 1
+    output wire [1:0]  pau_on,        // the PAU drives pin j over the latch after the next edge
+    output wire [1:0]  pau_val,
+    output wire [1:0]  pau_hit,       // pin j's change is pau_d ticks after the edge
+    output wire [7:0]  pau_d,
 
     input  wire [3:0]  ev_v,          // events due next clock: A0, A1, B0, B1
     input  wire [127:0] ev_t,         // their instants [32 i +: 32]
@@ -791,13 +792,9 @@ module ts_sm (
     end
 
     // the PAU drives pin out_base, and out_base + 1 with PIN2
-    wire [1:0]  pd_on, pd_val;
-    wire [15:0] pd_d;
-    wire [15:0] pm0 = 16'd1 << out_base;
-    wire [15:0] pm1 = 16'd1 << (out_base + 4'd1);
-    assign pau_we  = ((pd_on[0] ? pm0 : 16'd0) | (pd_on[1] ? pm1 : 16'd0)) & pin_mask;
-    assign pau_val = (pd_val[0] ? pm0 : 16'd0) | (pd_val[1] ? pm1 : 16'd0);
-    assign pau_d   = pd_d;
+    wire [1:0]  pd_on;
+    wire [1:0]  pau_pin_en = {pin_mask[out_base + 4'd1], pin_mask[out_base]};
+    assign pau_on  = pd_on & pau_pin_en;
     assign pau_pin = out_base;
 
     // events due next clock, as channel A / B deliver them (emu.py deliver_event)
@@ -823,7 +820,7 @@ module ts_sm (
         .out_base   (out_base),
         .gpio_in    (gpio_in),
         .timed      (tp0 | tp1),
-        .pin_en     ({pin_mask[out_base + 4'd1], pin_mask[out_base]}),
+        .pin_en     (pau_pin_en),
         .t_cur      (t_cur),
         .on_time    (on_time),
         .ctl_we     (p_ctl_we),
@@ -857,8 +854,9 @@ module ts_sm (
         .crc_busy   (crc_busy),
         .rx_bits  (rx_bits),
         .pin_on     (pd_on),
-        .pin_val    (pd_val),
-        .pin_d      (pd_d),
+        .pin_val    (pau_val),
+        .pin_d      (pau_d),
+        .pin_hit    (pau_hit),
         .crc        (crc)
     );
 
