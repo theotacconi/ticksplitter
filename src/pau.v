@@ -74,6 +74,7 @@ module pau (
     // timed-input events delivered this clock
     input  wire [3:0]  ev_v,
     input  wire [3:0]  ev_l,
+    input  wire        ch_a_lvl,     // channel A level before this clock's deliveries
     input  wire [31:0] ev_t0,
     input  wire [31:0] ev_t1,
     input  wire [31:0] ev_t2,
@@ -242,9 +243,6 @@ module pau (
     reg  [4:0]  rs_run;
     reg         rs_last, r_serr, r_ovr;
 
-    // Channel-A level after all deliveries prior to this clock
-    reg         ch_a_lvl;
-
     // ================================================================== clock-start outputs
     wire        pending0    = (tq_len != 5'd0) | ts_pend | (a_cnt != 6'd0);
     // In emu.py _clock() clears _pau_next before step 2.2, so step 2.2 sees no _pau_next.
@@ -286,13 +284,13 @@ module pau (
     wire [31:0] tx_t_inc = tx_t + half;                          // one 32-bit adder for tx_t and t_mon
 
     // Monitor head due check (EXT = 0) and shared 10-bit channel-A level lookups
-    /* verilator lint_off UNUSEDSIGNAL */
     wire [31:0] mon_dh   = horizon - mon_t[0];
-    /* verilator lint_on UNUSEDSIGNAL */
     wire        mon_due0 = (mon_n != 2'd0) & ~mon_dh[31];
+    wire        mon_old  = ~ext & ((mon_dh[30:9] != 22'd0) | (mon_dh[8] & (|mon_dh[7:0])));
     wire        ch_a_hor = ev_v[1] ? ev_l[1] : ev_v[0] ? ev_l[0] : ch_a_lvl;
     wire [9:0]  cha_q0   = ext ? ev_t2[9:0] : mon_t[0][9:0];
-    wire        cha_v0   = ch_a_at10(cha_q0,      ch_a_lvl, ev_v[1:0], ev_l[1:0], ev_t0[9:0], ev_t1[9:0]);
+    wire [1:0]  cha_ev0  = mon_old ? 2'b00 : ev_v[1:0];
+    wire        cha_v0   = ch_a_at10(cha_q0,      ch_a_lvl, cha_ev0,   ev_l[1:0], ev_t0[9:0], ev_t1[9:0]);
     wire        ch_a_b1  = ch_a_at10(ev_t3[9:0],  ch_a_lvl, ev_v[1:0], ev_l[1:0], ev_t0[9:0], ev_t1[9:0]);
     wire        mon_lvl0 = cha_v0;
     wire        ch_a_b0  = cha_v0;
@@ -1075,7 +1073,6 @@ module pau (
             r_has_edge  <= 1'b0;
             r_last_edge <= 32'd0;
             {rs_run, rs_last, r_serr, r_ovr} <= 8'd0;
-            ch_a_lvl    <= 1'b0;
         end else if (run) begin
             ctl         <= ctl_1;
             crc_r       <= crc_4;
@@ -1119,9 +1116,6 @@ module pau (
             r_has_edge  <= r_has_edge_2;
             r_last_edge <= r_last_edge_2;
             {rs_run, rs_last, r_serr, r_ovr} <= {rs_run_2, rs_last_2, r_serr_2, r_ovr_2};
-
-            if (ev_v[1])      ch_a_lvl <= ev_l[1];
-            else if (ev_v[0]) ch_a_lvl <= ev_l[0];
         end
     end
 

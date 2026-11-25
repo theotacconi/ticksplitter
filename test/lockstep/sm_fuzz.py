@@ -214,9 +214,9 @@ class Bench:
         self.sm, self.irq_mask = sm, irq_mask
         self.instr = 0
         for k in ("en", "run", "reset", "rcv", "now", "now_n", "h_we", "h_addr", "h_wdata", "gpio_in",
-                  "latch_out", "latch_dir", "tout_lost", "ev_v", "ev_t", "ev_l", "tx_empty",
-                  "tx_data", "rx_full", "tx_fifo_empty", "rx_fifo_full", "peer_irq", "in_we",
-                  "in_idx", "in_val"):
+                  "latch_out", "latch_dir", "tout_lost", "ev_v", "ev_t", "ev_l", "ev_a_lvl",
+                  "tx_empty", "tx_data", "rx_full", "tx_fifo_empty", "rx_fifo_full", "peer_irq",
+                  "in_we", "in_idx", "in_val"):
             c.set(k, 0)
         c.set("rst_n", 0)
         self.clock()
@@ -263,6 +263,7 @@ class Bench:
         c.set("tx_fifo_empty", sm.tx_level == 0)
         c.set("rx_fifo_full", sm.rx_level >= sm.rx_capacity)
         c.set("peer_irq", bits(sm.peer_irq_flags))
+        c.set("ev_a_lvl", sm._ch_a_delivered[-1][1] if sm._ch_a_delivered else sm._ch_a_base_level)
 
     def events(self, evs: list[tuple[int, int, int] | None]) -> None:
         """The events due next clock: A0, A1, B0, B1 as (instant, level), or None."""

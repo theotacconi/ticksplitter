@@ -400,7 +400,6 @@ class StateMachine:
         self.rx_stuff_err = False
         self.rx_overrun = False
         self._ch_a_base_level = 0
-        self._ch_a_hist: list[tuple[int, int]] = []
         self._ch_a_delivered: list[tuple[int, int]] = []
         self._ch_b_delivered: list[tuple[int, int]] = []
         self._ch_a_pin_tracked: int | None = None
@@ -506,7 +505,6 @@ class StateMachine:
         instant &= TICK_MASK
         level &= 1
         if ch == 0:
-            self._ch_a_hist.append((instant, level))
             self._ch_a_delivered.append((instant, level))
         else:
             self._ch_b_delivered.append((instant, level))
@@ -526,19 +524,15 @@ class StateMachine:
         return bool(self.pau_ctl & 2 or self.pau_ctl & 0x11 == 0x11)
 
     def _ch_a_level_at(self, t: int) -> int:
-        """Level of channel A at instant `t` (last delivered event at or before `t`)."""
+        """Level of channel A at instant `t`: level before this clock's deliveries, refined by
+        this clock's channel A deliveries at or before `t`."""
         lvl = self._ch_a_base_level
-        for e, l in self._ch_a_hist:
+        for e, l in self._ch_a_delivered:
             if at_or_after(t, e):
                 lvl = l
             else:
                 break
         return lvl
-
-    def _prune_ch_a_hist(self, horizon: int) -> None:
-        """Keep channel A history compact while preserving any instant needed by monitor/RX."""
-        while len(self._ch_a_hist) > 16 and sdiff(horizon, self._ch_a_hist[0][0]) > 4096:
-            self._ch_a_base_level = self._ch_a_hist.pop(0)[1]
 
     # ------------------------------------------------------------------ PAU
 
@@ -646,7 +640,7 @@ class StateMachine:
             self.rx_run = 0
             self.rx_half = self.rx_h0 = 0
             inv = self.pau_mode >> 2 & 1
-            cur = self._ch_a_level_at((self.now - 384) & TICK_MASK) ^ inv
+            cur = (self._ch_a_delivered[-1][1] if self._ch_a_delivered else self._ch_a_base_level) ^ inv
             self.rx_line = self.rx_last_sample = self.rx_end = cur
             self.rx_idle = True
             self.rx_last_edge = None
@@ -1120,9 +1114,10 @@ class StateMachine:
         self._pau_rx_step()
         if self._crc_feed_bit is not None:
             self._crc_feed(self._crc_feed_bit)
+        if self._ch_a_delivered:
+            self._ch_a_base_level = self._ch_a_delivered[-1][1]
         self._ch_a_delivered.clear()
         self._ch_b_delivered.clear()
-        self._prune_ch_a_hist((self.now - 384) & TICK_MASK)
 
         # Step 2.4: conditions state for the next clock
         self.prev_gpio_in = self.gpio_in & PIN_ALL

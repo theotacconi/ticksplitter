@@ -68,7 +68,6 @@ class LockstepChip(Chip):
         r["rst_n"] = 0
         r.tick()
         r["rst_n"] = 1
-        self.tk_level = [0] * 16                 # each pin's level, as its front end last saw it
 
     # ------------------------------------------------------------------ the clock
 
@@ -94,14 +93,14 @@ class LockstepChip(Chip):
         ev = k0 = k1 = lvl = 0
         for c in range(n_ch):
             on, pin = sel >> (5 * c + 4) & 1, sel >> 5 * c & 15
-            for bank, k, level in sorted(by_pin.get(pin, [])) if on else ():
-                ev |= 1 << (2 * c + bank)
-                if bank:
-                    k1 |= k << 8 * c
-                else:
-                    k0 |= k << 8 * c
-                self.tk_level[pin] = level
-            lvl |= self.tk_level[pin] << c
+            if on:
+                for bank, k, level in sorted(by_pin.get(pin, [])):
+                    ev |= 1 << (2 * c + bank)
+                    if bank:
+                        k1 |= k << 8 * c
+                    else:
+                        k0 |= k << 8 * c
+                lvl |= self._deliv_level[pin] << c
         r["tk_ev"], r["tk_k0"], r["tk_k1"], r["tk_lvl"] = ev, k0, k1, lvl
         r["ref_k0"] = r["ref_k1"] = self.ref_code
 
@@ -217,7 +216,7 @@ def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random, tick
     """A random program and configuration (sm_fuzz.py's) into SM n; ticks=False leaves the timed
     input channels off."""
     size = rng.choice([32, 64, 64, IMEM_WORDS])          # short loads: more clocks running
-    sm, irq_mask = random_sm(rng, pau=False, size=size)
+    sm, irq_mask = random_sm(rng, pau=True, size=size)   # PAU programs drive pins over the latch
     fields = ("wrap_bottom", "wrap_top", "in_base", "out_base", "set_base", "set_count", "pin_mask",
               "shift_in_right", "shift_out_right", "push_thresh", "pull_thresh", "pau_mode",
               "pau_code", "pau_cfg", "crc_cfg", "crc_poly", "crc_res", "unit", "tick_pins",
@@ -283,7 +282,7 @@ def run(seed: int, cycles: int) -> None:
         elif k < .58 and not (chip.en | chip.stepping) >> n & 1:
             addr = rng.randrange(IMEM_WORDS)
             if not (chip.sms[n].stalled and addr == chip.sms[n].pc):   # ISA.md, Constraints
-                chip.host(OP_IMEM_WR, n, addr, random_word(rng, pau=False))
+                chip.host(OP_IMEM_WR, n, addr, random_word(rng, pau=True))
                 chip.step()                              # a clock before the SM can fetch it
         else:
             chip.step(rng.randrange(1, 8))

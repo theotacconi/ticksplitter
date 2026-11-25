@@ -227,6 +227,7 @@ module ticksplitter #(
                 .ev_v          (tk_ev[4*i +: 4]),
                 .ev_t          (ev_t[128*i +: 128]),
                 .ev_l          (ev_l[4*i +: 4]),
+                .ev_a_lvl      (tk_lvl[2*i] ^ tk_ev[4*i] ^ tk_ev[4*i + 1]),
                 .tx_empty      (tx_empty[i]),
                 .tx_data       (tx_data[16*i +: 16]),
                 .tx_pop        (tx_pop[i]),

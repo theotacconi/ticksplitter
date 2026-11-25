@@ -64,6 +64,7 @@ module ts_sm (
     input  wire [3:0]  ev_v,          // events due next clock: A0, A1, B0, B1
     input  wire [127:0] ev_t,         // their instants [32 i +: 32]
     input  wire [3:0]  ev_l,          // their levels
+    input  wire        ev_a_lvl,      // channel A level before next clock's deliveries
 
     input  wire        tx_empty,      // TX FIFO front
     input  wire [15:0] tx_data,
@@ -916,6 +917,7 @@ module ts_sm (
     wire [31:0] ev_t0 = ev_t[31:0],   ev_t1 = ev_t[63:32];
     wire [31:0] ev_t2 = ev_t[95:64],  ev_t3 = ev_t[127:96];
     reg  [3:0]  pev_v, pev_l;           // this clock's deliveries, for the PAU
+    reg         pev_a_lvl;              // channel A level before this clock's deliveries
     reg  [31:0] pev_t [0:3];
 
     pau u_pau (
@@ -954,6 +956,7 @@ module ts_sm (
         .feed_bit   (p_feed_bit),
         .ev_v       (pev_v),
         .ev_l       (pev_l),
+        .ch_a_lvl   (pev_a_lvl),
         .ev_t0      (pev_t[0]),
         .ev_t1      (pev_t[1]),
         .ev_t2      (pev_t[2]),
@@ -1219,6 +1222,7 @@ module ts_sm (
         // the deliveries of next clock, for the PAU (all of them: it tracks channel A's level)
         pev_v <= rcv ? ev_v : 4'd0;
         pev_l <= ev_l;
+        pev_a_lvl <= !rst_n ? 1'b0 : ev_a_lvl;
         pev_t[0] <= ev_t0;  pev_t[1] <= ev_t1;  pev_t[2] <= ev_t2;  pev_t[3] <= ev_t3;
     end
 

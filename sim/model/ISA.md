@@ -672,8 +672,10 @@ With RX on (`EXT = 0`), the receiver consumes channel A's events and samples the
 32-bit phase accumulator `rx_t` (no divider). At clock `now`, channel A has delivered all edges
 with instant `e <= horizon`, where `horizon = now - 384`.
 
-- The line level at any instant `t <= horizon` is the level of channel A's last event at or before
-  `t` (with `INV` applied).
+- The line level at an instant `t` of the clock's window (`horizon - 256 < t <= horizon`) is the
+  level of channel A's last event at or before `t` (with `INV` applied). The PAU keeps no older
+  history: an earlier `t` (a monitored bit or a sample left behind while the SM was stopped) reads
+  the level channel A had at the previous clock's horizon.
 - **Sampling instants**:
   - **Level codes**: after any edge at `e`, re-anchor `rx_t = e + H` (bit centre); with no edge,
     sample at `rx_t` and advance `rx_t += 2H`. Each sample is one bit.
@@ -852,6 +854,8 @@ host can also write `PC`, `X`, `Y`, `ISR`, `OSR`, `COUNTS`, `T_LO` and `T_HI`.
   timed output enabled per pin.
 - **PAU RX and monitor**: channel A (`TICK_PINS`) must be enabled on the receive pin; with
   `EXT = 1`, channel B must be enabled on the external clock pin.
+- **Raw mode** (`TICK_CFG[0] = 1`) is for characterizing the delay lines: its events carry tap
+  codes, not instants, so what the PAU and the timed-input operands make of them is undefined.
 
 # 6. Examples
 

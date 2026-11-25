@@ -238,16 +238,15 @@ class Chip:
             _, self._r_rise, self._r_fall = self._r_pending
             self._r_pending = None
 
-        # Sync each active SM's channel A base level if it just started or changed channel A pin
+        # Sync each active SM's channel A base level if it just started or changed channel A pin/enable
         for sm in self.sms:
             if not (active >> sm.index & 1):
                 sm._ch_a_pin_tracked = None
                 continue
-            pin_a = sm.tick_pins & 0xF
-            if sm._ch_a_pin_tracked != pin_a:
-                sm._ch_a_base_level = self._deliv_level[pin_a]
-                sm._ch_a_hist.clear()
-                sm._ch_a_pin_tracked = pin_a
+            ch_a = sm.tick_pins & 0x1F
+            if sm._ch_a_pin_tracked != ch_a:
+                sm._ch_a_base_level = self._deliv_level[ch_a & 0xF] if (ch_a >> 4) else 0
+                sm._ch_a_pin_tracked = ch_a
 
         raw_mode = bool(self.tick_cfg & 1)
         events = self._pipe.pop(self.now, ())
