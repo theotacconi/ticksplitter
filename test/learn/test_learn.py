@@ -13,6 +13,7 @@ that carries the bits, its widths, the leader, the CRC; the generated program re
 
     python3 test/learn/test_learn.py
 """
+import dataclasses
 import sys
 import tempfile
 import unittest
@@ -100,12 +101,13 @@ class Learn(unittest.TestCase):
         """The recording made by programs/logic/edges.asm on the chip, through the host."""
         fmt, data = (8, "even", 1, 1, 50), values((8,), 9)
         bench = Bench(pullups=1 << PIN)
-        bench.load(0, (ROOT / "programs/logic/edges.asm").read_text(), in_base=PIN)
+        bench.load(0, (ROOT / "programs/logic/edges.asm").read_text(),
+                   in_base=PIN, tick_pins=0x10 | PIN, unit=8)
         tx = bench.add(transmitter(fmt, data, 9))
         bench.run(4)                                     # the inputs through the synchronizer,
         bench.start(1)                                   # as a host takes far longer to load
         bench.run(tx.end + 200)
-        p = infer_async(Capture.from_edges_program(bench.received[0]))
+        p = infer_async(Capture.from_edges_program(bench.received[0], unit=8))
         self.check(p, fmt)
 
     def test_from_the_chip_recording_of_all_pins(self):
@@ -126,10 +128,9 @@ class Learn(unittest.TestCase):
         for k, fmt in enumerate(FORMATS[:6]):
             with self.subTest(fmt=fmt):
                 p = infer_async(record(fmt, values(fmt, k), k))
-                h, div, frac = timing(p)
                 data = values(fmt, 100 + k)
                 bench = Bench(pullups=fmt[3] << PIN)
-                bench.load(0, rx_program(p, PIN), clkdiv_int=div, clkdiv_frac=frac)
+                bench.load(0, rx_program(p, PIN))
                 tx = bench.add(transmitter(fmt, data, 100 + k, start=50))
                 bench.start(1)
                 bench.run((tx.dev if isinstance(tx, Inverted) else tx).end + 100)
@@ -139,7 +140,7 @@ class Learn(unittest.TestCase):
                 if fmt[4] != int(fmt[4]):
                     continue                             # the reference receiver counts whole clocks
                 bench = Bench(pullups=fmt[3] << PIN)
-                bench.load(0, tx_program(p, PIN), clkdiv_int=div, clkdiv_frac=frac)
+                bench.load(0, tx_program(p, PIN))
                 rx = UartRx(PIN, fmt[4], data_bits=fmt[0], parity=fmt[1], stop_bits=fmt[2])
                 bench.add(rx if fmt[3] else Inverted(rx, PIN))
                 bench.send(0, data)
@@ -168,7 +169,7 @@ class Learn(unittest.TestCase):
         ids = [0x21 + k for k in range(len(frames))]
         slave = LinSlave(8, subscribe={i: len(d) for i, d in zip(ids, frames)})
         bench = Bench(pullups=0b11)
-        bench.load(0, (ROOT / "programs/lin/lin_master.asm").read_text())
+        bench.load(0, (ROOT / "programs/lin/lin_master.asm").read_text(), y=round(8 * 128 / 16))
         bench.add(WiredAndBus([0], [1], [slave]))
         for i, d in zip(ids, frames):
             pid = lin_pid(i)
@@ -182,11 +183,10 @@ class Learn(unittest.TestCase):
         return [lv >> 1 & 1 for lv in bench.trace]
 
     def test_lin_breaks(self):
-        """A LIN bus recorded from the chip's master: characters once the breaks, 13 bits low
-        before each frame, are left out (asked for: a break fits no format); 8N1, as this
-        master leaves 1.1 bit times after a character it sends on. The learned receiver gives each
-        break as a word of zeros with a framing error, then the frame's characters from the
-        sync byte on, not characters read from the break's middle."""
+        """A LIN bus recorded from the chip's master: characters once the breaks, 14 bits low
+        before each frame, are left out (asked for: a break fits no format); 8N1. The learned
+        receiver gives each break as a word of zeros with a framing error, then the frame's
+        characters from the sync byte on, not characters read from the break's middle."""
         rnd = seeded(22)
         frames = [[rnd.randrange(256) for _ in range(n)] for n in (2, 4, 1, 3, 2, 4)]
         cap = Capture.from_levels(self.lin(frames))
@@ -200,9 +200,8 @@ class Learn(unittest.TestCase):
 
         frames = [[rnd.randrange(256) for _ in range(n)] for n in (3, 1, 4)]
         levels = self.lin(frames)
-        h, div, frac = timing(p)
         bench = Bench(pullups=1)
-        bench.load(0, rx_program(p, 0), clkdiv_int=div, clkdiv_frac=frac)
+        bench.load(0, rx_program(p, 0))
         bench.add(played(levels, [0]))
         bench.start(1)
         bench.run(len(levels) + 100)
@@ -240,9 +239,9 @@ def mfm_levels(sectors: list[list[int]]) -> list[int]:
 
 
 def hdlc_trace(frames: list[list[int]]) -> list[int]:
-    """Pin 0 of programs/hdlc/hdlc_tx.asm sending the frames, the line idle before each."""
+    """Pin 0 of programs/hdlc/hdlc_tx.asm sending the frames, 8 clocks a bit, idle before each."""
     bench = Bench()
-    bench.load(0, (ROOT / "programs/hdlc/hdlc_tx.asm").read_text())
+    bench.load(0, (ROOT / "programs/hdlc/hdlc_tx.asm").read_text(), y=round(8 * 128 / 4))
     bench.start(1)
     bench.run(300)                                       # the program sets the line idle
     start = len(bench.trace)
@@ -263,7 +262,8 @@ def dali_wave(frames: list[int], answers: dict[int, int]) -> list[int]:
     half-bit) and a gear answers the queries in `answers` 5.5 ms after."""
     te = 16
     bench = Bench()
-    bench.load(0, (ROOT / "programs/dali/dali_master.asm").read_text())    # 16 strobes
+    bench.load(0, (ROOT / "programs/dali/dali_master.asm").read_text(),
+               unit=1, y=round(te * 256 / 2))
     bus = bench.add(DaliBus(0, 1, [DaliGear(te, answers, settle=round(5.5 * 2.4 * te))]))
     bench.send(0, frames)
     bench.start(1)
@@ -292,8 +292,7 @@ class LearnFrames(unittest.TestCase):
 
     def receive(self, p, bench: Bench, clocks: int) -> list[tuple[list[int], int]]:
         """The frames the generated program receives from the bench's devices."""
-        _, div, frac = frame_timing(p)
-        bench.load(0, frames_rx_program(p, PIN), clkdiv_int=div, clkdiv_frac=frac)
+        bench.load(0, frames_rx_program(p, PIN))
         bench.run(4)                                     # the line through the synchronizer
         bench.start(1)
         bench.run(clocks)
@@ -460,8 +459,9 @@ class LearnFrames(unittest.TestCase):
                             [1] * 3)
 
     def test_ethernet_from_the_chip(self):
-        """10BASE-T frames sent by programs/ethernet/eth_tx.asm on the chip: Manchester, the
-        preamble and SFD, the FCS (CRC-32)."""
+        """10BASE-T frames sent by programs/ethernet/eth_tx.asm on the chip at 50 MHz (2.5
+        clocks a half-bit): Manchester, the preamble and SFD, the FCS (CRC-32); a half-bit of
+        2 clocks is too fast for the generated receiver."""
         rnd = seeded(5)
         bench = Bench()
         bench.load(0, (ROOT / "programs/ethernet/eth_tx.asm").read_text())
@@ -471,21 +471,21 @@ class LearnFrames(unittest.TestCase):
             bench.send(0, [len(f) // 2] + [f[i] | f[i + 1] << 8 for i in range(0, len(f), 2)])
             bench.run(200 * n, until=lambda: not bench.to_send[0])
             bench.write(0, IRQ, 1 << 8)                  # flag 0: a frame is loaded
-            bench.run((n + 30) * 32)
+            bench.run((n + 30) * 40)
         p = self.learn(bench.trace, 0)
         self.check(p, "manchester", None, (32, 0x04C11DB7, 1, 1), bits([0x55] * 7 + [0xD5]))
         self.assertEqual(p.crc.start, 64)
-        self.assertIn(".crc width=32 poly=0x4C11DB7 init=ones xorout=1", pau_directives(p)[0])
+        self.assertIn(".crc width=32 poly=0x4C11DB7 init=ones xorout=1", pau_directives(p))
         with self.assertRaisesRegex(ValueError, "too fast"):
-            frames_rx_program(p, 0)                      # 2 clocks a half-bit
+            frames_rx_program(dataclasses.replace(p, half=2.0), 0)  # 2 clocks a half-bit
 
-    def ethernet(self, sizes, seed: int, baud: int) -> tuple[list[list[int]], list[int]]:
+    def ethernet(self, sizes, seed: int, half_clocks: float) -> tuple[list[list[int]], list[int]]:
         """(the frames' bytes after the SFD, the line a clock) of eth_tx.asm sending random
-        frames of these sizes (the FCS's 4 bytes too), `baud` clocks a half-bit."""
+        frames of these sizes (the FCS's 4 bytes too), `half_clocks` clocks a half-bit."""
         rnd = seeded(seed)
         bench = Bench()
-        bench.load(0, (ROOT / "programs/ethernet/eth_tx.asm").read_text()
-                   .replace("baud=2", f"baud={baud}"))
+        bench.load(0, (ROOT / "programs/ethernet/eth_tx.asm").read_text(),
+                   pau_half=round(half_clocks * 256))
         bench.start(1)
         frames = []
         for n in sizes:
@@ -494,18 +494,17 @@ class LearnFrames(unittest.TestCase):
             bench.send(0, [len(f) // 2] + [f[i] | f[i + 1] << 8 for i in range(0, len(f), 2)])
             bench.run(200 * n, until=lambda: not bench.to_send[0])
             bench.write(0, IRQ, 1 << 8)
-            bench.run((n + 30) * 16 * baud)
+            bench.run(round((n + 30) * 16 * half_clocks))
         return frames, [lv & 1 for lv in bench.trace]
 
     def test_ethernet_received_at_three_clocks(self):
-        """10BASE-T with a half-bit of 3 clocks, a 60 MHz clock: the least the generated
-        receiver takes, a bit every 6 strobes. TP_IDL, the end mark, is 8 or 11 clocks, not
-        whole half-bits, and the decoder takes one bit more at its falling edge: the CRC is
-        right one bit before the end. A frame of 250 bytes, and one with a bit inverted."""
+        """10BASE-T with a half-bit of 3 clocks, a 60 MHz clock: TP_IDL (250 ns = 12.5 clocks)
+        reaches RX idle (4H = 12 clocks) before falling, so the frame ends right at the FCS.
+        A frame of 250 bytes, and one with a bit inverted."""
         _, trace = self.ethernet((20, 26, 20, 32), 5, 3)
         p = self.learn(trace, 0)
         self.check(p, "manchester", None, (32, 0x04C11DB7, 1, 1), bits([0x55] * 7 + [0xD5]))
-        self.assertEqual((frame_timing(p), crc_check(p)), ((3, 1, 0), (0xC704DD7B, 1, 0)))
+        self.assertEqual((frame_timing(p), crc_check(p)), (768, (0xC704DD7B, 0, 0)))
 
         frames, trace = self.ethernet((64, 20, 250, 40), 6, 3)
         edges = bursts(Capture.from_levels(trace), 60)[1][1]
@@ -513,7 +512,7 @@ class LearnFrames(unittest.TestCase):
         trace[t:t + 6] = [lv ^ 1 for lv in trace[t:t + 6]]   # first edge is mid-bit) inverted
         bench = Bench()
         bench.add(played([lv << PIN for lv in trace], [PIN]))
-        bench.load(0, frames_rx_program(p, PIN), clkdiv_int=1)
+        bench.load(0, frames_rx_program(p, PIN))
         bench.run(4)
         bench.start(1)
         bench.run(len(trace) + 200)
@@ -627,7 +626,8 @@ class LearnClocked(unittest.TestCase):
         return bench
 
     def receive(self, p, bench, clocks, select=None):
-        bench.load(0, clocked_rx_program(p, MOSI, select), clkdiv_int=clocked_timing(p)[0])
+        bench.load(0, clocked_rx_program(p, MOSI, select))
+        bench.run(4)                                     # the line through the timed inputs
         bench.start(1)
         bench.run(clocks)
         return frames_received(bench.received[0])
@@ -682,7 +682,7 @@ class LearnClocked(unittest.TestCase):
             bench.run(200)                               # the bus at rest before the first command
             for c in SD_COMMANDS:
                 bench.send(0, [b << 8 for b in sd_command(*c)[:5]])
-                bench.run(8 * 6 * 8 + 40)
+                bench.run(13 * 6 * 8 + 100)
             levels = bench.trace
             for pins, select in ((range(3), (CS, 0)), (range(2), None)):
                 with self.subTest(mode=mode, select=select):
@@ -829,15 +829,15 @@ def wh2_levels(bits_: list[int]) -> list[tuple[int, float]]:
 
 
 def ws2812_trace(colours: list[list[tuple[int, int, int]]]) -> list[int]:
-    """The line of programs/ws2812/ws2812.asm at 48 MHz sending frames of (G, R, B), each
+    """The line of programs/ws2812/ws2812.asm at 50 MHz sending frames of (G, R, B), each
     latched by a pause."""
     bench = Bench()
-    bench.load(0, (ROOT / "programs/ws2812/ws2812.asm").read_text(), clkdiv_int=6)
+    bench.load(0, (ROOT / "programs/ws2812/ws2812.asm").read_text())
     bench.start(1)
     for leds in colours:
         b = bits([c for led in leds for c in led], lsb_first=False)
         bench.send(0, [int("".join(map(str, b[k:k + 16])), 2) for k in range(0, len(b), 16)])
-        bench.run(60 * len(b) + 3000)
+        bench.run(65 * len(b) + 3000)
     return bench.trace
 
 
@@ -847,7 +847,7 @@ class LearnPulses(unittest.TestCase):
     def receive(self, p, device, clocks):
         bench = Bench()
         bench.add(device)
-        bench.load(0, pulses_rx_program(p, PIN), clkdiv_int=pulses_timing(p)[0])
+        bench.load(0, pulses_rx_program(p, PIN))
         bench.start(1)
         bench.run(clocks)
         return frames_received(bench.received[0])
@@ -1074,7 +1074,7 @@ class LearnPulses(unittest.TestCase):
                    for n in (2, 4, 2, 6)]
         p = infer_pulses(Capture.from_levels(ws2812_trace(colours), 0))
         self.assertEqual((p.carrier, p.idle, p.one, p.leader, p.crc), ("mark", 0, 1, [], None))
-        self.assertEqual((round(p.short), round(p.long)), (18, 42))
+        self.assertEqual((round(p.short), round(p.long)), (20, 40))
         want = [bits([c for led in leds for c in led], lsb_first=False) for leds in colours]
         self.assertEqual(p.frames, want)
 
