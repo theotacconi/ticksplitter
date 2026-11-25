@@ -66,8 +66,9 @@ fact names where it was measured; the commits are in this repository's history.
   the end (WAIT event's drops and A/B order, the measure, "time at least" as delta - (T - now)).
   `scripts/sta.sh` (pre-layout, slow corner) found each; v3 measured 13.3 ns worst there,
   Ticksplitter's core went 17.9 -> 14.7 ns.
-- The resizer repairs the typical corner; the slow corner is about 1.57x slower. A looser plain
-  clock made the slow corner worse. What worked: place and route at 16.667 ns, sign off with
+- The slow corner is about 1.57x slower than the typical. The resizer loads all three corners
+  (RSZ_CORNERS falls back to STA_CORNERS; its log reads each corner's libraries), yet a looser
+  plain clock made the slow corner worse. What worked: place and route at 16.667 ns, sign off with
   `src/signoff.sdc`; 50 MHz in every corner came from a 2-clock multicycle path on the 16 flops
   behind the host's write data, proven by Yosys equivalence (test/formal/host_wdata_top.ys,
   about 6 min). Slow corner +0.115 ns at 20 ns on the v3 layout.
