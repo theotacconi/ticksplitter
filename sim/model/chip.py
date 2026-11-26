@@ -38,7 +38,7 @@ PAU_MODE_BITS, PAU_CFG_BITS, CRC_CFG_BITS = 0x0FFF, 0x0003, 0x007F
 TICK_PINS_BITS, OUT_TIMED_BITS = 0x1F1F, 0x1F1F
 TAP_TYP = 68.3e-12 * 256 * 50e6         # typical tap delay in ticks (68.3 ps at 50 MHz)
 REF_RESET = 0x9100                      # 145 taps in Q8.8 (ISA.md, Timed inputs)
-GAIN_RESET = 800                        # TICK_CFG[15:6]: placer taps per reference tap * 512
+GAIN_RESET = 770                        # TICK_CFG[15:6]: placer taps per reference tap * 512
 
 # Pads of the 16 pin positions (HOST.md, Pins), Tiny Tapeout chip: pin k = uio[k] (k < 8), pin 8 + k
 # = uo_out[k] out, ui_in[k] in; uo_out[1:0] and ui_in[2:0] belong to the host.

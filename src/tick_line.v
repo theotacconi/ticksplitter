@@ -7,8 +7,8 @@
 //              transparent latches of {226{din}}.
 //   tick_out   a timed output's line: d through sel[8:4] groups of 16 coarse taps, then sel[3:0]
 //              fine taps (the muxes' own delay is the same for every sel). As on silicon
-//              (ts16), its taps drive no latches: a coarse tap is the reference line's / 1.5625
-//              (the placers' default gain, 800 / 512), a fine tap, which drives a mux, 5/4 of it.
+//              (ts16-ts18), its taps drive no latches: a coarse tap is the reference line's over
+//              the placers' default gain (770 / 512), a fine tap, which drives a mux, 5/4 of it.
 
 `timescale 1ns / 1fs
 `default_nettype none
@@ -92,8 +92,8 @@ module tick_line #(
 endmodule
 
 module tick_out #(
-    parameter real TAP  = 0.0683 / 1.5625,
-    parameter real FINE = 0.0683 / 1.25
+    parameter real TAP  = 0.0683 * 512 / 770,
+    parameter real FINE = 0.0683 * 640 / 770
 ) (
     input  wire       d,
     input  wire [8:0] sel,

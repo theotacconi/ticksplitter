@@ -424,13 +424,13 @@ each placer (`pin0` with enable, `pin1` with enable; reset off).
   ```
 
   `REF_RISE + REF_FALL + 768` is the reference taps a clock holds, in Q8.8 (Timed inputs), and
-  `gain = TICK_CFG[15:6]` (`HOST.md`, reset 800) the placer taps per reference tap, times 512: the
+  `gain = TICK_CFG[15:6]` (`HOST.md`, reset 770) the placer taps per reference tap, times 512: the
   placers' taps drive no latches and are faster than the reference line's (by 1.50 to 1.59 across
   the corners and two routed layouts of the Tiny Tapeout chip; the gain trims it per chip).
   `G` changes with the factors `R` (from 32 clocks after a window ends), of the window's `REF` and
   the gain during its last clock (a host write in that clock lands after it); before the first
   window ends,
-  `G = 3663`, of the reset `REF` and gain. The line takes `n >> 4` groups of 16 coarse taps, then
+  `G = 3525`, of the reset `REF` and gain. The line takes `n >> 4` groups of 16 coarse taps, then
   `(4 * (n & 15) + 2) / 5` taps of a fine line, whose taps (each drives a mux) are 5/4 of a coarse
   one. Every edge is glitch-free (one flip-flop drives the pin) and a timed output changes at most
   once per clock. A line keeps its taps through the clock after a placed edge (`n > 0`), unless

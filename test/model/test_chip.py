@@ -43,7 +43,7 @@ class HostInterface(unittest.TestCase):
         self.assertEqual(chip.reg_read(0, UNIT), 0x0000)
         self.assertEqual(chip.reg_read(0, TICK_PINS), 0x0000)
         self.assertEqual(chip.reg_read(0, OUT_TIMED), 0x0000)
-        self.assertEqual(chip.reg_read(0, TICK_CFG), 0xC800)          # gain 800
+        self.assertEqual(chip.reg_read(0, TICK_CFG), 0xC080)          # gain 770
         self.assertEqual(chip.reg_read(0, REF_RISE), 0x9100)
         self.assertEqual(chip.reg_read(0, REF_FALL), 0x9100)
         self.assertEqual(chip.reg_read(0, PIN_INV), 0x0000)
@@ -108,14 +108,14 @@ class HostInterface(unittest.TestCase):
         """G of the window's REF and of the gain during its last clock, in use with the factors
         R (from 32 clocks after the window); the select's fine part is (4 i + 2) / 5."""
         chip = Chip(2, tap=TAP_TYP * 1.1)
-        self.assertEqual(chip.placer_g, placer_factor(0x9100, 0x9100, 800))
-        self.assertEqual(chip.placer_g, 3663)
+        self.assertEqual(chip.placer_g, placer_factor(0x9100, 0x9100, 770))
+        self.assertEqual(chip.placer_g, 3525)
         chip.step(255)
         chip.reg_write(0, TICK_CFG, 600 << 6)                        # before its last clock
         chip.step(1)
         ref = (int(128.0 / (TAP_TYP * 1.1)) - 1) * 256
         chip.step(31)
-        self.assertEqual(chip.placer_g, 3663, "not yet in use")
+        self.assertEqual(chip.placer_g, 3525, "not yet in use")
         r_rise = chip._r_rise
         chip.step(1)
         self.assertEqual(chip.placer_g, ((2 * ref + 768) * 600 + 8192) >> 14)

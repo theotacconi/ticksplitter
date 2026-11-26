@@ -171,7 +171,7 @@ async def test_id_and_registers(dut):
     assert await board.read(0, ID) == [0x1154], "ISA v1, 1 SM, 'T'"
     assert await board.read(0, PADS_OUT, 3) == [0xFCFF, 0xF8FF, 0x00FF]
     assert await board.read(0, PINS_OE) == [0xFC00]
-    assert await board.read(0, TICK_CFG) == [0xC800]                # placer gain 800
+    assert await board.read(0, TICK_CFG) == [0xC080]                # placer gain 770
     model = Chip(1)
     got_lo = await board.read(0, 1, 31)                         # registers 0x01..0x1F
     want_lo = [sm_register(model.sms[0], a, 0xFF) for a in range(1, 32)]
@@ -468,7 +468,8 @@ async def test_timed_input(dut):
         pts.append((f"off={off_ns:5.2f}ns", level, x, (e_cur - true_ticks) * TICK_PS + x))
     assert (await board.read(0, STATUS))[0] >> 7 & 1 == 0, "no event overrun"
     s, a = latency_fit("timed_input", pts, (3 if ROUTED else 2) * tap_ps, scaled=True)
-    assert abs(s - 1) <= (0.04 if ROUTED else 0.005), f"scale {s:.4f}: the input lines' taps"
+    # routed (ts18): 0.97 / 0.95 / 1.01, the input lines' first taps slower than the reference's
+    assert abs(s - 1) <= (0.06 if ROUTED else 0.005), f"scale {s:.4f}: the input lines' taps"
     if not ROUTED:                                                  # the model's line: no latency
         assert abs(a[0]) <= 2 * tap_ps and abs(a[1]) <= 2 * tap_ps, a
 
@@ -501,7 +502,7 @@ async def test_timed_output(dut):
     # Wait >= 2 reference windows so REF_RISE / REF_FALL and G have settled
     await ClockCycles(dut.clk, 2 * 256 + 40)
     ref_r, ref_f = await board.read(0, REF_RISE, 2)
-    g = ((ref_r + ref_f + 768) * 800 + 8192) >> 14                  # G of the reset gain
+    g = ((ref_r + ref_f + 768) * 770 + 8192) >> 14                  # G of the reset gain
     tap_ps = TICK_PS * 2048 / g                                     # a coarse placer tap
     cocotb.log.info(f"timed_output REF_RISE={ref_r:#06x} REF_FALL={ref_f:#06x}: G={g}, "
                     f"{tap_ps:.1f} ps a tap")
@@ -542,9 +543,9 @@ async def test_timed_output(dut):
         pts.append((f"edge {i} f={f:3d}", lv, f * TICK_PS, y))
     assert (await board.read(0, STATUS))[0] >> 6 & 1 == 0, "no late timed write"
     s, a = latency_fit("timed_output", pts, 2 * tap_ps, scaled=True)
-    cocotb.log.info(f"timed_output: the gain for these taps is {800 / s:.0f} (TICK_CFG[15:6])")
-    # the default gain sits between two layouts' (ts16, ts17), each within 4 % of it
-    assert abs(s - 1) <= (0.06 if ROUTED else 0.005), f"scale {s:.4f}: the default gain is off"
+    cocotb.log.info(f"timed_output: the gain for these taps is {770 / s:.0f} (TICK_CFG[15:6])")
+    # the default gain is the routed layouts' (ts17, ts18: 768-773 over the corners; ts16 ~796)
+    assert abs(s - 1) <= (0.05 if ROUTED else 0.005), f"scale {s:.4f}: the default gain is off"
     if not ROUTED:                                                  # the model's line: no latency
         assert abs(a[1] - a[0]) <= 2 * tap_ps, a
 

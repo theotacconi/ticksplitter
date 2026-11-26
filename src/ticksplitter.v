@@ -506,12 +506,12 @@ module ticksplitter #(
             {latch_out, latch_dir, od_mask, inv_mask, pad_q} <= 80'd0;
             {en, stepping, run4} <= 12'd0;
             {im_rd_v, im_rd_sm} <= 3'd0;
-            now <= 24'd0;  now_n <= 24'd1;  now_hi <= 16'd0;  raw <= 1'b0;  pl_gain <= 10'd800;
+            now <= 24'd0;  now_n <= 24'd1;  now_hi <= 16'd0;  raw <= 1'b0;  pl_gain <= 10'd770;
             ref_rise <= 16'h9100;  ref_fall <= 16'h9100;  sum_rise <= 16'd0;  sum_fall <= 16'd0;
             r_rise <= 12'd1789;    r_fall <= 12'd1789;
             dv_step <= 5'd0;  dv_wait <= 6'd0;  dv_rem <= 27'd0;  dv_q <= 12'd0;  dv_qr <= 12'd0;
             dv_sat <= 1'b0;   dv_satr <= 1'b0;
-            mg_acc <= 28'd0;  mg_sh <= 10'd0;  pl_g <= 14'd3663;      // G of the reset REF, gain
+            mg_acc <= 28'd0;  mg_sh <= 10'd0;  pl_g <= 14'd3525;      // G of the reset REF, gain
             pl_n <= {9*NC{1'b0}};  pl_hold <= {NC{1'b0}};
         end else begin
             sync1   <= pin_in & PADS_IN;

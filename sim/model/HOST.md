@@ -113,7 +113,7 @@ Bits outside the fields above read 0.
 | `0x27` | `PADS_OUT` | R | `0xFCFF` | pins with an output pad |
 | `0x28` | `PADS_IN` | R | `0xF8FF` | pins with an input pad |
 | `0x29` | `PADS_BIDIR` | R | `0x00FF` | pins whose output and input pads are one bidirectional line |
-| `0x2A` | `TICK_CFG` | RW | `0xC800` | `[0]` raw mode (`0`: calibrated fine time; `1`: events carry `{23'b0, bank, k[7:0]}`); `[15:6]` the placers' gain, their taps per reference tap times 512 (reset 800: 1.5625; `ISA.md`, Timed outputs). A write sets both: change one by reading the register first |
+| `0x2A` | `TICK_CFG` | RW | `0xC080` | `[0]` raw mode (`0`: calibrated fine time; `1`: events carry `{23'b0, bank, k[7:0]}`); `[15:6]` the placers' gain, their taps per reference tap times 512 (reset 770: 1.504; `ISA.md`, Timed outputs). A write sets both: change one by reading the register first |
 | `0x2B` | `REF_RISE` | R | `0x9100` | reference line, rising edges: the sum of 256 clocks' codes (Q8.8 taps per half clock), updated every 256 clocks (`ISA.md`, Timed inputs) |
 | `0x2C` | `REF_FALL` | R | `0x9100` | reference line, falling edges: as `REF_RISE` |
 | `0x2D` | `NOW_LO` | R | `0x0000` | chip time `now[15:0]` (low 8 bits always 0); reading snapshots `now[31:16]` for `NOW_HI` |

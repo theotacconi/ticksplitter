@@ -226,9 +226,16 @@ What each program had to get right (programs/*/test_*.py hold the details):
   come out at 0.6 of itself. The ratio is a property of the layout, near stable across corners
   (ts16 1.54 / 1.58 / 1.59 placer per reference tap, fine 1.25 coarse) but not across layouts
   (ts17's reference line came out 3.5 % faster: 1.50 / 1.54 / 1.54): the placers take a gain
-  (`TICK_CFG[15:6]`, reset 800 / 512, between the two) a host trims per chip, and a fixed 4/5
-  table for the fine line. The input lines match the reference line within ~3 % (ts17), with no
-  trim: an edge h into a half reads up to 3 % of h off.
+  (`TICK_CFG[15:6]`, a fixed 4/5 table for the fine line). Measured through the timed test at
+  gate level, the best gain is 768-773 over the corners of ts17 and ts18 (ts16 ~796 from its
+  taps): reset 770. At 800 the fast corner asked for 529 taps at f = 255 and the line has 512.
+- The input lines read 0.97 / 0.95 / 1.01 of an edge's travel (fast / typ / slow, ts18), with no
+  trim: their first taps, after the pad's mux, are slower than the reference line's after a clock
+  buffer (111 against 68 ps typ), and an edge covers only the first ~100 taps of a half. Trimming
+  the placers against a timed input inherits that.
+- The lines set the slowest clock: the placers' 512 taps span 20.2 / 29.8 / 47.6 ns, a clock
+  down to 49.5 / 34 / 21 MHz; the inputs' 226 a half clock down to 38 / 25 / 16 MHz. At 50 MHz
+  on fast silicon a placer has 1 % to spare.
 - The reference line carries the clock as data, and the clock tree reaches the latches' gates
   after the line's input: 111 / 90 / 37 ps (fast / typ / slow), two fast taps. The bank closing
   on an edge already held that edge in taps 0-1, the encoder's newest level (majority of taps
@@ -241,7 +248,9 @@ What each program had to get right (programs/*/test_*.py hold the details):
   read 19 taps (REF_FALL 168) while every board check passed, the programs mostly timing
   falling edges. The FPGA skips 32 taps (`REF_LEAD`); `bringup.py` now checks the two REFs agree.
 - Gate-level simulation with SDF found both, where STA, RTL lockstep and cocotb on the line
-  models could not. The SDF lacks the disabled arc, so the simulated first tap is 0 ps.
+  models could not. OpenSTA writes the disabled arc as 0 ps, a tap the reference gets for free
+  (REF a tap long); `gl_sdf.py` gives it its neighbour's. A static count from the SDF (arrival
+  at each latch against its gate's) reproduces REF exactly in every corner.
 - At gate level check intervals, not instants: pads, clock tree and line entry add a fixed
   latency per edge polarity (ts16 typ: a placed edge ~4.5 ns), and the test's own clock count
   slipped a clock in one corner. `test/test.py` fits a latency per polarity (and, for the

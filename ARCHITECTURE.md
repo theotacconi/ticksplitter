@@ -435,8 +435,8 @@ n = min((f * G + 1024) >> 11, 511)
 `REF_RISE + REF_FALL + 768` is the reference line's taps per clock (`768` adds the 1.5-tap
 offset of each polarity's 256 summed codes). The placer's taps are not the reference line's:
 those each drive two latches, the placer's only the next buffer, so a placer tap is faster, by
-1.50 to 1.59 across the corners of two routed layouts. `gain` (`TICK_CFG[15:6]`, reset 800, so
-1.5625) carries that ratio, and a host can trim it per chip by placing edges on a pin a timed
+1.50 to 1.59 across the corners of two routed layouts. `gain` (`TICK_CFG[15:6]`, reset 770, so
+1.504) carries that ratio, and a host can trim it per chip by placing edges on a pin a timed
 input watches. A serial multiplier recomputes `G` every 256 clocks, with the factors `R`.
 
 The fine line's taps are slower again (each drives a mux input): 5/4 of a coarse tap. So the
