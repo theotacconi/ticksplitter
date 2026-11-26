@@ -16,8 +16,9 @@
 //
 // Timed outputs: the latch bit of a timed output's pin is its launch flip-flop; pl_n is the
 // select of the edge placer outside this clock: coarse taps n >> 4 (16 each), fine taps after
-// them (0 for an edge on the clock). A serial product makes the placers' factor G from REF and
-// the gain in TICK_CFG.
+// them (0 for an edge on the clock). The clock after a placed edge, without a timed edge of its
+// own, keeps it: the edge may still be in the line. A serial product makes the placers' factor
+// G from REF and the gain in TICK_CFG.
 
 `default_nettype none
 
@@ -375,6 +376,8 @@ module ticksplitter #(
     endfunction
 
     wire [9*NC-1:0] pl_n_d;
+    wire [NC-1:0]   pl_new;                // a placed edge this clock
+    reg  [NC-1:0]   pl_hold;               // one the clock before
     genvar s;
     generate
         for (s = 0; s < N_SM; s = s + 1) begin : g_pl
@@ -403,12 +406,16 @@ module ticksplitter #(
             wire        hit0  = (m00 & ph[0]) | (m01 & ph[1]);
             wire        hit1  = (m10 & ph[0]) | (m11 & ph[1]);
 
-            assign pl_n_d[18*s +: 9]     = (te0 & ~te1) ? n_x
-                                         : (te0 | hit0) ? n_p
-                                         : 9'd0;
-            assign pl_n_d[18*s + 9 +: 9] = te1  ? n_x
-                                         : hit1 ? n_p
-                                         : 9'd0;
+            // a timed edge's select; else, the clock after a placed one (n != 0), the same (the
+            // edge may still be in the line, up to a clock of taps plus the trees); else 0
+            wire        e0    = te0 | hit0;
+            wire        e1    = te1 | hit1;
+            wire [8:0]  v0    = (te0 & ~te1) ? n_x : n_p;
+            wire [8:0]  v1    = te1 ? n_x : n_p;
+            assign pl_new[2*s]     = e0 & (v0 != 9'd0);
+            assign pl_new[2*s + 1] = e1 & (v1 != 9'd0);
+            assign pl_n_d[18*s +: 9]     = e0 ? v0 : pl_hold[2*s]     ? pl_n[18*s +: 9]     : 9'd0;
+            assign pl_n_d[18*s + 9 +: 9] = e1 ? v1 : pl_hold[2*s + 1] ? pl_n[18*s + 9 +: 9] : 9'd0;
         end
     endgenerate
 
@@ -505,7 +512,7 @@ module ticksplitter #(
             dv_step <= 5'd0;  dv_wait <= 6'd0;  dv_rem <= 27'd0;  dv_q <= 12'd0;  dv_qr <= 12'd0;
             dv_sat <= 1'b0;   dv_satr <= 1'b0;
             mg_acc <= 28'd0;  mg_sh <= 10'd0;  pl_g <= 14'd3663;      // G of the reset REF, gain
-            pl_n <= {9*NC{1'b0}};
+            pl_n <= {9*NC{1'b0}};  pl_hold <= {NC{1'b0}};
         end else begin
             sync1   <= pin_in & PADS_IN;
             gpio_in <= sync1;
@@ -513,6 +520,7 @@ module ticksplitter #(
             latch_dir <= ld_d;
             pad_q <= ((lo_d & ~pm_d) | (pv_d & pm_d)) ^ inv_d;
             pl_n <= pl_n_d;
+            pl_hold <= pl_new;
             now <= now_n;
             now_n <= now_n + 24'd1;
             stepping  <= stepping & ~run4;

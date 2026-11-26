@@ -435,13 +435,16 @@ n = min((f * G + 1024) >> 11, 511)
 `REF_RISE + REF_FALL + 768` is the reference line's taps per clock (`768` adds the 1.5-tap
 offset of each polarity's 256 summed codes). The placer's taps are not the reference line's:
 those each drive two latches, the placer's only the next buffer, so a placer tap is faster, by
-1.54 to 1.59 across the corners of the routed layout. `gain` (`TICK_CFG[15:6]`, reset 800, so
+1.50 to 1.59 across the corners of two routed layouts. `gain` (`TICK_CFG[15:6]`, reset 800, so
 1.5625) carries that ratio, and a host can trim it per chip by placing edges on a pin a timed
 input watches. A serial multiplier recomputes `G` every 256 clocks, with the factors `R`.
 
 The fine line's taps are slower again (each drives a mux input): 5/4 of a coarse tap. So the
 coarse tree takes `n >> 4` groups of 16 taps and the fine tree `(4 * (n & 15) + 2) / 5` fine
-taps. The select is registered alongside `pad_q` at the launching clock edge. Because one
+taps. The select is registered alongside `pad_q` at the launching clock edge, and kept through
+the next clock unless that clock launches a timed edge: an edge placed late in its clock is still
+in the line when the next one starts (the taps plus the trees' ~1 ns), and a select back at 0
+then let it out up to 2 ns early in the routed layout. Because one
 flip-flop launches the pin, a timed output changes at most once per clock; silicon adds the same
 fixed path delay (flip-flop, mux trees, pad) to every edge, so intervals between edges stay
 exact to the taps.

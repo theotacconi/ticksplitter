@@ -424,7 +424,9 @@ def latency_fit(name: str, pts: list[tuple[str, int, float, float]], tol_ps: flo
 @cocotb.test(skip=NO_TAPS)
 async def test_timed_input(dut):
     """Sub-clock rising and falling edges on uio[4] across both clock halves after >= 2 reference
-    windows settle; check E and the SM's measured (E - T) against the true instant within 2 taps."""
+    windows settle; check E and the SM's measured (E - T) against the true instant: each reading's
+    offset into its half against the true one, a line within 2 taps (3 at gate level, where each
+    tap has its own delay) of slope 1 (the input lines' taps against the reference's)."""
     board = Board(dut)
     await board.start()
     board.set_uio_pin(4, 0)
@@ -462,9 +464,11 @@ async def test_timed_input(dut):
         e_cur = e_lo | (e_hi << 16)
         assert ((e_cur - t_cur) & 0xFFFFFFFF) == meas, f"E-T mismatch: {e_cur - t_cur} vs {meas}"
         cocotb.log.info(f"timed_input off={off_ns:5.2f}ns lvl={level}: E={e_cur} true={true_ticks:.2f}")
-        pts.append((f"off={off_ns:5.2f}ns", level, true_ticks * TICK_PS, e_cur * TICK_PS))
+        x = off_ns * 1000 - (CLK_PS / 2 if off_ns * 1000 >= CLK_PS / 2 else 0)   # into its half
+        pts.append((f"off={off_ns:5.2f}ns", level, x, (e_cur - true_ticks) * TICK_PS + x))
     assert (await board.read(0, STATUS))[0] >> 7 & 1 == 0, "no event overrun"
-    _, a = latency_fit("timed_input", pts, 2 * tap_ps, scaled=False)
+    s, a = latency_fit("timed_input", pts, (3 if ROUTED else 2) * tap_ps, scaled=True)
+    assert abs(s - 1) <= (0.04 if ROUTED else 0.005), f"scale {s:.4f}: the input lines' taps"
     if not ROUTED:                                                  # the model's line: no latency
         assert abs(a[0]) <= 2 * tap_ps and abs(a[1]) <= 2 * tap_ps, a
 
@@ -539,7 +543,8 @@ async def test_timed_output(dut):
     assert (await board.read(0, STATUS))[0] >> 6 & 1 == 0, "no late timed write"
     s, a = latency_fit("timed_output", pts, 2 * tap_ps, scaled=True)
     cocotb.log.info(f"timed_output: the gain for these taps is {800 / s:.0f} (TICK_CFG[15:6])")
-    assert abs(s - 1) <= (0.03 if ROUTED else 0.005), f"scale {s:.4f}: the default gain is off"
+    # the default gain sits between two layouts' (ts16, ts17), each within 4 % of it
+    assert abs(s - 1) <= (0.06 if ROUTED else 0.005), f"scale {s:.4f}: the default gain is off"
     if not ROUTED:                                                  # the model's line: no latency
         assert abs(a[1] - a[0]) <= 2 * tap_ps, a
 

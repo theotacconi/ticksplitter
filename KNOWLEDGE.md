@@ -223,9 +223,12 @@ What each program had to get right (programs/*/test_*.py hold the details):
   each drive two latches (typ 96.7 / 88.9 ps rising / falling); the placers' coarse taps drive
   only the next buffer (58.4 / 58.9), their fine taps a mux (75 / 72). The first RTL converted
   ticks to placer taps with REF as if the taps were the same: every placed fraction would have
-  come out at 0.6 of itself. The ratio is a property of the layout, stable across corners
-  (1.54 / 1.58 / 1.59 placer per reference tap, fine 1.25 coarse): the placers now take a gain
-  (`TICK_CFG[15:6]`, reset 800 / 512) a host can trim, and a fixed 4/5 table for the fine line.
+  come out at 0.6 of itself. The ratio is a property of the layout, near stable across corners
+  (ts16 1.54 / 1.58 / 1.59 placer per reference tap, fine 1.25 coarse) but not across layouts
+  (ts17's reference line came out 3.5 % faster: 1.50 / 1.54 / 1.54): the placers take a gain
+  (`TICK_CFG[15:6]`, reset 800 / 512, between the two) a host trims per chip, and a fixed 4/5
+  table for the fine line. The input lines match the reference line within ~3 % (ts17), with no
+  trim: an edge h into a half reads up to 3 % of h off.
 - The reference line carries the clock as data, and the clock tree reaches the latches' gates
   after the line's input: 111 / 90 / 37 ps (fast / typ / slow), two fast taps. The bank closing
   on an edge already held that edge in taps 0-1, the encoder's newest level (majority of taps
@@ -243,6 +246,14 @@ What each program had to get right (programs/*/test_*.py hold the details):
   latency per edge polarity (ts16 typ: a placed edge ~4.5 ns), and the test's own clock count
   slipped a clock in one corner. `test/test.py` fits a latency per polarity (and, for the
   placers, a scale) and checks every edge against the fit.
+- A placed edge can outlive its clock: its taps plus the line's own latency (taps 0 to the pad's
+  mux, ~1 ns typ) pass 20 ns from f ~ 230 on. The placer's select went back to 0 on the next
+  clock and let such an edge out at tap 0, 0.9 / 1.4 / 2.1 ns early (fast / typ / slow, ts17).
+  The select now stays a clock after a placed edge (unless that clock has a timed edge). With
+  those edges out, every placed edge sat within 1 tap of the fit in every corner: the trees'
+  per-group paths add at most 95 ps of INL.
+- A line's INL is the sum of its taps' own delays (sd ~9 % of a tap): over half a clock about one
+  tap. With the tap's quantization, an instant at gate level reads within ~2 taps (fast: 1.96).
 
 ## Ticksplitter area, 2026-11-24 (synthesis, typical corner; layout runs in openPIO/.scratch/ll/ts*)
 

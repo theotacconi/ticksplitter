@@ -55,6 +55,8 @@ class LockstepChip(Chip):
         super().__init__(n_sm, fifo_depth, spi_word_clocks, pads)
         assert pads == TT_PADS, "the RTL core is built with the Tiny Tapeout pads"
         self.rtl = VSim(SOURCES, "ticksplitter", {"N_SM": n_sm})
+        self.pl_sel = [0] * (2 * n_sm)            # each placer's select
+        self.pl_hold = [False] * (2 * n_sm)       # a placed edge the clock before
         self.imem = [[0] * IMEM_WORDS for _ in range(n_sm)]
         self.ram = [[0] * 256 for _ in range(n_sm)]
         self.im_out = [0] * n_sm
@@ -174,18 +176,23 @@ class LockstepChip(Chip):
                            self.bus.inv_mask)
 
     def _check_placers(self) -> None:
-        """The timed outputs in use, and each one's select for the edge it launched."""
+        """The timed outputs in use, and each one's select: of its timed edge; else, the clock
+        after a placed one (n != 0), the same (the edge may still be in the line); else 0."""
         r = self.rtl
         en, pins, taps = r["pl_en"], r["pl_pin"], r["pl_n"]
         rtl = {pins >> 4 * p & 15 for p in range(2 * len(self.sms)) if en >> p & 1}
         model = set().union(*(sm._timed_out_pins() for sm in self.sms))
         self._check("timed outputs", sorted(rtl), sorted(model))
         for p in range(2 * len(self.sms)):
+            pin = pins >> 4 * p & 15
+            if pin in self.launches:
+                self.pl_sel[p] = placer_sel(self.launches[pin][0], self.placer_g)
+                self.pl_hold[p] = self.pl_sel[p] != 0
+            else:
+                self.pl_sel[p] = self.pl_sel[p] if self.pl_hold[p] else 0
+                self.pl_hold[p] = False
             if en >> p & 1:
-                pin = pins >> 4 * p & 15
-                d = self.launches.get(pin, (0, 0))[0]
-                self._check(f"placer {p} select (pin {pin}, delay {d})", taps >> 9 * p & 0x1FF,
-                            placer_sel(d, self.placer_g))
+                self._check(f"placer {p} select (pin {pin})", taps >> 9 * p & 0x1FF, self.pl_sel[p])
 
     # ------------------------------------------------------------------ comparisons
 
@@ -235,13 +242,19 @@ def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random, tick
                    tick_pins=(pa | 16) | (pb | 16) << 8, out_timed=t0 | t1 << 8)
     if not ticks:
         cfg.update(tick_pins=0)
-    if not pau_prog and rng.random() < .3:               # a square wave on a timed output
+    if not pau_prog and rng.random() < .4:               # a square wave on a timed output
         size = 4
         sm.memory[:size] = [1 << 13 | 7 << 10 | 1 << 9 | rng.randrange(150, 512),   # time step S
                             1 << 13 | 2 << 10 | 1 << 9 | rng.randrange(512),        # time now + d
                             7 << 13 | 3 << 11 | 1, 7 << 13 | 3 << 11]               # set pins @t+
         cfg.update(wrap_bottom=2, wrap_top=3, start=0, unit=rng.randrange(3), set_count=1,
                    pin_mask=0xFFFF, out_timed=16 | sm.set_base | rng.randrange(1 << 13) & 0x1F00)
+        if rng.random() < .5:                            # or pulses from f ticks into a clock to
+            f = rng.randrange(1, 128)                    # the next (the placer's held select), in
+            sm.memory[:size] = [1 << 13 | 7 << 10 | 1 << 9 | 128 - f,                # units of 2
+                                1 << 13 | 2 << 10 | 1 << 9 | 384 + f,                # ticks
+                                7 << 13 | 3 << 11 | 1, 7 << 13 | 3 << 11]
+            cfg.update(wrap_bottom=1, unit=1)
     bidir = host.read(0, PADS_BIDIR)[0]
     host.load(n, Program(sm.memory[:size], **cfg),
               open_drain_mask=rng.randrange(256) & bidir if rng.random() < .3 else 0,

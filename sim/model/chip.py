@@ -325,11 +325,10 @@ class Chip:
         self._timed_pre_mask = 0
         self._timed_pre_val = 0
         delays: set[int] = set()
-        self.launches = {}                       # pin -> (delay, level) of its edge this clock,
-        for sm in self.sms:                      # a placed one (read-only; level None: released)
-            for p, (d, v) in [*sm._timed_edges.items(), *sm._pau_edges.items()]:
-                if d:
-                    self.launches[p] = (d, v)
+        self.launches = {}                       # pin -> (delay, level) of its timed edge this
+        for sm in self.sms:                      # clock (d = 0: on it) or PAU's placed change
+            self.launches.update(sm._timed_edges)  # (level None: released); read-only
+            self.launches.update({p: e for p, e in sm._pau_edges.items() if e[0]})
             for p, (d, v) in sm._timed_edges.items():
                 if d == 0:
                     self.bus.apply(0, 1 << p, v << p)
