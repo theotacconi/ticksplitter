@@ -10,7 +10,9 @@ the routed delays of each corner (fast, typ, slow). Icarus wants
   - SDF triples (a:b:c), not OpenSTA's (a::c); no TIMINGCHECK; no SRAM cells (its indexed
     IOPATHs stop the annotator; the SRAMs keep their model's timing);
   - INTERCONNECTs only where they matter, non-zero ones on the clock, the lines and the inputs
-    (not on the top's output buses, which it rejects).
+    (not on the top's output buses, which it rejects);
+  - the reference line's first tap with its neighbour's delay: STA disables that arc (the clock
+    as data) and OpenSTA writes it as 0, a tap the reference would get for free.
 """
 import re
 import sys
@@ -72,6 +74,10 @@ def sdf(final: Path, corner: str, lib: str) -> None:
                else m.group(0), t)
     t = re.sub(r"\(INTERCONNECT (\S+) (\S+) ",
                lambda m: f"(INTERCONNECT {pin(m.group(1))} {pin(m.group(2))} ", t)
+    tap = r"(\(INSTANCE u_ref_u_line_g_tap_{}__u_buf\)\s*\(DELAY\s*\(ABSOLUTE\s*)(\(IOPATH A X [^\n]*\))"
+    arc = re.search(tap.format(1), t).group(2)
+    t, n = re.subn(tap.format(0), lambda m: m.group(1) + arc, t)
+    assert n == 1, "the reference line's first tap"
     out_bus = re.compile(r"\s(?:uo_out|uio_out|uio_oe)\[\d+\]\s")
     zero = re.compile(r"^\s*\(INTERCONNECT \S+ \S+ \(0\.000:0\.000:0\.000\)( \(0\.000:0\.000:0\.000\))?\)\s*$")
     lines, out, i = t.splitlines(keepends=True), [], 0
