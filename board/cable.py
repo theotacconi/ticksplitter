@@ -14,10 +14,12 @@ zero: the two pins' own paths differ), is the path's delay.
     python3 board/cable.py fit              # the line through the kept lengths: ns per metre,
                                             # the offset, each point's residual, a plot
     python3 board/cable.py watch [seconds]  # every second: the reference line and the delay
+    python3 board/cable.py trace            # the watch log as a plot
 
-`watch` is for heating the board: the reference line's taps per half clock grow as the delay
+`watch` is for heating the board: the reference line's taps per half clock fall as the delay
 lines slow down (a thermometer), while the cable's delay, read against it, holds. It writes
-.scratch/cable_watch.csv. Nothing outside .scratch/.
+.scratch/cable_watch.csv, `trace` draws it in .scratch/cable_watch.svg. Nothing outside
+.scratch/.
 """
 
 from __future__ import annotations
@@ -40,6 +42,8 @@ SCRATCH = ROOT / ".scratch"
 ZERO = SCRATCH / "cable_zero.json"
 LENGTHS = SCRATCH / "cable_lengths.csv"     # delete it to start a new series
 PLOT = SCRATCH / "cable_fit.svg"
+WATCH = SCRATCH / "cable_watch.csv"
+TRACE = SCRATCH / "cable_watch.svg"
 # Bauds whose bit is not a whole number of the FPGA's clocks (27 MHz: 31.0, 29.7, 28.4, 27.6),
 # changed every burst, so that the edges fall at every phase of the clock and the errors of
 # single taps average out (at 1 Mbaud, 27 clocks a bit, they all fell at one phase)
@@ -158,9 +162,43 @@ def plot(points: list[tuple[float, float]], slope: float, offset: float) -> None
     PLOT.write_text("\n".join(out) + "</svg>\n")
 
 
+def trace() -> None:
+    """The watch log in .scratch/: the reference line above, the delay below, against time."""
+    rows = [[float(v) for v in line.split(",")] for line in WATCH.read_text().split()[1:]]
+    w, h, pad, gap = 640, 420, 56, 40
+    t_max = rows[-1][0]
+    ph = (h - 2 * pad - gap) / 2
+    x = lambda t: pad + t / t_max * (w - 1.5 * pad)
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" font-family="monospace" '
+           f'font-size="11"><rect width="{w}" height="{h}" fill="white"/>',
+           f'<text x="{w / 2}" y="{h - 14}" text-anchor="middle">time (s)</text>']
+    panels = (("reference line (taps per half clock)", ((1, "#dc2626", "rise"), (2, "#2563eb", "fall")),
+               pad / 2), ("cable delay (ns)", ((3, "#111827", ""),), pad / 2 + ph + gap))
+    for title, series, top in panels:
+        vals = [r[c] for r in rows for c, _, _ in series]
+        lo, hi = min(vals), max(vals)
+        lo, hi = (lo - 0.5, hi + 0.5) if title.startswith("cable") else (lo - 1, hi + 1)
+        y = lambda v: top + ph - (v - lo) / (hi - lo) * ph
+        out.append(f'<text x="{pad}" y="{top - 6}">{title}</text>')
+        out.append(f'<rect x="{pad}" y="{top}" width="{w - 1.5 * pad}" height="{ph}" fill="none" '
+                   f'stroke="black"/>')
+        for k in range(3):
+            v = lo + (hi - lo) * k / 2
+            out.append(f'<text x="{pad - 6}" y="{y(v) + 4:.1f}" text-anchor="end">{v:.1f}</text>')
+        for c, color, name in series:
+            pts = " ".join(f"{x(r[0]):.1f},{y(r[c]):.1f}" for r in rows)
+            out.append(f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="1"/>')
+            if name:
+                out.append(f'<text x="{pad + 4}" y="{y(rows[0][c]) - 8:.1f}" fill="{color}">{name}</text>')
+    for k in range(6):
+        t = t_max * k / 5
+        out.append(f'<text x="{x(t):.1f}" y="{h - pad + 20}" text-anchor="middle">{t:.0f}</text>')
+    TRACE.write_text("\n".join(out) + "</svg>\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("mode", choices=["zero", "measure", "fit", "watch"])
+    ap.add_argument("mode", choices=["zero", "measure", "fit", "watch", "trace"])
     ap.add_argument("seconds", nargs="?", type=float, default=300, help="watch: how long")
     ap.add_argument("--port", default="/dev/ttyACM0")
     ap.add_argument("--hz", type=int, default=1_000_000, help="SCLK (at most clk / 6)")
@@ -180,6 +218,10 @@ def main() -> int:
             print(f"  {m:6.3f} m  {d:6.3f} ns  residual {(d - slope * m - offset) * 1000:+5.0f} ps")
         plot(points, slope, offset)
         print(f"plot in {PLOT.relative_to(ROOT)}")
+        return 0
+    if args.mode == "trace":
+        trace()
+        print(f"plot in {TRACE.relative_to(ROOT)}")
         return 0
     rig = Rig(args.port, args.hz, args.clock_hz)
     SCRATCH.mkdir(exist_ok=True)
@@ -210,7 +252,7 @@ def main() -> int:
         return 0
 
     z = zero or {"rise": 0.0, "fall": 0.0}
-    log = (SCRATCH / "cable_watch.csv").open("w")
+    log = WATCH.open("w")
     log.write("seconds,ref_rise,ref_fall,delay_ns\n")
     print("  time   REF rise  REF fall   delay")
     t0 = time.time()
@@ -223,7 +265,7 @@ def main() -> int:
         log.write(f"{t:.1f},{ref[1]:.3f},{ref[0]:.3f},{ns:.4f}\n")
         log.flush()
         time.sleep(max(0.0, 1 - (time.time() - t0 - t)))
-    print(f"log in {(SCRATCH / 'cable_watch.csv').relative_to(ROOT)}")
+    print(f"log in {WATCH.relative_to(ROOT)}: `cable.py trace` draws it")
     return 0
 
 
