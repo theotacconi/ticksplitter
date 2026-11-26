@@ -117,13 +117,21 @@ constraints rely on (`test/formal/host_wdata_top.ys`).
 
 cocotb drives the Tiny Tapeout top through its pins (`test/test.py`, 11 tests): registers, SPI
 timing, FIFOs through the SRAM models, UART both ways, timing. The same tests run on the RTL, with
-the IHP SRAM models, and on the hardened gate-level netlist (TODO: gate-level run of the final
-netlist). `test/tick/` checks the delay-line front end on its own.
+the IHP SRAM models, and on the hardened gate-level netlist. `test/tick/` checks the delay-line
+front end on its own.
+
+The delay lines are the one part whose behaviour is their delays, so the timed tests also run on
+the hardened netlist with the routed delays of each corner (`test/gl_sdf.py`: OpenSTA's SDF, made
+readable for Icarus). There the lines have real taps, each its own delay, and the clock reaches
+each latch when the tree brings it. The tests check intervals, not instants: pads, tree and line
+entry add a fixed latency per edge polarity, so they fit one per polarity (and a scale for the
+placers) and check every edge against the fit. This run found three silicon bugs that STA, the
+lockstep and cocotb on the line models could not see (below).
 
 ### Physical design
 
 Hardened locally with LibreLane on IHP sg13cmos5l (the flow Tiny Tapeout uses; the run is longer
-than GitHub's limit). Signed off at 20 ns, setup and hold, in the slow (1.08 V, 125 C: +0.95 ns),
+than GitHub's limit). Signed off at 20 ns, setup and hold, in the slow (1.08 V, 125 C: +0.98 ns),
 typical and fast corners; detailed-route DRC, LVS, antenna, slew and capacitance all clean; the
 PDK's KLayout DRC deck on the GDS: no violations. [KNOWLEDGE.md](KNOWLEDGE.md) records what
 closing timing took (timing-driven placement, products from registers, the delay lines'
@@ -156,6 +164,11 @@ the programs must not depend on it.
 | a pin's value from three registers could glitch when a PAU released it | review against a rule from openPIO's board |
 | I2C and PS/2 taking an extra edge pair on slow open-drain rises | the board, then a logic analyzer and the SM's registers |
 | a hand-written multiplier that made synthesis hang for hours | hardening |
+| the placers converted ticks with the reference line's taps, which drive two latches each and are slower: every placed fraction came out at 0.6 of itself | gate level with routed delays |
+| the clock reached the reference line's latches after its edge entered the line: REF a tap long in the fast corner | gate level with routed delays |
+| the FPGA's reference line, the same race but larger, read 19 taps for 176 while every board check passed | the finding above, then a new board check |
+| an edge placed late in its clock outlived it, and the select's return to 0 let it out up to 2 ns early | gate level with routed delays |
+| a gain written on a window's last clock: the RTL took it a window early | chip lockstep, against the specification's order |
 
 ## Tools
 
@@ -193,3 +206,11 @@ check, mutation tests for the judges, and a board.
   directly, to characterise them on the chip.
 - A pulse shorter than half a clock (10 ns) is not seen; a timed output changes at most once a
   clock.
+- The placers' taps are not the reference line's: their ratio is the layout's. The reset gain is
+  the routed layout's at gate level (770, 1.504: 768 to 773 over the corners of two layouts); a
+  host can trim it per chip. The input lines have no trim: in the routed layout they read 0.95 to
+  1.01 of an edge's travel (their first taps are slower than the reference's), up to ~0.5 ns, and
+  each line's own taps add about one tap of INL. So "to a tick" is the resolution; the accuracy
+  is a tap or two for placed edges and up to a few percent of the travel for measured ones.
+- The lines set the slowest clock: on fast silicon the placers span a clock down to ~50 MHz and
+  the inputs a half clock down to ~38 MHz (34 and 25 MHz typical).

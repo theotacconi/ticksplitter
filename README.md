@@ -93,7 +93,7 @@ It is tested on UART, LIN, USB, CAN, HDLC, DALI, MFM, biphase mark, SPI, SD card
 | Time | ticks of 1/256 clock; 2 timed outputs and 2 timed inputs, any of the 16 pin positions, and a reference line |
 | Pins | 14 usable: 8 bidirectional, 6 input + output on separate pads |
 | Host interface | SPI, plus an interrupt line |
-| Clock | 50 MHz, signed off in every corner, down to 1.08 V and 125 C (0.95 ns of slack there) |
+| Clock | 50 MHz, signed off in every corner, down to 1.08 V and 125 C (0.98 ns of slack there) |
 | Size | 46k standard cells and 2 SRAMs, 15 mW |
 
 The same Verilog runs on a Tang Nano 20K FPGA board (`fpga/tang_nano_20k/`), with the delay lines built from the FPGA's carry chain: one SM, as on the chip, at the board's 27 MHz. `board/` drives it from a PC through a Raspberry Pi Pico and checks it against the Pico's own UART, SPI and I2C.
