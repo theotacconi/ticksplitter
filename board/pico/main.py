@@ -18,8 +18,9 @@ The Pico's own peripherals, the counterparts of the chip's programs in board/per
 answer starts with r:
 
     pv                -> r <MicroPython version> i2ctarget|-
-    u <baud> [n|e|o]  -> r: UART1, 8 data bits, no parity (or even, odd), 1 stop bit, TX GP8,
-                         RX GP9 (its receive buffer emptied)
+    u <baud> [n|e|o] [f] -> r: UART1, 8 data bits, no parity (or even, odd), 1 stop bit, TX GP8,
+                         RX GP9 (its receive buffer emptied); f: TX at 12 mA with a fast slew
+                         (sharp edges down a cable: board/cable.py)
     ut <hex>          -> r: those bytes sent, once they are out
     ur                -> r <hex>: the bytes received since
     s <hz>            -> r <hz it runs at>: SPI1 controller, mode 0, MSB first, SCK GP10,
@@ -96,11 +97,20 @@ def peripherals():
         return "r %s %s" % (".".join(str(v) for v in sys.implementation.version[:3]),
                             "i2ctarget" if I2CTarget else "-")
 
+    def pad_strong(gp):
+        """GPIO gp at 12 mA with a fast slew: its pad register (PADS_BANK0, RP2040 or RP2350)."""
+        import machine
+        base = 0x40038000 if "RP2350" in sys.implementation._machine else 0x4001C000
+        addr = base + 4 + 4 * gp
+        machine.mem32[addr] = machine.mem32[addr] & ~0x31 | 0x31   # DRIVE = 3, SLEWFAST = 1
+
     def uart(a):
         parity = {"n": None, "e": 0, "o": 1}[a[1] if len(a) > 1 else "n"]
         on["u"] = UART(1, baudrate=int(a[0]), bits=8, parity=parity, stop=1, tx=Pin(8),
                        rx=Pin(9), rxbuf=4096, timeout=0)
         on["u"].read()
+        if "f" in a[2:]:
+            pad_strong(8)
         return "r"
 
     def uart_send(a):

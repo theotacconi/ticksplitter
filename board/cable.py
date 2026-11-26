@@ -69,7 +69,7 @@ class Rig:
 
     def burst(self) -> dict[int, list[int]]:
         """One burst of 0x55: the skews (E_B - E_A, ticks) of its edges, by the level B went to."""
-        self.ask("u", BAUDS[self.bursts % len(BAUDS)])
+        self.ask("u", BAUDS[self.bursts % len(BAUDS)], "n", "f")   # sharp edges
         self.bursts += 1
         time.sleep(0.002)
         self.host.drain(0)                               # edges of the UART's setup, if any
