@@ -18,7 +18,7 @@ The delay lines are standard cells: no analog parts, no PLL.
 
 | Layer | Decides | What it is |
 |-------|---------|------------|
-| **State machine (SM)** | *when* things happen | A tiny processor that runs a program of up to 256 instructions, one a clock. A cursor `T` holds the instant the next pin change or sample refers to; `time + x` moves it, `set pins, 0 @t` happens at it. Every stall is known, so the assembler checks that each timed action is issued in time. |
+| **State machine (SM)** | *when* things happen | A tiny processor that runs a program of up to 256 instructions, one a clock. A cursor `T` holds the instant the next pin change or sample refers to; `time + x` moves it, `set pins, 0 @t` happens at it. Every stall is known, so a program's timing can be read off its text; an action issued too late sets a `late` flag. |
 | **PAU** (Protocol Acceleration Unit) | *how a bit looks on the wire* | An optional helper between the SM and the pins that does what software cannot do fast enough: line codes (NRZ, NRZI, Manchester, Miller, ...), bit stuffing, CRCs, recovering the clock from the data, an external bit clock, watching a shared bus for collisions. Each one is a setting, not a protocol, and its bit time is in ticks. |
 
 A protocol is then a point in a small space of settings, plus a program for the rest. USB low speed, for example, is NRZI on two complementary pins, bit stuffing and a CRC-16 on the PAU, and a short program that frames the packets.

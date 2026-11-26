@@ -11,8 +11,9 @@ Ticksplitter rests on two ideas; everything else is the least that serves them.
    own 256-word memory, with known stalls and no cache or shared bus. Instead of timing pins by
    instruction counts on the clock grid, pin changes carry the instant they must happen at, and
    input edges carry the instant they happened at, both in **ticks** (1/256 of a clock, 78.125 ps
-   at 50 MHz). The SM schedules instants ahead of time and is never late; the assembler checks
-   deadlines on every path between timed actions.
+   at 50 MHz). The SM schedules instants ahead of time; one issued too late still happens, at the
+   next clock edge, and sets the sticky `late` flag. Every instruction takes one clock with known
+   stalls, so a program's timing can be read off its text; the program tests fail on `late`.
 2. **A parametric line layer.** Between the SM and the pins, the PAU does the parts of serial
    protocols an SM cannot do in software at speed: line codes, an external bit clock, bit
    stuffing, CRCs, clock recovery, monitoring a wired-AND bus. Each is a parameter, not a protocol,
