@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""cable.py - The delay of a cable, measured by the chip's two timed inputs (programs/skew).
+
+The Pico's UART1 TX (GP8) sends bursts of 0x55, ten edges a byte. Its wire splits on a
+breadboard: a short wire to channel A (pio 5), the path to measure to channel B (pio 4). For
+each edge skew.asm pushes E_B - E_A in ticks; the mean, less the mean with B wired like A (the
+zero: the two pins' own paths differ), is the path's delay.
+
+    python3 board/cable.py zero             # B wired like A: the offset, kept in .scratch/
+    python3 board/cable.py measure          # the path in B's place: its delay
+    python3 board/cable.py watch [seconds]  # every second: the reference line and the delay
+
+`watch` is for heating the board: the reference line's taps per half clock grow as the delay
+lines slow down (a thermometer), while the cable's delay, read against it, holds. It writes
+.scratch/cable_watch.csv. Nothing outside .scratch/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import sys
+import time
+from pathlib import Path
+
+from board import Board, Serial
+
+ROOT = Path(__file__).resolve().parents[1]
+from asm import assemble                                 # noqa: E402  (board put it on the path)
+from chip import CTRL, REF_FALL, REF_RISE, STATUS        # noqa: E402
+from host import Host                                    # noqa: E402
+
+SCRATCH = ROOT / ".scratch"
+ZERO = SCRATCH / "cable_zero.json"
+BAUD = 1_000_000          # a bit is 27 clocks at 27 MHz: edges far enough apart for skew.asm
+BYTES = 12                # a burst: 120 edges, 120 words, inside the 133-word RX FIFO
+BIAS = 255                # skew.asm's lead allowance, in ticks
+
+
+class Rig:
+    def __init__(self, port: str, hz: int, clock_hz: float) -> None:
+        board = Board(Serial(port), hz)
+        self.port = board.port
+        self.host = Host(board)
+        self.tick_ps = 1e12 / (clock_hz * 256)
+        self.ask("x")
+        self.host.write(0, CTRL, 0x10)
+        self.host.load(0, assemble((ROOT / "programs/skew/skew.asm").read_text()))
+        self.host.start(0b01)
+        self.ask("u", BAUD)
+        time.sleep(0.01)
+        self.host.drain(0)
+
+    def ask(self, *words) -> str:
+        line = " ".join(str(w) for w in words)
+        answer = self.port.ask(line)
+        if not answer.startswith("r"):
+            raise IOError(f"Pico: {line[:40]!r} -> {answer[:80]!r}")
+        return answer[1:].strip()
+
+    def burst(self) -> dict[int, list[int]]:
+        """One burst of 0x55: the skews (E_B - E_A, ticks) of its edges, by the level B went to."""
+        self.ask("ut", "55" * BYTES)
+        edges = 10 * BYTES
+        self.host.wait_rx(0, edges, 2000)
+        time.sleep(0.002)
+        words = self.host.drain(0)
+        st = self.host.read(0, STATUS)[0]
+        if len(words) != edges or st & 0xC0:
+            raise IOError(f"{len(words)} words for {edges} edges, STATUS {st:#06x}: a pin not "
+                          "wired, or the cable rings (extra edges): add the series resistor")
+        out: dict[int, list[int]] = {0: [], 1: []}
+        for w in words:
+            out[w >> 15].append((w & 0x7FFF) - BIAS)
+        return out
+
+    def sample(self, bursts: int) -> dict[int, list[int]]:
+        out: dict[int, list[int]] = {0: [], 1: []}
+        for _ in range(bursts):
+            for level, skews in self.burst().items():
+                out[level] += skews
+        return out
+
+    def refs(self) -> dict[int, float]:
+        """Taps per half clock of the reference line: rising edges (1), falling edges (0)."""
+        return {1: self.host.read(0, REF_RISE)[0] / 256, 0: self.host.read(0, REF_FALL)[0] / 256}
+
+
+def report(rig: Rig, skews: dict[int, list[int]], zero: dict[str, float] | None) -> None:
+    for level, name in ((1, "rise"), (0, "fall")):
+        v = skews[level]
+        mean, sd = statistics.mean(v), statistics.pstdev(v)
+        line = f"{name}: {len(v)} edges, skew {mean:8.2f} ticks (sd {sd:.2f})"
+        if zero is not None:
+            d = (mean - zero[name]) * rig.tick_ps / 1000
+            line += f"  ->  delay {d:6.3f} ns"
+        print(line)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("mode", choices=["zero", "measure", "watch"])
+    ap.add_argument("seconds", nargs="?", type=float, default=300, help="watch: how long")
+    ap.add_argument("--port", default="/dev/ttyACM0")
+    ap.add_argument("--hz", type=int, default=1_000_000, help="SCLK (at most clk / 6)")
+    ap.add_argument("--clock-hz", type=float, default=27e6, help="the chip's clock")
+    ap.add_argument("--bursts", type=int, default=20, help="bursts of 120 edges per measure")
+    args = ap.parse_args()
+    rig = Rig(args.port, args.hz, args.clock_hz)
+    SCRATCH.mkdir(exist_ok=True)
+
+    if args.mode == "zero":
+        skews = rig.sample(args.bursts)
+        zero = {"rise": statistics.mean(skews[1]), "fall": statistics.mean(skews[0])}
+        ZERO.write_text(json.dumps(zero))
+        report(rig, skews, None)
+        print(f"zero kept in {ZERO.relative_to(ROOT)}")
+        return 0
+
+    zero = json.loads(ZERO.read_text()) if ZERO.exists() else None
+    if zero is None:
+        print("no zero yet: run `cable.py zero` with B wired like A first", file=sys.stderr)
+    if args.mode == "measure":
+        report(rig, rig.sample(args.bursts), zero)
+        return 0
+
+    z = zero or {"rise": 0.0, "fall": 0.0}
+    log = (SCRATCH / "cable_watch.csv").open("w")
+    log.write("seconds,ref_rise,ref_fall,delay_ns\n")
+    print("  time   REF rise  REF fall   delay")
+    t0 = time.time()
+    while time.time() - t0 < args.seconds:
+        skews, ref = rig.sample(2), rig.refs()
+        cal = [statistics.mean(skews[lv]) - z[name] for lv, name in ((1, "rise"), (0, "fall"))]
+        ns = statistics.mean(cal) * rig.tick_ps / 1000
+        t = time.time() - t0
+        print(f"{t:6.1f} s  {ref[1]:8.2f}  {ref[0]:8.2f}  {ns:6.3f} ns", flush=True)
+        log.write(f"{t:.1f},{ref[1]:.3f},{ref[0]:.3f},{ns:.4f}\n")
+        log.flush()
+        time.sleep(max(0.0, 1 - (time.time() - t0 - t)))
+    print(f"log in {(SCRATCH / 'cable_watch.csv').relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
