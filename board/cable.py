@@ -33,7 +33,10 @@ from host import Host                                    # noqa: E402
 
 SCRATCH = ROOT / ".scratch"
 ZERO = SCRATCH / "cable_zero.json"
-BAUD = 1_000_000          # a bit is 27 clocks at 27 MHz: edges far enough apart for skew.asm
+# Bauds whose bit is not a whole number of the FPGA's clocks (27 MHz: 31.0, 29.7, 28.4, 27.6),
+# changed every burst, so that the edges fall at every phase of the clock and the errors of
+# single taps average out (at 1 Mbaud, 27 clocks a bit, they all fell at one phase)
+BAUDS = (870_000, 910_000, 950_000, 980_000)
 BYTES = 12                # a burst: 120 edges, 120 words, inside the 133-word RX FIFO
 BIAS = 255                # skew.asm's lead allowance, in ticks
 
@@ -48,9 +51,7 @@ class Rig:
         self.host.write(0, CTRL, 0x10)
         self.host.load(0, assemble((ROOT / "programs/skew/skew.asm").read_text()))
         self.host.start(0b01)
-        self.ask("u", BAUD)
-        time.sleep(0.01)
-        self.host.drain(0)
+        self.bursts = 0
 
     def ask(self, *words) -> str:
         line = " ".join(str(w) for w in words)
@@ -61,6 +62,10 @@ class Rig:
 
     def burst(self) -> dict[int, list[int]]:
         """One burst of 0x55: the skews (E_B - E_A, ticks) of its edges, by the level B went to."""
+        self.ask("u", BAUDS[self.bursts % len(BAUDS)])
+        self.bursts += 1
+        time.sleep(0.002)
+        self.host.drain(0)                               # edges of the UART's setup, if any
         self.ask("ut", "55" * BYTES)
         edges = 10 * BYTES
         self.host.wait_rx(0, edges, 2000)
