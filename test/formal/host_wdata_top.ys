@@ -11,6 +11,11 @@ read_verilog -sv ../../src/fifo.v ../../src/ticksplitter.v host_wdata_top.v
 ! rm spi_seen.v
 hierarchy -check
 proc
+# the multiplications of ticksplitter.v and fifo.v get names (from their source lines), so that
+# equiv_make pairs each gold product with its gate twin: their operands become proof obligations
+# and the products are not proved again by SAT (two copies of the placers' f * G took hours).
+# ts_sm.v's are left out: one indexes with the host's write data, different in top_gate by design
+rename -src *ticksplitter*/t:$mul *fifo*/t:$mul
 flatten
 memory
 opt_clean

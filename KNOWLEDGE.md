@@ -72,6 +72,12 @@ fact names where it was measured; the commits are in this repository's history.
   `src/signoff.sdc`; 50 MHz in every corner came from a 2-clock multicycle path on the 16 flops
   behind the host's write data, proven by Yosys equivalence (test/formal/host_wdata_top.ys,
   about 6 min). Slow corner +0.115 ns at 20 ns on the v3 layout.
+- Ticksplitter's placers made that proof run for hours (2026-11-26): `equiv_simple` proved each
+  bit of the select by SAT through two copies of `f * G`, both operands registers, and SAT is bad
+  at multiplier miters. `equiv_make` pairs cells by name, then only their operands need a proof,
+  but it skips `$` names: `rename -src` on the `$mul` cells before `flatten` (not ts_sm.v's, one
+  indexes with the host's data) brought it back to 6 min. A mutant that samples the data every
+  clock still fails it.
 - `SYNTH_STRATEGY` DELAY 2 and DELAY 0 were worse (bigger, congested, hold violations): AREA 2.
 - `SYNTH_ARITH_TREE: false`: Yosys 0.66 (LibreLane 3.1.0.dev3) miscompiles `f[16*tail +: 16] <= d`
   (writes at offset `tail`); the gate-level cocotb test caught it in fifo.v. Fixed upstream by
