@@ -111,8 +111,8 @@ def bridge():
         (3, "GND", "GND", "J5 or J6", "#111827", None),
         (4, "SCLK", "73", "J6", "#d97706", True),
         (5, "MOSI", "74", "J6", "#2563eb", True),
-        (6, "MISO", "75", "J5", "#16a34a", False),
-        (7, "CS_N", "76", "J6", "#9333ea", True),
+        (6, "MISO", "75", "J6", "#16a34a", False),
+        (7, "CS_N", "76", "J5", "#9333ea", True),
         (9, "HOST_IRQ", "86", "J5", "#0891b2", False),
     ]
     d = Drawing(900, 740, "Pico to Tang Nano 20K",

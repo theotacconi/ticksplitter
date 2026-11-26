@@ -41,8 +41,8 @@ Step by step, with drawings: [fpga/tang_nano_20k/WIRING.md](../fpga/tang_nano_20
 |---|---|---|---|---|
 | SCLK | GP2 | 4 | 73 | J6 |
 | MOSI | GP3 | 5 | 74 | J6 |
-| MISO | GP4 | 6 | 75 | J5 |
-| CS_N | GP5 | 7 | 76 | J6 |
+| MISO | GP4 | 6 | 75 | J6 |
+| CS_N | GP5 | 7 | 76 | J5 |
 | HOST_IRQ | GP6 | 9 | 86 | J5 |
 | GND | GND | 3 or 8 | GND | J5 / J6 |
 

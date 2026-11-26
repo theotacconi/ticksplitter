@@ -34,8 +34,8 @@ between them, only the signals and ground.
 |---|---|---|---|---|---|
 | SCLK, the clock | 4 | GP2 | 73 | J6 | Pico → Tang |
 | MOSI, data to the chip | 5 | GP3 | 74 | J6 | Pico → Tang |
-| MISO, data from the chip | 6 | GP4 | 75 | J5 | Tang → Pico |
-| CS_N, chip select | 7 | GP5 | 76 | J6 | Pico → Tang |
+| MISO, data from the chip | 6 | GP4 | 75 | J6 | Tang → Pico |
+| CS_N, chip select | 7 | GP5 | 76 | J5 | Pico → Tang |
 | HOST_IRQ, the chip asks for attention | 9 | GP6 | 86 | J5 | Tang → Pico |
 | GND | 3 (or 8, 38) | GND | any GND | J5 or J6 | — |
 
