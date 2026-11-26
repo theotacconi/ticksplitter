@@ -323,5 +323,7 @@ class Bench:
         return list(self._pin_ticks[pin])
 
     def errors(self) -> list[str]:
-        """Contention and every device's protocol errors."""
-        return self.contention + [f"{type(d).__name__}: {e}" for d in self.devices for e in d.errors]
+        """Contention, a timed action issued too late on any SM, and every device's protocol
+        errors."""
+        late = [f"SM {i}: a timed action issued too late" for i, sm in enumerate(self.chip.sms) if sm.late]
+        return self.contention + late + [f"{type(d).__name__}: {e}" for d in self.devices for e in d.errors]
