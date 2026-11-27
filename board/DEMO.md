@@ -1,5 +1,7 @@
 # The demo, explained
 
+The video: [youtu.be/UU71XmxPEPQ](https://youtu.be/UU71XmxPEPQ) (3 min 37 s).
+
 Ticksplitter is a small programmable engine for signals: it reads them, writes them and
 measures them, and it does all three in **ticks of 1/256 of its clock**. Its programs don't
 say "wait 3 clock cycles", they say "put this edge at that instant", down to the tick.
