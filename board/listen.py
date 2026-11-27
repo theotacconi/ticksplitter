@@ -3,7 +3,7 @@
 format in a logic analyzer's recording (a sigrok session file, as PulseView saves it), writes
 a Ticksplitter receiver for it, and this loads it on state machine 0 and prints what it receives.
 
-    python3 board/listen.py remote.sr --channel D0 --pin 0          # the Pico on /dev/ttyACM0
+    python3 board/listen.py remote.sr --channel D1 --pin 1          # the Pico on /dev/ttyACM0
     python3 board/listen.py bus.sr --channel D2 --pin 3 --kind frames
     python3 board/listen.py lin.sr --channel D0 --kind async        # LIN, DMX: with breaks
     python3 board/listen.py spi.sr --channel D1 --clock-channel D0 --pin 2   # clock on pin 3

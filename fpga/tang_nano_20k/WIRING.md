@@ -1,12 +1,14 @@
 # Wiring the Tang Nano 20K
 
-How to connect the boards, step by step. Three groups of wires, each optional except the
+How to connect the boards, step by step. Four groups of wires, each optional except the
 first:
 
 1. [The bridge](#1-the-bridge-pico-to-tang-nano): the Raspberry Pi Pico talks to the chip
    on the FPGA. Always needed.
 2. [The logic analyzer](#2-the-logic-analyzer): records the chip's pins.
 3. [The demo parts](#3-the-demo-parts): an infrared receiver and a ring of WS2812 LEDs.
+4. [The timing demos](#4-the-timing-demos): two wires between the Pico and the chip, whose
+   edges the chip times.
 
 The drawings are made by `python3 fpga/tang_nano_20k/wiring.py`.
 
@@ -64,7 +66,7 @@ the pin: the probe only listens.
 
 ## 3. The demo parts
 
-The infrared receiver on pio 0, the LED ring on pio 1. Both take power from the Pico, which
+The LED ring on pio 0, the infrared receiver on pio 1. Both take power from the Pico, which
 has a 3.3 V output and the USB's 5 V. The bridge stays wired as in step 1.
 
 ![The demo parts](wiring_demo.svg)
@@ -75,10 +77,10 @@ has a 3.3 V output and the USB's 5 V. The bridge stays wired as in step 1.
 |---|---|
 | `−` | Pico pin 38, GND |
 | `+` | Pico pin 36, 3V3(OUT) |
-| `S`, the signal | Tang Nano pin 27, pio 0 |
+| `S`, the signal | Tang Nano pin 28, pio 1 |
 
 Power it from **3.3 V, never 5 V**: its signal comes out at its supply voltage, and 5 V on
-pin 27 would damage the FPGA. Its LED blinks when it receives a remote's key.
+pin 28 would damage the FPGA. Its LED blinks when it receives a remote's key.
 
 **WS2812 ring** (pads 5V, GND, DI, DO; DO stays free):
 
@@ -86,7 +88,7 @@ pin 27 would damage the FPGA. Its LED blinks when it receives a remote's key.
 |---|---|
 | 5V | Pico pin 40, VBUS (5 V from USB), through the 1N4007 diode |
 | GND | Pico pin 38, GND |
-| DI, data in | Tang Nano pin 28, pio 1, through the 330 Ω resistor |
+| DI, data in | Tang Nano pin 27, pio 0, through the 330 Ω resistor |
 
 - **The diode** has a stripe on one end: the stripe goes **towards the ring**. It lowers the
   ring's supply to about 4.3 V; at that voltage the LEDs read the FPGA's 3.3 V data reliably
@@ -98,6 +100,21 @@ pin 27 would damage the FPGA. Its LED blinks when it receives a remote's key.
 
 Wrong colours or flickering LEDs: a shorter DI wire, the ground shared, the diode's stripe.
 
+## 4. The timing demos
+
+Two wires, besides the bridge's: the chip drives one and times the other's edges.
+
+![The timing demos](wiring_timing.svg)
+
+| Wire | Tang Nano pin | Pico pin | Way | Used by |
+|---|---|---|---|---|
+| The edge | 29, pio 2 | 2, GP1 | Tang → Pico | `board/latency.py` |
+| The answer | 41, pio 5 | 11, GP8 | Pico → Tang | `board/latency.py`, `board/baud.py`, `board/cable.py` |
+
+`latency.py` has the Pico copy GP1 to GP8 and times each answer. `baud.py` times the Pico's
+UART on GP8. `cable.py` times GP8 twice, on pio 5 and through a cable on pio 4 (pin 31): its
+docstring has the cable's wiring.
+
 ## Checklist
 
 - [ ] Both USB cables unplugged while wiring.
@@ -106,5 +123,6 @@ Wrong colours or flickering LEDs: a shorter DI wire, the ground shared, the diod
 - [ ] Nothing at 5 V on a Tang Nano pin: the IR receiver on 3.3 V, the ring's 5 V only to
       the ring.
 - [ ] The diode's stripe towards the ring.
+- [ ] A breadboard's power rails can be split in the middle: bridge the halves you use.
 - [ ] The analyzer's GND on a GND pin.
 - [ ] `build.sh load`, LED 5 blinking, then `bringup.py` all `ok`.

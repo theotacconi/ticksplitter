@@ -1,5 +1,6 @@
-"""Builds the wiring drawings of WIRING.md: wiring_bridge.svg (the Pico to the Tang Nano 20K)
-and wiring_demo.svg (the IR receiver and the WS2812 ring).
+"""Builds the wiring drawings of WIRING.md: wiring_bridge.svg (the Pico to the Tang Nano 20K),
+wiring_demo.svg (the IR receiver and the WS2812 ring) and wiring_timing.svg (the wires the
+timing demos measure).
 
     python3 fpga/tang_nano_20k/wiring.py
 
@@ -105,20 +106,10 @@ def pico(d: Drawing, x: int, y: int, used: dict[int, str]) -> dict[int, tuple[in
     return at
 
 
-def bridge():
-    """The five SPI wires and ground between the Pico and the Tang Nano."""
-    wires = [  # Pico pin, signal, FPGA pin, header, colour, towards the Tang Nano
-        (3, "GND", "GND", "J5 or J6", "#111827", None),
-        (4, "SCLK", "73", "J6", "#d97706", True),
-        (5, "MOSI", "74", "J6", "#2563eb", True),
-        (6, "MISO", "75", "J6", "#16a34a", False),
-        (7, "CS_N", "76", "J5", "#9333ea", True),
-        (9, "HOST_IRQ", "86", "J5", "#0891b2", False),
-    ]
-    d = Drawing(900, 740, "Pico to Tang Nano 20K",
-                "Six jumper wires: GP2 pin 4 to FPGA pin 73 (SCLK), GP3 pin 5 to 74 (MOSI), "
-                "GP4 pin 6 to 75 (MISO), GP5 pin 7 to 76 (CS_N), GP6 pin 9 to 86 (HOST_IRQ), "
-                "GND pin 3 to a GND pin of the Tang Nano.")
+def pico_to_tang(name, title, desc, wires, notes):
+    """The Pico on the right, the Tang Nano on the left, `wires` straight across: (Pico pin,
+    signal, FPGA pin, header, colour, towards the Tang Nano or None)."""
+    d = Drawing(900, 740, title, desc)
     at = pico(d, 600, 50, {w[0]: w[4] for w in wires})
     tx, tw = 60, 250
     d.add(f'<rect x="{tx}" y="50" width="{tw}" height="{PICO_H}" rx="10" '
@@ -135,16 +126,41 @@ def bridge():
         if out is not None:
             d.arrow(mid + (52 if out else -52), cy, color, out)
     y = 50 + 70 + 10 * ROW
-    for i, s in enumerate(["The pins of the chip, pio 0-7:",
-                           "27 28 29 30 31  on J6",
-                           "41 42 48  on J5",
-                           "",
-                           "Leave the LCD connector",
-                           "empty: it shares them."]):
+    for i, s in enumerate(notes):
         d.text(tx + 20, y + i * 20, s, "note")
     d.text(450, 740 - 14, "Arrows: the way the signal goes. Both boards take power from their "
            "own USB cable.", "note", "middle")
-    d.save("wiring_bridge.svg")
+    d.save(name)
+
+
+def bridge():
+    """The five SPI wires and ground between the Pico and the Tang Nano."""
+    pico_to_tang(
+        "wiring_bridge.svg", "Pico to Tang Nano 20K",
+        "Six jumper wires: GP2 pin 4 to FPGA pin 73 (SCLK), GP3 pin 5 to 74 (MOSI), "
+        "GP4 pin 6 to 75 (MISO), GP5 pin 7 to 76 (CS_N), GP6 pin 9 to 86 (HOST_IRQ), "
+        "GND pin 3 to a GND pin of the Tang Nano.",
+        [(3, "GND", "GND", "J5 or J6", "#111827", None),
+         (4, "SCLK", "73", "J6", "#d97706", True),
+         (5, "MOSI", "74", "J6", "#2563eb", True),
+         (6, "MISO", "75", "J6", "#16a34a", False),
+         (7, "CS_N", "76", "J5", "#9333ea", True),
+         (9, "HOST_IRQ", "86", "J5", "#0891b2", False)],
+        ["The pins of the chip, pio 0-7:", "27 28 29 30 31  on J6", "41 42 48  on J5", "",
+         "Leave the LCD connector", "empty: it shares them."])
+
+
+def timing():
+    """The two wires of the timing demos, beside the bridge's."""
+    pico_to_tang(
+        "wiring_timing.svg", "The timing demos",
+        "Two jumper wires besides the bridge: FPGA pin 29 (pio 2) to GP1, Pico pin 2; GP8, "
+        "Pico pin 11, to FPGA pin 41 (pio 5).",
+        [(2, "the edge, pio 2", "29", "J6", "#db2777", False),
+         (11, "the answer, pio 5", "41", "J5", "#0d9488", True)],
+        ["pio 2 to GP1, then GP8 to pio 5:", "latency.py (the Pico copies", "GP1 to GP8).", "",
+         "GP8 to pio 5 alone:", "baud.py and cable.py.", "",
+         "Ground: the bridge's wire."])
 
 
 def diode(d: Drawing, x: int, y: int, color: str):
@@ -169,7 +185,7 @@ def demo():
                 "The Pico's VBUS (pin 40) through a 1N4007, stripe towards the ring, to the "
                 "ring's 5V; the Pico's GND (pin 38) to the ring's GND and the IR receiver's "
                 "minus; the Pico's 3V3(OUT) (pin 36) to the IR receiver's plus; the receiver's "
-                "S to FPGA pin 27 (pio 0); FPGA pin 28 (pio 1) through 330 ohm to the ring's DI.")
+                "S to FPGA pin 28 (pio 1); FPGA pin 27 (pio 0) through 330 ohm to the ring's DI.")
     at = pico(d, 40, 50, {40: red, 38: black, 36: amber})
     px = at[40][0]
     vbus, gnd, v33 = at[40][1], at[38][1], at[36][1]
@@ -213,16 +229,16 @@ def demo():
     resistor(d, 740, di)
     d.text(740, di - 16, "330 Ω", "term", "middle")
     d.dot(tx, di, green)
-    d.text(tx + 14, di + 4, "28  pio 1", "term")
+    d.text(tx + 14, di + 4, "27  pio 0", "term")
     d.line([(ix + iw, sig), (tx, sig)], blue)
     d.dot(tx, sig, blue)
-    d.text(tx + 14, sig + 4, "27  pio 0", "term")
+    d.text(tx + 14, sig + 4, "28  pio 1", "term")
     d.arrow(740, sig, blue, False)
     d.text(tx + 16, iy + ih - 34, "GND: the bridge's", "note")
     d.text(tx + 16, iy + ih - 16, "ground wire", "note")
 
     notes = ["The bridge stays wired as in wiring_bridge.svg: one ground for every board.",
-             "Logic analyzer: D0 on pin 27 (the IR line), D1 on pin 28, its GND on any GND."]
+             "Logic analyzer: D1 on pin 28 (the IR line), its GND on any GND."]
     for i, s in enumerate(notes):
         d.text(470, 540 + i * 22, s, "note")
     d.save("wiring_demo.svg")
@@ -231,3 +247,4 @@ def demo():
 if __name__ == "__main__":
     bridge()
     demo()
+    timing()

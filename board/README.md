@@ -146,7 +146,8 @@ SM 0 and prints every frame it receives:
    the line corrupted in the recording is spared: the CRC is learned from the others.
 2. Connect the line to a `pio` pin of the board (and the analyzer's ground to the board's).
 3. Run listen.py with the recording's channel and the board's pin:
-   `python3 board/listen.py remote.sr --channel D0 --pin 0 --lsb`.
+   `python3 board/listen.py remote.sr --channel D1 --pin 1 --lsb` (the IR receiver of
+   [WIRING.md](../fpga/tang_nano_20k/WIRING.md) is on pio 1).
 
 A NEC remote's recording, sampled at 1 MHz and played here on the model (`--model
 --clock-hz 1e6`, which a board does not need), prints:

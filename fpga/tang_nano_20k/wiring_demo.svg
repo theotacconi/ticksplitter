@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720" width="1000" height="720" role="img" aria-labelledby="t d">
 <title id="t">The demo parts</title>
-<desc id="d">The Pico&#x27;s VBUS (pin 40) through a 1N4007, stripe towards the ring, to the ring&#x27;s 5V; the Pico&#x27;s GND (pin 38) to the ring&#x27;s GND and the IR receiver&#x27;s minus; the Pico&#x27;s 3V3(OUT) (pin 36) to the IR receiver&#x27;s plus; the receiver&#x27;s S to FPGA pin 27 (pio 0); FPGA pin 28 (pio 1) through 330 ohm to the ring&#x27;s DI.</desc>
+<desc id="d">The Pico&#x27;s VBUS (pin 40) through a 1N4007, stripe towards the ring, to the ring&#x27;s 5V; the Pico&#x27;s GND (pin 38) to the ring&#x27;s GND and the IR receiver&#x27;s minus; the Pico&#x27;s 3V3(OUT) (pin 36) to the IR receiver&#x27;s plus; the receiver&#x27;s S to FPGA pin 28 (pio 1); FPGA pin 27 (pio 0) through 330 ohm to the ring&#x27;s DI.</desc>
 <style>
 .bg { fill: #ffffff; }
 text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2933; }
@@ -180,13 +180,13 @@ text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Ar
 <rect x="742" y="171" width="4" height="18" fill="#8d6e2f"/>
 <text x="740" y="164" class="term" text-anchor="middle">330 Ω</text>
 <circle cx="800" cy="180" r="4.5" fill="#16a34a"/>
-<text x="814" y="184" class="term" text-anchor="start">28  pio 1</text>
+<text x="814" y="184" class="term" text-anchor="start">27  pio 0</text>
 <polyline points="680,395 800,395" fill="none" stroke="#2563eb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="800" cy="395" r="4.5" fill="#2563eb"/>
-<text x="814" y="399" class="term" text-anchor="start">27  pio 0</text>
+<text x="814" y="399" class="term" text-anchor="start">28  pio 1</text>
 <polygon points="747,395 734,389 734,401" fill="#2563eb"/>
 <text x="816" y="436" class="note" text-anchor="start">GND: the bridge&#x27;s</text>
 <text x="816" y="454" class="note" text-anchor="start">ground wire</text>
 <text x="470" y="540" class="note" text-anchor="start">The bridge stays wired as in wiring_bridge.svg: one ground for every board.</text>
-<text x="470" y="562" class="note" text-anchor="start">Logic analyzer: D0 on pin 27 (the IR line), D1 on pin 28, its GND on any GND.</text>
+<text x="470" y="562" class="note" text-anchor="start">Logic analyzer: D1 on pin 28 (the IR line), its GND on any GND.</text>
 </svg>
