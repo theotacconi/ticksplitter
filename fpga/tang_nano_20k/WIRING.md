@@ -1,6 +1,6 @@
 # Wiring the Tang Nano 20K
 
-How to connect the boards, step by step. Four groups of wires, each optional except the
+How to connect the boards, step by step. Five groups of wires, each optional except the
 first:
 
 1. [The bridge](#1-the-bridge-pico-to-tang-nano): the Raspberry Pi Pico talks to the chip
@@ -9,6 +9,10 @@ first:
 3. [The demo parts](#3-the-demo-parts): an infrared receiver and a ring of WS2812 LEDs.
 4. [The timing demos](#4-the-timing-demos): two wires between the Pico and the chip, whose
    edges the chip times.
+5. [A cable](#5-a-cable): a coaxial cable whose delay the chip measures.
+
+Every wire of the demo video ([board/DEMO.md](../../board/DEMO.md)) is in
+[one table](#every-wire-of-the-demo) at the end.
 
 The drawings are made by `python3 fpga/tang_nano_20k/wiring.py`.
 
@@ -113,8 +117,66 @@ Two wires, besides the bridge's: the chip drives one and times the other's edges
 
 `latency.py` has the Pico copy GP1 to GP8 and times each answer. `margin.py` sends UART bytes
 to GP1, UART0's receive pin, at bauds a little off. `baud.py` times the Pico's
-UART on GP8. `cable.py` times GP8 twice, on pio 5 and through a cable on pio 4 (pin 31): its
-docstring has the cable's wiring.
+UART on GP8. `cable.py` times GP8 twice, on pio 5 and through a cable on pio 4 (pin 31).
+
+## 5. A cable
+
+GP8 goes to a breadboard row, A. From A a short wire goes to pin 41 (pio 5), and two 100 Ω
+resistors side by side go to a second row, B. B feeds the cable; the cable's far end goes to
+pin 31 (pio 4) and nothing else. The chip sees each edge twice: on pin 41 at once, on pin 31
+after the cable.
+
+![A cable](wiring_cable.svg)
+
+| From | To | What |
+|---|---|---|
+| Pico pin 11, GP8 | row A | the edge |
+| row A | Tang Nano pin 41, pio 5 | a short wire: the edge as it leaves |
+| row A | row B | two 100 Ω resistors side by side: 50 Ω |
+| row B | the cable's centre conductor, near end | the edge into the cable |
+| the cable's centre conductor, far end | Tang Nano pin 31, pio 4 | the edge after the cable |
+| the cable's shield, both ends | GND | |
+
+- **The resistors** match the cable: a coaxial cable such as RG58 is 50 Ω, and two 100 Ω side
+  by side make 50 Ω. Without them the edge bounces back and forth along the cable (it rings),
+  and the chip sees extra edges. A twisted pair takes 100 Ω, one resistor.
+- **The far end stays open**: only pin 31 on it. The edge reflects there, comes back, and the
+  resistor absorbs it.
+- **The zero**: before the first measurement, put a short wire from row B to pin 31 in the
+  cable's place and run `python3 board/cable.py zero`. It measures what the two pins' own
+  paths differ by; every delay after it is past this zero.
+- **Soldering**: the cable's centre conductor and its shield each to a jumper with a male pin,
+  at both ends; tape or heat shrink over the joints so the shield cannot touch the centre.
+
+## Every wire of the demo
+
+The bridge, the demo parts, the timing wires and the cable, as in the demo video. Ground is one
+net: every GND below may be any GND pin of the Pico or the Tang Nano, or a breadboard's ground
+rail joined to them.
+
+| From | Through | To | Group |
+|---|---|---|---|
+| Pico pin 4, GP2 | | Tang Nano 73 (J6) | bridge: SCLK |
+| Pico pin 5, GP3 | | Tang Nano 74 (J6) | bridge: MOSI |
+| Tang Nano 75 (J6) | | Pico pin 6, GP4 | bridge: MISO |
+| Pico pin 7, GP5 | | Tang Nano 76 (J5) | bridge: CS_N |
+| Tang Nano 86 (J5) | | Pico pin 9, GP6 | bridge: HOST_IRQ |
+| Pico pin 3, GND | | Tang Nano GND | bridge: ground |
+| Pico pin 36, 3V3(OUT) | | IR receiver `+` | IR receiver: 3.3 V, never 5 V |
+| Pico pin 38, GND | | IR receiver `−` | IR receiver |
+| IR receiver `S` | | Tang Nano 28 (J6), pio 1 | IR receiver: the line |
+| Pico pin 40, VBUS | 1N4007, stripe towards the ring | ring 5V | ring |
+| Pico pin 38, GND | | ring GND | ring |
+| Tang Nano 27 (J6), pio 0 | 330 Ω | ring DI | ring: the data |
+| Tang Nano 29 (J6), pio 2 | | Pico pin 2, GP1 | latency, margin |
+| Pico pin 11, GP8 | | row A | latency, cable |
+| row A | | Tang Nano 41 (J5), pio 5 | latency, cable: channel A |
+| row A | 2 × 100 Ω side by side | row B | cable |
+| row B | the cable, 3.89 m of RG58 | Tang Nano 31 (J6), pio 4 | cable: channel B |
+| the cable's shield, both ends | | GND | cable |
+
+Without the cable, latency and margin need only the bridge and the two timing wires; the remote
+needs only the bridge and the demo parts.
 
 ## Checklist
 
@@ -126,4 +188,5 @@ docstring has the cable's wiring.
 - [ ] The diode's stripe towards the ring.
 - [ ] A breadboard's power rails can be split in the middle: bridge the halves you use.
 - [ ] The analyzer's GND on a GND pin.
+- [ ] The cable through 50 Ω, its far end only on pin 31, its shield on GND at both ends.
 - [ ] `build.sh load`, LED 5 blinking, then `bringup.py` all `ok`.

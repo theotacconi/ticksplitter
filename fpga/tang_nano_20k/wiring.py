@@ -1,6 +1,6 @@
 """Builds the wiring drawings of WIRING.md: wiring_bridge.svg (the Pico to the Tang Nano 20K),
-wiring_demo.svg (the IR receiver and the WS2812 ring) and wiring_timing.svg (the wires the
-timing demos measure).
+wiring_demo.svg (the IR receiver and the WS2812 ring), wiring_timing.svg (the wires the
+timing demos measure) and wiring_cable.svg (a cable, measured by board/cable.py).
 
     python3 fpga/tang_nano_20k/wiring.py
 
@@ -245,7 +245,78 @@ def demo():
     d.save("wiring_demo.svg")
 
 
+def cable():
+    """board/cable.py: GP8 to pin 41 by a short wire and to pin 31 through the cable, driven
+    through a resistor of its impedance; the wire of the latency and margin demos beside."""
+    pink, teal, black, grey = "#db2777", "#0d9488", "#111827", "#616e7c"
+    d = Drawing(1000, 700, "A cable, measured by the chip",
+                "GP8 (Pico pin 11) to a breadboard row, A. From A a short wire to FPGA pin 41 "
+                "(pio 5), and two 100 ohm resistors in parallel (50 ohm) to a second row, B. B to "
+                "the coaxial cable's centre conductor; its far end's centre to FPGA pin 31 (pio 4). "
+                "The shield to GND at both ends. FPGA pin 29 (pio 2) to GP1 (Pico pin 2), for the "
+                "latency and margin demos.")
+    at = pico(d, 740, 50, {2: pink, 11: teal, 13: black})
+    px = at[11][0]
+    y29, yg, ygnd = at[2][1], at[11][1], at[13][1]
+    yc = yg + 130                                        # the cable
+    tx, tw = 40, 200
+    d.add(f'<rect x="{tx}" y="50" width="{tw}" height="{yc + 70 - 50}" rx="10" class="tang"/>')
+    d.text(tx + 16, 84, "Tang Nano 20K", "title")
+    d.text(tx + 16, 104, "FPGA pin, chip pin", "sub")
+
+    def term(y, label, color):
+        d.dot(tx + tw, y, color)
+        d.text(tx + tw - 14, y + 4, label, "term", "end")
+
+    # latency and margin: pin 29 to GP1
+    d.line([(tx + tw, y29), (px, y29)], pink)
+    term(y29, "29  pio 2", pink)
+    d.text(480, y29 - 8, "latency, margin: the chip's edge to GP1", "wire", "middle", pink)
+    d.arrow(640, y29, pink, False)
+
+    # GP8 to row A; A to pin 41 by a short wire
+    ax = 600
+    d.line([(px, yg), (tx + tw, yg)], teal)
+    d.dot(ax, yg, teal, 6)
+    d.text(ax + 12, yg - 10, "row A", "term")
+    term(yg, "41  pio 5", teal)
+    d.text(400, yg - 8, "short wire: channel A", "wire", "middle", teal)
+    d.arrow(680, yg, teal, True)
+
+    # A through 50 ohm to row B, B along the cable to pin 31
+    bx, cx0, cx1 = 470, 430, tx + tw + 40
+    d.line([(ax, yg), (ax, yc), (bx, yc)], teal)
+    resistor(d, 535, yc)
+    d.text(535, yc - 18, "2 × 100 Ω", "term", "middle")
+    d.text(535, yc + 30, "side by side: 50 Ω", "note", "middle")
+    d.dot(bx, yc, teal, 6)
+    d.text(bx, yc - 14, "row B", "term", "middle")
+    d.line([(bx, yc), (cx0, yc)], teal)
+    d.line([(cx0, yc), (cx1, yc)], grey, 16)             # the shield
+    d.line([(cx0, yc), (cx1, yc)], teal, 3)              # the centre conductor
+    d.text((cx0 + cx1) / 2, yc + 34, "coaxial cable, RG58, 3.89 m", "term", "middle")
+    d.line([(cx1, yc), (tx + tw, yc)], teal)
+    term(yc, "31  pio 4", teal)
+    d.text((cx0 + cx1) / 2, yc + 54, "far end open: only pin 31", "note", "middle")
+
+    # the shield to ground at both ends
+    d.line([(px, ygnd), (cx1 - 10, ygnd)], black)
+    for x in (cx0 - 6, cx1 + 6):
+        d.line([(x, ygnd), (x, yc - 8)], black)
+        d.dot(x, ygnd, black)
+    d.text(680, ygnd - 8, "GND", "wire", "middle", black)
+    d.text((cx0 + cx1) / 2, ygnd - 8, "shield to GND at both ends", "note", "middle")
+
+    notes = ["The zero (cable.py zero): a short wire in the cable's place, from row B to pin 31.",
+             "Two 100 Ω side by side make the cable's 50 Ω: no ringing on the line.",
+             "The bridge stays wired as in wiring_bridge.svg."]
+    for i, s in enumerate(notes):
+        d.text(tx, yc + 110 + i * 22, s, "note")
+    d.save("wiring_cable.svg")
+
+
 if __name__ == "__main__":
     bridge()
     demo()
     timing()
+    cable()
