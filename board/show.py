@@ -13,7 +13,8 @@ The page (board/show.html) picks the demo; this runs it on the board and sends w
   or without its input synchronizer.
 - margin: the bauds the Pico's UART reads (board/margin.py), swept once.
 - remote: the IR receiver's keys (programs/nec/nec_rx.asm on pio 1) drive the WS2812 ring
-  (programs/ws2812/ws2812.asm on pio 0, the other state machine).
+  (programs/ws2812/ws2812.asm on pio 0). The chip has one state machine: it listens, and after
+  each key the ring's program takes it for half a millisecond, then the receiver again.
 
 Only one demo holds the board at a time; between demos the Pico's pins are inputs again.
 Nothing is written.
@@ -109,10 +110,10 @@ def run_margin(args, stop, send, baud=921_600, span=7.0, step=0.25):
 
 
 class Ring:
-    """The WS2812 ring on state machine 1: a colour, a count of LEDs lit, a turn."""
+    """The WS2812 ring: a colour, a count of LEDs lit, a turn; `light` sends its 16-bit words."""
 
-    def __init__(self, host: Host) -> None:
-        self.host, self.hue, self.count, self.turn, self.level = host, 0.0, LEDS, 0, 1.0
+    def __init__(self, light) -> None:
+        self.light, self.hue, self.count, self.turn, self.level = light, 0.0, LEDS, 0, 1.0
 
     def colours(self) -> list[tuple[int, int, int]]:
         on = colorsys.hsv_to_rgb(self.hue % 1, 1, 1)
@@ -124,7 +125,7 @@ class Ring:
         rgb = self.colours()
         bits = "".join(f"{g:08b}{r:08b}{b:08b}" for r, g, b in rgb)
         bits += "0" * (-len(bits) % 16)
-        self.host.push(1, [int(bits[i:i + 16], 2) for i in range(0, len(bits), 16)])
+        self.light([int(bits[i:i + 16], 2) for i in range(0, len(bits), 16)])
         return rgb
 
     def key(self, name: str) -> None:
@@ -149,13 +150,24 @@ def run_remote(args, stop, send):
                  (".tick_a 0\n", ".tick_a 1\n")):              # the receiver on pio 1
         nec = nec.replace(a, b)
     ws = (ROOT / "programs/ws2812/ws2812.asm").read_text().replace(".unit 2", mhz + "\n.unit 2")
-    ring = Ring(host)
+    nec, ws = assemble(nec), assemble(ws)
+
+    def run(program):
+        host.write(0, CTRL, 0x10)                               # stop, reset: FIFOs emptied
+        host.load(0, program)
+        host.start(0b01)
+
+    def light(words):                                           # the ring's program, a moment
+        run(ws)
+        host.push(0, words)
+        while host.tx_level(0):
+            pass
+        time.sleep(0.001)                                       # the last word out, the latch
+        run(nec)
+
+    ring = Ring(light)
     try:
         board.port.ask("x")
-        host.write(0, CTRL, 0x30)
-        host.load(0, assemble(nec))
-        host.load(1, assemble(ws))
-        host.start(0b11)
         send({"ring": ring.show()})
         words = []
         while not stop.is_set():

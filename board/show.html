@@ -95,7 +95,7 @@ footer { margin-top: auto; color: var(--dim); font-size: 13px; }
     <div class="sub" id="r-sub">press a key</div>
     <canvas id="r-ring" height="260"></canvas>
     <div id="keys"></div>
-    <div class="note">One state machine receives the NEC frames on pio 1; the other drives the ring on pio 0. Digits light that many LEDs, arrows turn and dim them, * and # change the colour.</div>
+    <div class="note">The chip's one state machine receives the NEC frames on pio 1; after each key the ring's program takes it for half a millisecond to drive the ring on pio 0. Digits light that many LEDs, arrows turn and dim them, * and # change the colour.</div>
   </section>
 
   <div id="error"></div>
