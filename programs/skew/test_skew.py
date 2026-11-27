@@ -3,6 +3,9 @@
 E_B - E_A + 255 ticks, within a tick: the model, like the chip, reads each edge in taps of
 its delay line and converts them to ticks.
 
+raw.asm on the model, in raw mode: the same edges as codes, converted by the host (raw_skew)
+with the model's reference line, within a tick of their delay.
+
 echo.asm on the model: a device copies pin 2 to pin 5 after a delay, a different one for rising
 and falling edges; every edge gives its delay, within a tick."""
 
@@ -13,7 +16,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
+sys.path.insert(0, str(HERE.parents[1] / "sim" / "model"))
 from bench import Bench, Device, EdgeScript              # noqa: E402
+from chip import REF_RISE, REF_FALL, TICK_CFG            # noqa: E402
+from host import raw_skew                                # noqa: E402
 
 A, B = 5, 4
 
@@ -73,6 +79,33 @@ class Echo(unittest.TestCase):
                 got = bench.received[0][:20]
                 want = [rise, fall] * 10
                 self.assertLessEqual(max(abs(g - w) for g, w in zip(got, want)), 1, got)
+
+
+class Raw(unittest.TestCase):
+    def test_codes(self):
+        rnd = random.Random(32)
+        for delay in (0, 1, 140, 300, *(rnd.randrange(0, 301) for _ in range(5))):
+            with self.subTest(delay=delay):
+                bench = Bench(n_sm=1, pullups=1 << A | 1 << B)
+                bench.write(0, TICK_CFG, bench.chip.reg_read(0, TICK_CFG) | 1)
+                bench.load(0, (HERE / "raw.asm").read_text())
+                t, level, steps, want = 4000 * 256, 1, [(0, {A: 1, B: 1})], []
+                for _ in range(24):
+                    t += rnd.randrange(12 * 256, 60 * 256) + rnd.randrange(256)   # any phase
+                    level ^= 1
+                    steps += [(t, {A: level}), (t + delay, {B: level})]
+                    want.append(level)
+                bench.add(EdgeScript(steps))
+                bench.start(1)
+                bench.run(t // 256 + 200)
+                self.assertEqual(bench.errors(), [])
+                got = bench.received[0]
+                self.assertEqual([w >> 15 for w in got[::2]], want)
+                self.assertEqual([w >> 15 for w in got[1::2]], want)
+                refs = {1: bench.chip.reg_read(0, REF_RISE), 0: bench.chip.reg_read(0, REF_FALL)}
+                for a, b in zip(got[::2], got[1::2]):
+                    skew = raw_skew(a & 0x1FF, b & 0x1FF, refs[a >> 15], delay + 40)
+                    self.assertLessEqual(abs(skew - delay), 1, (hex(a), hex(b)))
 
 
 if __name__ == "__main__":

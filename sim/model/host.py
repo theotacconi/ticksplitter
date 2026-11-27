@@ -105,3 +105,21 @@ class Host:
 
     def clear_flags(self, n: int) -> None:
         self.write(n, IRQ, 0x00FF)
+
+
+def raw_offset(code: int, ref: int) -> int:
+    """A raw mode code {bank, k} as the chip converts it (ISA.md, Timed inputs): the ticks the
+    edge came before its bank closed, from the reference `ref` of its level (REF_RISE for a
+    rising edge, REF_FALL for a falling one, Q8.8 taps a half clock). Bank 1 closes 128 ticks
+    after bank 0, so the edge's instant is (close of its bank) - offset."""
+    r = min((1 << 26) // (ref + 384), 4095)
+    return min(((2 * (code & 0xFF) + 3) * r + (1 << 11)) >> 12, 128)
+
+
+def raw_skew(a: int, b: int, ref: int, guess: float) -> int:
+    """E_B - E_A in ticks from two raw codes of one level (raw_offset), the whole half clocks
+    between them chosen nearest `guess`: the codes keep only the instants within a clock."""
+    p = (b >> 8 ^ a >> 8) & 1                            # an odd count of half clocks between
+    fine = raw_offset(a, ref) - raw_offset(b, ref)
+    m = 2 * round((guess - fine - 128 * p) / 256) + p
+    return 128 * m + fine
