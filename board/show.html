@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticksplitter live</title>
+<style>
+:root {
+  --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3; --dim: #8b949e;
+  --accent: #f0b429; --good: #3fb950; --bad: #f85149; --blue: #58a6ff; --violet: #bc8cff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+body { display: grid; grid-template-columns: 1fr 640px; height: 100vh; overflow: hidden; }
+#cam { position: relative; background: #000; overflow: hidden; }
+#cam video { width: 100%; height: 100%; object-fit: contain; transition: transform .3s; }
+#cam.flip video { transform: rotate(180deg); }
+#cam .hint { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
+#panel { display: flex; flex-direction: column; padding: 28px 32px; gap: 18px; border-left: 1px solid var(--line);
+  background: var(--panel); overflow: hidden; }
+header h1 { margin: 0; font-size: 26px; letter-spacing: .2px; }
+header p { margin: 2px 0 0; color: var(--dim); font-size: 15px; }
+nav { display: flex; gap: 8px; flex-wrap: wrap; }
+button { font: inherit; font-size: 14px; color: var(--text); background: transparent; border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+button:hover { border-color: var(--dim); }
+button.on { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+body.clean nav, body.clean .controls { visibility: hidden; }
+.view { display: none; flex-direction: column; gap: 14px; min-height: 0; }
+.view.on { display: flex; }
+.view h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.big { font-size: 92px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -2px; }
+.big.mid { font-size: 64px; letter-spacing: -1px; }
+.big small { font-size: 40px; font-weight: 500; color: var(--dim); letter-spacing: 0; }
+.sub { color: var(--dim); font-size: 17px; min-height: 24px; }
+.sub b { color: var(--text); font-weight: 600; }
+.note { color: var(--dim); font-size: 14px; }
+canvas { width: 100%; display: block; }
+.label { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 4px; }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; }
+#error { color: var(--bad); font-size: 15px; min-height: 20px; }
+#keys { display: flex; gap: 8px; flex-wrap: wrap; min-height: 34px; }
+#keys span { border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; color: var(--dim); }
+footer { margin-top: auto; color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="cam"><video id="video" autoplay muted playsinline></video><div class="hint" id="camhint">waiting for the webcam…</div></div>
+<div id="panel">
+  <header>
+    <h1>Ticksplitter</h1>
+    <p>A protocol engine that times every edge to 1/256 of a clock, on a Tang Nano 20K</p>
+  </header>
+  <nav>
+    <button data-demo="cable">1 · Cable &amp; heat</button>
+    <button data-demo="latency">2 · Latency</button>
+    <button data-demo="margin">3 · Margin</button>
+    <button data-demo="remote">4 · Remote</button>
+    <button data-demo="stop">0 · Stop</button>
+  </nav>
+
+  <section class="view" id="v-cable">
+    <h2>The delay of a cable</h2>
+    <div class="big" id="c-ns">–<small> ns</small></div>
+    <div class="sub" id="c-sub"></div>
+    <div><div class="label">Delay, ns</div><canvas id="c-delay" height="150"></canvas></div>
+    <div><div class="label">Reference line: delay-line taps in one clock (a thermometer)</div><canvas id="c-taps" height="150"></canvas></div>
+    <div class="note">Warm the board: its delay lines slow down and fewer taps fit a clock. Every edge is read against them, so the cable's delay holds.</div>
+  </section>
+
+  <section class="view" id="v-latency">
+    <h2>How long the Pico takes to answer an edge</h2>
+    <div class="controls">
+      <button data-mhz="150">PIO 150 MHz</button><button data-mhz="75">75 MHz</button><button data-mhz="30">30 MHz</button>
+      <button id="bypass">synchronizer bypassed</button>
+    </div>
+    <div class="big" id="l-ns">–<small> ns</small></div>
+    <div class="sub" id="l-sub"></div>
+    <div><div class="label">Answers, 0.5 ns bins</div><canvas id="l-hist" height="300"></canvas></div>
+    <div class="note">The chip and the Pico run on separate clocks, so the edges land at every phase of the Pico's: the answers spread over one cycle of its state machine.</div>
+  </section>
+
+  <section class="view" id="v-margin">
+    <h2>How far off a UART can be before the Pico stops reading</h2>
+    <div class="big mid" id="m-big">–</div>
+    <div class="sub" id="m-sub"></div>
+    <div><div class="label">Wrong bytes, by how far the chip's baud is off</div><canvas id="m-plot" height="320"></canvas></div>
+    <div class="note">The chip sends bytes at bauds a little off, in steps of 2 ticks, and counts the ones the Pico gets wrong.</div>
+  </section>
+
+  <section class="view" id="v-remote">
+    <h2>An infrared remote, received by the chip</h2>
+    <div class="big" id="r-key">–</div>
+    <div class="sub" id="r-sub">press a key</div>
+    <canvas id="r-ring" height="260"></canvas>
+    <div id="keys"></div>
+    <div class="note">One state machine receives the NEC frames on pio 1; the other drives the ring on pio 0. Digits light that many LEDs, arrows turn and dim them, * and # change the colour.</div>
+  </section>
+
+  <div id="error"></div>
+  <footer>keys: 1–4 demos · 0 stop · r turn the camera · h hide the buttons</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const fmt = (x, d = 2) => x.toFixed(d);
+let state = {};
+
+function store(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
+function recall(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+
+// ---- webcam: the C920 if there is one
+async function camera() {
+  try {
+    let stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const c920 = cams.find(d => /C920/i.test(d.label));
+    if (c920) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: c920.deviceId },
+        width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    }
+    $("video").srcObject = stream;
+    $("camhint").remove();
+  } catch (e) { $("camhint").textContent = "no webcam: " + e.message; }
+}
+if (recall("flip") === "1") $("cam").classList.add("flip");
+
+// ---- canvas helpers
+function ctx2d(canvas) {
+  if (!canvas.dataset.h) canvas.dataset.h = canvas.height;
+  const r = window.devicePixelRatio || 1, w = canvas.clientWidth, h = +canvas.dataset.h;
+  canvas.width = w * r; canvas.height = h * r; canvas.style.height = h + "px";
+  const c = canvas.getContext("2d"); c.scale(r, r); c.clearRect(0, 0, w, h);
+  c.font = "12px -apple-system, Segoe UI, sans-serif";
+  return [c, w, h];
+}
+function axes(c, w, h, lo, hi, unit, pad) {
+  c.strokeStyle = css("--line"); c.fillStyle = css("--dim"); c.lineWidth = 1;
+  for (const v of [lo, (lo + hi) / 2, hi]) {
+    const y = pad.t + (h - pad.t - pad.b) * (1 - (v - lo) / (hi - lo));
+    c.beginPath(); c.moveTo(pad.l, y); c.lineTo(w - pad.r, y); c.stroke();
+    c.fillText(fmt(v, hi - lo < 3 ? 2 : 1) + unit, 0, y + 4);
+  }
+}
+function line(canvas, pts, color, minSpan, unit) {
+  const [c, w, h] = ctx2d(canvas), pad = { l: 64, r: 6, t: 8, b: 8 };
+  if (pts.length < 2) return;
+  const ys = pts.map(p => p[1]), mid = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const span = Math.max(minSpan, (Math.max(...ys) - Math.min(...ys)) * 1.2);
+  const lo = mid - span / 2, hi = mid + span / 2, t0 = pts[0][0], t1 = Math.max(pts.at(-1)[0], t0 + 30);
+  axes(c, w, h, lo, hi, unit, pad);
+  c.strokeStyle = color; c.lineWidth = 2.5; c.beginPath();
+  pts.forEach(([t, v], i) => {
+    const x = pad.l + (w - pad.l - pad.r) * (t - t0) / (t1 - t0);
+    const y = pad.t + (h - pad.t - pad.b) * (1 - (v - lo) / (hi - lo));
+    i ? c.lineTo(x, y) : c.moveTo(x, y);
+  });
+  c.stroke();
+}
+
+// ---- cable
+function cable(m) {
+  const s = state.cable ||= { delay: [], taps: [] };
+  if (m.started) { s.delay = []; s.taps = []; }
+  if (m.delay_ns === undefined) return;
+  s.delay.push([m.t, m.delay_ns]); s.taps.push([m.t, m.taps]);
+  for (const k of ["delay", "taps"]) while (s[k].length && s[k][0][0] < m.t - 180) s[k].shift();
+  const recent = s.delay.slice(-10).map(p => p[1]), mean = recent.reduce((a, b) => a + b) / recent.length;
+  $("c-ns").innerHTML = fmt(mean) + "<small> ns</small>";
+  $("c-sub").innerHTML = m.speed_c ? `the signal travels at <b>${fmt(m.speed_c)} c</b> in the cable · reference line <b>${fmt(m.taps, 1)}</b> taps a clock`
+                                   : `reference line <b>${fmt(m.taps, 1)}</b> taps a clock`;
+  line($("c-delay"), s.delay, css("--accent"), 1.0, " ns");
+  line($("c-taps"), s.taps, css("--blue"), 3.0, "");
+}
+
+// ---- latency
+function latency(m) {
+  const s = state.latency ||= { all: [] };
+  if (m.started) s.all = [];
+  if (!m.answers_ns) return;
+  s.all.push(...m.answers_ns); s.mhz = m.mhz; s.bypass = m.bypass;
+  const a = [...s.all].sort((x, y) => x - y), mean = a.reduce((x, y) => x + y) / a.length;
+  const spread = a[Math.floor(a.length * .98)] - a[Math.floor(a.length * .02)];
+  document.querySelectorAll("[data-mhz]").forEach(b => b.classList.toggle("on", +b.dataset.mhz === m.mhz));
+  $("bypass").classList.toggle("on", m.bypass);
+  $("l-ns").innerHTML = fmt(mean, 1) + "<small> ns</small>";
+  $("l-sub").innerHTML = `PIO at <b>${m.mhz} MHz</b>, synchronizer <b>${m.bypass ? "bypassed" : "on"}</b> · spread <b>${fmt(spread, 1)} ns</b>, one PIO cycle <b>${fmt(m.cycle_ns, 2)} ns</b> · ${a.length} answers`;
+  const [c, w, h] = ctx2d($("l-hist")), pad = { l: 8, r: 8, t: 10, b: 24 };
+  const lo = Math.floor(a[0] / 5) * 5 - 5, hi = Math.max(lo + 30, Math.ceil(a.at(-1) / 5) * 5 + 5);
+  const bins = new Array((hi - lo) * 2).fill(0);
+  for (const v of a) { const i = Math.floor((v - lo) * 2); if (i >= 0 && i < bins.length) bins[i]++; }
+  const top = Math.max(...bins), bw = (w - pad.l - pad.r) / bins.length;
+  c.fillStyle = css("--violet");
+  bins.forEach((n, i) => { const bh = (h - pad.t - pad.b) * n / top; c.fillRect(pad.l + i * bw, h - pad.b - bh, bw - 1, bh); });
+  c.fillStyle = css("--dim"); c.textAlign = "center";
+  for (let v = lo + 5; v < hi; v += 5) c.fillText(v + " ns", pad.l + (v - lo) * 2 * bw, h - 6);
+}
+
+// ---- margin
+function margin(m) {
+  const s = state.margin ||= { steps: [] };
+  if (m.started) { s.steps = []; s.done = null; $("m-big").textContent = "sweeping…"; $("m-sub").textContent = ""; }
+  if (m.baud) Object.assign(s, m);
+  if (m.off !== undefined) s.steps.push([m.off, m.bad]);
+  if (m.done) {
+    s.done = m;
+    const signed = v => (v > 0 ? "+" : "") + fmt(v);
+    $("m-big").innerHTML = `${signed(m.lo)} %<small> to </small>${signed(m.hi)} %`;
+    $("m-sub").innerHTML = `of the Pico's real baud (${Math.round(s.real)}, its divider): it samples each bit <b>${fmt(m.late_bit, 3)} bit</b> late`;
+  } else if (s.baud) {
+    $("m-sub").innerHTML = `<b>${s.baud}</b> baud asked, the Pico really runs at <b>${Math.round(s.real)}</b> · ${s.bytes} bytes a step`;
+  }
+  const [c, w, h] = ctx2d($("m-plot")), pad = { l: 8, r: 8, t: 10, b: 24 };
+  if (!s.span) return;
+  const x = off => pad.l + (w - pad.l - pad.r) * (off + s.span) / (2 * s.span), bw = (w - pad.l - pad.r) * s.step / (2 * s.span);
+  for (const [off, bad] of s.steps) {
+    const bh = Math.max(3, (h - pad.t - pad.b) * bad / s.bytes);
+    c.fillStyle = bad ? css("--bad") : css("--good");
+    c.fillRect(x(off) - bw / 2 + 1, h - pad.b - bh, bw - 2, bh);
+  }
+  c.fillStyle = css("--dim"); c.textAlign = "center";
+  for (let v = -Math.floor(s.span) + 1; v < s.span; v += 2) c.fillText((v > 0 ? "+" : "") + v + " %", x(v), h - 6);
+}
+
+// ---- remote
+function remote(m) {
+  const s = state.remote ||= { keys: [] };
+  if (m.started) { s.keys = []; $("keys").innerHTML = ""; $("r-key").textContent = "–"; }
+  if (m.key) {
+    $("r-key").textContent = m.key;
+    $("r-sub").innerHTML = `NEC address <b>0x${m.address.toString(16).padStart(2, "0")}</b>, command <b>0x${m.command.toString(16).padStart(2, "0")}</b>${m.ok ? "" : " (check failed)"}`;
+    s.keys.push(m.key); s.keys = s.keys.slice(-14);
+    $("keys").innerHTML = s.keys.map(k => `<span>${k}</span>`).join("");
+  }
+  if (m.repeat) $("r-sub").innerHTML += " · held";
+  if (m.ring) s.ring = m.ring;
+  if (!s.ring) return;
+  const [c, w, h] = ctx2d($("r-ring")), R = h / 2 - 22, cx = w / 2, cy = h / 2;
+  const top = Math.max(1, ...s.ring.flat());
+  s.ring.forEach(([r, g, b], i) => {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / s.ring.length, k = 255 / top;
+    c.beginPath(); c.arc(cx + R * Math.cos(a), cy + R * Math.sin(a), 16, 0, 2 * Math.PI);
+    c.fillStyle = r + g + b ? `rgb(${r * k},${g * k},${b * k})` : "#262c33"; c.fill();
+  });
+}
+
+// ---- the demos and the server
+const views = { cable, latency, margin, remote };
+let current = null, bypass = false, mhz = 150;
+function select(name) {
+  current = name === "stop" ? null : name;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.demo === name));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + current));
+}
+async function start(name, query = "") {
+  $("error").textContent = "";
+  select(name);
+  await fetch(`/demo/${name}${query}`, { method: "POST" });
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => start(b.dataset.demo));
+document.querySelectorAll("[data-mhz]").forEach(b => b.onclick = () => { mhz = +b.dataset.mhz; start("latency", `?mhz=${mhz}&bypass=${+bypass}`); });
+$("bypass").onclick = () => { bypass = !bypass; start("latency", `?mhz=${mhz}&bypass=${+bypass}`); };
+document.addEventListener("keydown", e => {
+  const demo = { "1": "cable", "2": "latency", "3": "margin", "4": "remote", "0": "stop" }[e.key];
+  if (demo) start(demo);
+  if (e.key === "r") { $("cam").classList.toggle("flip"); store("flip", $("cam").classList.contains("flip") ? "1" : "0"); }
+  if (e.key === "h") document.body.classList.toggle("clean");
+});
+new EventSource("/events").onmessage = e => {
+  const m = JSON.parse(e.data);
+  if (m.error) { $("error").textContent = m.error; return; }
+  if (m.demo && views[m.demo]) { if (m.demo !== current) select(m.demo); views[m.demo](m); }
+};
+camera();
+</script>
+</body>
+</html>
