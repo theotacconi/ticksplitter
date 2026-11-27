@@ -29,6 +29,7 @@ button.on { background: var(--accent); border-color: var(--accent); color: #111;
 body.clean nav, body.clean .controls { visibility: hidden; }
 .view { display: none; flex-direction: column; gap: 14px; min-height: 0; }
 .view.on { display: flex; }
+.view > * { flex-shrink: 0; }
 .view h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .big { font-size: 92px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -2px; }
 .big.mid { font-size: 64px; letter-spacing: -1px; }
