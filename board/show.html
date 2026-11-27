@@ -66,7 +66,7 @@ footer { margin-top: auto; color: var(--dim); font-size: 13px; }
     <div class="sub" id="c-sub"></div>
     <div><div class="label">Delay, ns</div><canvas id="c-delay" height="150"></canvas></div>
     <div><div class="label">Reference line: delay-line taps in one clock (a thermometer)</div><canvas id="c-taps" height="150"></canvas></div>
-    <div class="note">Warm the board: its delay lines slow down and fewer taps fit a clock. Every edge is read against them, so the cable's delay holds.</div>
+    <div class="note">Warm the board: its delay lines slow down and fewer taps fit a clock, a thermometer. The cable's delay holds: its edges fall at every phase of the clock, where even an uncorrected scale averages out.</div>
   </section>
 
   <section class="view" id="v-latency">

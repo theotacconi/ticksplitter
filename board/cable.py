@@ -22,9 +22,10 @@ measured 21.06 ns, within 0.1 ns over three runs and with the cable turned round
     python3 board/cable.py trace            # the watch log as a plot
 
 `watch` is for heating the board: the reference line's taps per half clock fall as the delay
-lines slow down (a thermometer), while the cable's delay, read against it, holds. It writes
-.scratch/cable_watch.csv, `trace` draws it in .scratch/cable_watch.svg. Nothing outside
-.scratch/.
+lines slow down (a thermometer), while the cable's delay holds. Its edges fall at every phase of
+the clock, where even a wrong scale for the taps averages out: this shows the measurement steady,
+not the correction at work. It writes .scratch/cable_watch.csv, `trace` draws it in
+.scratch/cable_watch.svg. Nothing outside .scratch/.
 """
 
 from __future__ import annotations
