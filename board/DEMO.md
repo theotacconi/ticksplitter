@@ -1,0 +1,185 @@
+# The demo, explained
+
+Ticksplitter is a small programmable engine for signals: it reads them, writes them and
+measures them, and it does all three in **ticks of 1/256 of its clock**. Its programs don't
+say "wait 3 clock cycles", they say "put this edge at that instant", down to the tick.
+
+In the video it runs on a **Tang Nano 20K** FPGA at 27 MHz, the same design that goes to
+silicon on Tiny Tapeout. A clock cycle there is 37 ns, so a tick is **145 ps**.
+
+A **Raspberry Pi Pico 2 W** plays two roles. It is the **host**: the PC talks to the Pico over
+USB, and the Pico talks to the chip over SPI, loading its programs and reading what it
+measured. In three of the four demos it is also the **device the chip tests**.
+
+Everything is live. `board/show.py` runs each demo on the board and streams what the chip
+measures to a page, while a webcam films the board. The video puts the two side by side,
+replayed in sync: what you read on the right is what the chip measured at that instant on the
+left. Nothing is staged.
+
+## 1. An infrared remote
+
+**What happens.** You press a key on a cheap infrared remote. The infrared receiver turns the
+light into a signal on Tang Nano pin 28. The chip decodes the key, and the 12 LEDs of the ring
+change: digits light that many LEDs, arrows turn and dim them, `*`, `#` and `OK` change the
+colour.
+
+**What it shows.** The chip reads one protocol and writes another, both defined by **time**,
+with small programs and nothing else.
+
+**The protocol in.** A remote doesn't send "the key 5". It sends bursts of infrared light, and
+the information is in **how long** the gaps between them are. In the NEC protocol a frame
+starts with a 9 ms burst and a 4.5 ms gap; then 32 bits follow, each a 0.56 ms burst and a gap
+of 0.56 ms for a `0` or 1.69 ms for a `1`. The 32 bits are an address, its inverse, a command
+and its inverse: if a bit flipped on the way, the inverse doesn't match and the frame is
+thrown away.
+
+So, to decode it, the chip has to measure the time between edges. That's what
+`programs/nec/nec_rx.asm` does: it waits for each edge, timestamps it, and compares the time
+since the previous one against a threshold. A `0` or a `1`, edge after edge.
+
+**The protocol out.** A WS2812 LED reads its colour from a single wire at 800 kHz: every bit
+lasts 1.25 µs, and the bit's value is **how long** the line stays high, 0.4 µs for a `0` or
+0.8 µs for a `1`. Each LED takes 24 bits (green, red, blue) and passes the rest down the
+chain. `programs/ws2812/ws2812.asm` places each edge at its instant: the whole ring is
+288 bits, 0.36 ms.
+
+**One state machine for both.** The chip has a single state machine, the processor that runs
+these programs. So after each key the host swaps the ring's program in, sends the colours, and
+swaps the receiver back. The LEDs take 0.36 ms of that; loading the programs over SPI from
+Python takes the rest, about 70 ms. A key pressed in those 70 ms is lost. In the take 75 keys
+arrived, every frame's check right.
+
+## 2. A cable, and heat
+
+**What happens.** The Pico sends edges down a wire. The wire splits: one branch goes straight to
+Tang Nano pin 41, the other goes through 3.89 m of coaxial cable to pin 31. The chip timestamps
+every edge on both pins and computes the difference. Meanwhile a hair dryer warms the board.
+
+**What it shows.** With a clock of 37 ns, the chip measures a delay of **21.11 ns**, steady
+within **0.02 ns**, while the board warms up.
+
+**How can a 37 ns clock measure 0.02 ns?** With a **delay line**. Each timed input feeds a
+chain of tiny delays, the taps, about 0.1 ns each. An edge runs down the chain, and when the
+clock ticks the whole chain is frozen: counting how far the edge got tells how long before the
+tick it arrived. That's the time inside a clock cycle, in taps. One edge gives about a tap of
+precision; averaging thousands of them, arriving at every phase of the clock, gives far
+better.
+
+**The zero.** Pins 41 and 31 don't have identical paths inside the FPGA. Before the cable goes
+in, a short wire takes its place and `board/cable.py zero` measures that difference. Every
+delay after it is past this zero, so what's left is the cable.
+
+**The speed of light in a cable.** 3.89 m in 21.11 ns is 0.61 times the speed of light. Signals
+in a coaxial cable travel slower than in vacuum because of the insulation around the centre
+conductor. 0.61 is a little below the 0.66 usually quoted for RG58. An earlier session gave the
+same cable 21.06 ns, within 0.1 ns over three runs and with the cable turned round: the
+difference is most likely the cable's, not the measurement's.
+
+**The heat.** Taps are transistors, and warm transistors are slower. As the board warms, each
+tap takes longer, and fewer fit in a clock cycle. The chip keeps a **reference line**, a delay
+line fed by its own clock, that counts all the time how many taps one clock holds. In the
+video it falls from **350 to 320** (−8.6 %): a thermometer, without degrees. Meanwhile the
+cable's delay doesn't move: 21.109 ns before the heat, 21.114 ns during, 21.096 ns after.
+
+**What it doesn't show.** The chip converts taps to time with the reference line, so a slower
+line still gives the right time: that's the *correction*. You might think the steady delay
+proves it, but it doesn't, at least not on its own. The cable's edges come from the Pico's
+clock, so they land at every phase of the chip's clock, and over all phases even a wrong scale
+averages out of the mean. We tried to prove the correction directly (`board/correction.py`):
+raw tap counts, converted with the live reference and with one frozen at the start. The two
+conversions parted as the scale predicts (0.85 ns), but on the FPGA the live one didn't hold
+either. Most likely its taps are uneven, and warmer, the edges land on different ones. So the video claims what it
+measured: the measurement stays steady while the board heats up.
+
+## 3. How long a Pico takes to answer
+
+**What happens.** The chip raises Tang Nano pin 29, wired to the Pico's GP1. On the Pico, a PIO
+state machine (the Pico's own small engine for signals) copies GP1 to GP8 on every cycle of its
+clock, with a one-instruction program: `mov pins, pins`. GP8 comes back to the chip on pin 41.
+The chip timestamps its own edge (it reads its own pin) and the answer, thousands of times, and
+draws a histogram.
+
+**What it shows.** Timing a device from outside, edge by edge, the chip sees details of how
+it works inside, a few nanoseconds wide.
+
+**What "details inside the Pico" means.** Two things shape the answer, and the histogram shows
+both:
+
+- **The synchronizer.** An input pin can change at any instant, also right when the Pico's
+  clock samples it. A flip-flop caught mid-change can hang between `0` and `1` for a while
+  (it's called *metastability*). So every input of the Pico goes through two flip-flops in a
+  row before anything reads it: by the second one, the value has settled. That safety costs two
+  cycles of its 150 MHz clock, 13.3 ns. The Pico can bypass it: in the video, with the
+  synchronizer bypassed, the answer comes **14.6 ns sooner** (34.9 ns, then 20.3 ns). The
+  chip measured, from outside, two flip-flops inside the Pico.
+- **The PIO's clock.** The copy happens once per PIO cycle. An edge that arrives just after a
+  copy waits a whole cycle for the next. The two boards' clocks are unrelated, so the edges
+  arrive at every phase of the Pico's clock, and the answers spread over **one PIO cycle**.
+  At 150 MHz that's 6.7 ns wide; slow the PIO to 30 MHz and the spread grows to 34.4 ns, about
+  one of its 33.3 ns cycles.
+
+The tall spikes in the histograms are most likely not the Pico's but the FPGA's: the taps of
+its delay lines are not all the same length, so some instants collect more answers than
+others.
+
+## 4. How far off a UART can be
+
+**What happens.** The chip sends bytes to the Pico's UART (its serial port, on GP1) at
+921600 baud, then a little faster and a little slower, 256 bytes at each speed, and counts the
+bytes the Pico reads wrong.
+
+**What it shows.** The chip makes signals whose timing it sets in fine steps, to find how much
+error another device tolerates.
+
+**Why a UART tolerates error at all.** A UART has no clock wire. The receiver sees the start of
+a byte (the *start bit*, a falling edge), then samples each bit in its middle by its own clock,
+trusting both sides to run at the same speed. If the sender is a bit fast or slow, the samples
+drift towards the bit edges. After 9.5 bits (the last sample, in the stop bit) they fall off
+the bit, and the byte is wrong.
+
+**The steps.** The chip's bit is a number of ticks, so it can change the baud by 2 ticks a bit
+at a time: 0.03 %. The sweep goes from −7 % to +7 % in steps of 0.25 %.
+
+**The result.** The Pico reads every byte from **−5.40 % to +3.83 %** of its baud. Two details:
+
+- The Pico doesn't run at 921600 either. Its UART divides a 48 MHz clock, and the nearest it
+  gets is 923077 baud. The window above is relative to that real baud.
+- The window is not centred. If the Pico sampled each bit exactly in its middle, it would
+  tolerate as much fast as slow. The offset says it samples about **0.07 bit late**, about one
+  of the 16 ticks its UART counts per bit: it finds the start bit's edge up to a tick late. A
+  faster sender ends the stop bit before that late sample, so the fast side gives way first,
+  and gently: only the bytes whose start it found late fail.
+
+## The numbers
+
+| Demo | Measured |
+|---|---|
+| Remote | 75 keys in the take, every frame's check right |
+| Cable | 21.11 ns for 3.89 m of RG58 (0.61 c), within 0.02 ns while the delay lines slowed 8.6 % |
+| Latency | 34.9 ns; 20.3 ns with the synchronizer bypassed; spread 34.4 ns at a 30 MHz PIO |
+| UART margin | −5.40 % to +3.83 % of the real baud (923077), sampling 0.07 bit late |
+
+## Run it yourself
+
+**Parts.** A Tang Nano 20K, a Raspberry Pi Pico 2 W, an infrared receiver
+module (KY-022) and an NEC remote, a ring of 12 WS2812 LEDs, a 1N4007 diode, a
+330 Ω resistor, two 100 Ω resistors, about 4 m of RG58 coaxial cable with a male jumper pin
+soldered to the centre conductor and to the shield at each end, a breadboard and jumper wires.
+
+**Wiring.** Every wire, with drawings: [fpga/tang_nano_20k/WIRING.md](../fpga/tang_nano_20k/WIRING.md).
+Its last table lists every wire of this demo in one place.
+
+**Software.** From the repository's root, with both boards on USB:
+
+1. MicroPython on the Pico, then the bridge: `mpremote cp board/pico/main.py :main.py + reset`
+   ([board/README.md](README.md), Setup).
+2. The chip on the FPGA: `fpga/tang_nano_20k/build.sh load`.
+3. Check the bridge: `python3 board/bringup.py`, every line `ok`.
+4. The cable's zero, with a short wire in the cable's place: `python3 board/cable.py zero`.
+   Then the cable back in.
+5. The show: `python3 board/show.py --cable-m 3.89`, and open http://localhost:8000 in Chrome.
+   Keys `1` to `4` start the demos (cable, latency, margin, remote), `0` stops, `r` turns the webcam's picture, `[` and `]`
+   focus it.
+
+Each demo also runs on its own, printing its numbers: `board/cable.py measure`,
+`board/latency.py`, `board/margin.py`.
