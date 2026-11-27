@@ -14,7 +14,8 @@ The page (board/show.html) picks the demo; this runs it on the board and sends w
 - margin: the bauds the Pico's UART reads (board/margin.py), swept once.
 - remote: the IR receiver's keys (programs/nec/nec_rx.asm on pio 1) drive the WS2812 ring
   (programs/ws2812/ws2812.asm on pio 0). The chip has one state machine: it listens, and after
-  each key the ring's program takes it for half a millisecond, then the receiver again.
+  each key the host swaps in the ring's program, then the receiver again, some 70 ms away from
+  the remote (the LEDs take 0.36 ms of it; the rest is loading the programs over SPI).
 
 Only one demo holds the board at a time; between demos the Pico's pins are inputs again.
 Nothing is written.
