@@ -1,7 +1,10 @@
 """skew.asm on the model: one source on channel A and, delayed by -255..+300 ticks, on channel B
 (pins 5 and 4, as wired on the Tang Nano). Every edge gives one word: the level B went to and
 E_B - E_A + 255 ticks, within a tick: the model, like the chip, reads each edge in taps of
-its delay line and converts them to ticks."""
+its delay line and converts them to ticks.
+
+echo.asm on the model: a device copies pin 2 to pin 5 after a delay, a different one for rising
+and falling edges; every edge gives its delay, within a tick."""
 
 import random
 import sys
@@ -10,7 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
-from bench import Bench, EdgeScript                      # noqa: E402
+from bench import Bench, Device, EdgeScript              # noqa: E402
 
 A, B = 5, 4
 
@@ -38,6 +41,38 @@ class Skew(unittest.TestCase):
                 self.assertEqual([w >> 15 for w in got], [w >> 15 for w in want], "levels")
                 skew = [(g & 0x7FFF) - (w & 0x7FFF) for g, w in zip(got, want)]
                 self.assertLessEqual(max(map(abs, skew)), 1, skew)
+
+
+class Copy(Device):
+    """Copies pin `src` to pin `dst`, rising edges `rise` ticks later, falling ones `fall`."""
+
+    def __init__(self, bench, src, dst, rise, fall):
+        super().__init__()
+        self.bench, self.src, self.dst, self.delay, self.seen = bench, src, dst, (fall, rise), 0
+        self.drive[dst] = 0
+
+    def tick(self, t, levels):
+        ticks = self.bench.ticks(self.src)
+        for instant, level in ticks[self.seen:]:
+            self.edges.append((instant + self.delay[level], self.dst, level))
+        self.seen = len(ticks)
+
+
+class Echo(unittest.TestCase):
+    def test_delays(self):
+        rnd = random.Random(7)
+        pairs = [(rnd.randrange(256, 5000), rnd.randrange(256, 5000)) for _ in range(4)]
+        for rise, fall in ((256, 256), (300, 1000), *pairs):
+            with self.subTest(rise=rise, fall=fall):
+                bench = Bench(n_sm=1)
+                bench.load(0, (HERE / "echo.asm").read_text())
+                bench.add(Copy(bench, 2, A, rise, fall))
+                bench.start(1)
+                bench.run(3000, until=lambda: len(bench.received[0]) >= 20)
+                self.assertEqual(bench.errors(), [])
+                got = bench.received[0][:20]
+                want = [rise, fall] * 10
+                self.assertLessEqual(max(abs(g - w) for g, w in zip(got, want)), 1, got)
 
 
 if __name__ == "__main__":

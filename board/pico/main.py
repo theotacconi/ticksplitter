@@ -35,6 +35,9 @@ answer starts with r:
                          them ACKed (an address nobody ACKs: an e answer)
     cr <addr> <n>     -> r <hex>: n bytes read from the address, the last NACKed, STOP
     cwr <addr> <hex> <n> -> r <hex>: those bytes written, then a repeated START and n bytes read
+    e <hz> [b]        -> r <the Pico's system clock>: GP8 copies GP1, a PIO state machine at
+                         that clock (mov pins, pins every cycle); b bypasses GP1's input
+                         synchronizer (the answer time of board/latency.py)
     g <mask> <values> -> r <levels>: GP8-GP15 (bit k: GP8 + k, hex) outputs where mask is 1, at
                          those values, the others inputs; the levels of all eight, read back
     x                 -> r: all of them off, GP8-GP15 inputs again (as after a reset), so that
@@ -45,6 +48,7 @@ import sys
 
 SCK, MOSI, MISO, CS_N, IRQ = 2, 3, 4, 5, 6      # GPIO numbers: SPI0 and two free pins
 HZ = 1_000_000
+BYPASS = 0x50300038                             # PIO1 INPUT_SYNC_BYPASS (RP2040 and RP2350)
 
 
 def reply(line, xfer, irq, clock, more=None):
@@ -173,6 +177,30 @@ def peripherals():
         on["c"].writeto(addr, binascii.unhexlify(a[1]), False)       # no STOP: a repeated START
         return hexed(on["c"].readfrom(addr, int(a[2])))
 
+    def echo(a):
+        import machine
+        import rp2
+        if "copy" not in on:                                    # one program, loaded once
+
+            @rp2.asm_pio(out_init=rp2.PIO.OUT_LOW)
+            def copy():
+                mov(pins, pins)                                 # noqa: F821 (rp2's assembler)
+            on["copy"] = copy
+        echo_off()
+        source = Pin(1, Pin.IN)                     # an RP2350 pad stays isolated until set
+        on["e"] = rp2.StateMachine(4, on["copy"], freq=int(a[0]), in_base=source,
+                                   out_base=Pin(8))         # 4: on PIO1 (PIO0 may be the radio's)
+        if "b" in a[1:]:
+            machine.mem32[BYPASS] |= 1 << 1
+        on["e"].active(1)
+        return "r %d" % machine.freq()
+
+    def echo_off():
+        if "e" in on:
+            import machine
+            on.pop("e").active(0)
+            machine.mem32[BYPASS] &= ~(1 << 1)
+
     def gpio(a):
         mask, values = int(a[0], 16), int(a[1], 16)
         pins = [Pin(8 + k, Pin.OUT, value=values >> k & 1) if mask >> k & 1 else
@@ -181,6 +209,7 @@ def peripherals():
 
     def off(a):
         i2c_off()
+        echo_off()
         for k in ("u", "s"):
             if k in on:
                 on.pop(k).deinit()
@@ -188,8 +217,9 @@ def peripherals():
             Pin(n, Pin.IN)
         return "r"
 
-    return {"x": off, "g": gpio, "pv": version, "u": uart, "ut": uart_send, "ur": uart_read, "s": spi,
-            "sx": spi_transfer, "t": target, "tw": target_write, "tm": target_memory,
+    return {"x": off, "e": echo, "g": gpio, "pv": version, "u": uart, "ut": uart_send,
+            "ur": uart_read, "s": spi, "sx": spi_transfer, "t": target, "tw": target_write,
+            "tm": target_memory,
             "c": controller, "cw": controller_write, "cr": controller_read, "cwr": controller_write_read}
 
 
