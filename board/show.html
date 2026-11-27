@@ -99,7 +99,7 @@ footer { margin-top: auto; color: var(--dim); font-size: 13px; }
   </section>
 
   <div id="error"></div>
-  <footer>keys: 1–4 demos · 0 stop · r turn the camera · h hide the buttons</footer>
+  <footer>keys: 1–4 demos · 0 stop · r turn the camera · [ ] focus · a autofocus · h hide the buttons</footer>
 </div>
 
 <script>
@@ -110,6 +110,7 @@ let state = {};
 
 function store(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
 function recall(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function forget(key) { try { localStorage.removeItem(key); } catch (e) {} }
 
 // ---- webcam: the C920 if there is one
 async function camera() {
@@ -124,9 +125,27 @@ async function camera() {
     }
     $("video").srcObject = stream;
     $("camhint").remove();
+    track = stream.getVideoTracks()[0];
+    const f = recall("focus");
+    if (f !== null) focus(+f);
   } catch (e) { $("camhint").textContent = "no webcam: " + e.message; }
 }
 if (recall("flip") === "1") $("cam").classList.add("flip");
+
+// ---- focus by hand: [ and ] step it, a back to autofocus
+let track = null;
+function focus(distance) {
+  const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+  if (!caps.focusDistance) { $("error").textContent = "this webcam takes no manual focus here"; return; }
+  const { min, max } = caps.focusDistance, d = Math.min(max, Math.max(min, distance));
+  track.applyConstraints({ advanced: [{ focusMode: "manual", focusDistance: d }] })
+    .then(() => { store("focus", d); $("error").textContent = `focus ${fmt(d, 2)} (${fmt(min, 2)}–${fmt(max, 2)})`; })
+    .catch(e => $("error").textContent = "focus: " + e.message);
+}
+function step(sign) {
+  const caps = track.getCapabilities(), now = track.getSettings().focusDistance ?? caps.focusDistance.min;
+  focus(now + sign * Math.max(caps.focusDistance.step || 0, (caps.focusDistance.max - caps.focusDistance.min) / 40));
+}
 
 // ---- canvas helpers
 function ctx2d(canvas) {
@@ -268,6 +287,11 @@ document.addEventListener("keydown", e => {
   if (demo) start(demo);
   if (e.key === "r") { $("cam").classList.toggle("flip"); store("flip", $("cam").classList.contains("flip") ? "1" : "0"); }
   if (e.key === "h") document.body.classList.toggle("clean");
+  if (track && (e.key === "[" || e.key === "]")) step(e.key === "]" ? 1 : -1);
+  if (track && e.key === "a") {
+    forget("focus");
+    track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).then(() => $("error").textContent = "autofocus");
+  }
 });
 new EventSource("/events").onmessage = e => {
   const m = JSON.parse(e.data);
