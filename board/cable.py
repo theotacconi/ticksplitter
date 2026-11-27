@@ -6,6 +6,11 @@ breadboard: a short wire to channel A (pio 5), the path to measure to channel B 
 each edge skew.asm pushes E_B - E_A in ticks; the mean, less the mean with B wired like A (the
 zero: the two pins' own paths differ), is the path's delay.
 
+A cable is driven through a series resistor of its impedance (50 ohm for a coaxial cable, two
+100 ohm in parallel; 100 ohm for a twisted pair), its far end open on pin 31, its shield or
+second wire on ground at both ends; the zero is a short wire in its place. 3.89 m of RG58
+measured 21.06 ns, within 0.1 ns over three runs and with the cable turned round: 0.62 c.
+
     python3 board/cable.py zero             # B wired like A: the offset, kept in .scratch/
     python3 board/cable.py measure          # the path in B's place: its delay (and, once
                                             # lengths are fitted, the length it means)
