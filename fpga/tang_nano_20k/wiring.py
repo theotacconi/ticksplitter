@@ -159,6 +159,7 @@ def timing():
         [(2, "the edge, pio 2", "29", "J6", "#db2777", False),
          (11, "the answer, pio 5", "41", "J5", "#0d9488", True)],
         ["pio 2 to GP1, then GP8 to pio 5:", "latency.py (the Pico copies", "GP1 to GP8).", "",
+         "pio 2 to GP1 alone: margin.py", "(GP1 is UART0's RX).", "",
          "GP8 to pio 5 alone:", "baud.py and cable.py.", "",
          "Ground: the bridge's wire."])
 

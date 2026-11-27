@@ -23,6 +23,9 @@ answer starts with r:
                          (sharp edges down a cable: board/cable.py)
     ut <hex>          -> r: those bytes sent, once they are out
     ur                -> r <hex>: the bytes received since
+    v <baud>          -> r: UART0 receiving on GP1, 8N1 (its TX on GP0, unused), its buffer
+                         emptied (the receiver board/margin.py tests)
+    vr                -> r <hex>: the bytes UART0 received since
     s <hz>            -> r <hz it runs at>: SPI1 controller, mode 0, MSB first, SCK GP10,
                          MOSI GP11, MISO GP12, CS_N GP13
     sx <hex>          -> r <hex>: one transfer, CS_N low for all of it: the MISO bytes
@@ -40,8 +43,8 @@ answer starts with r:
                          synchronizer (the answer time of board/latency.py)
     g <mask> <values> -> r <levels>: GP8-GP15 (bit k: GP8 + k, hex) outputs where mask is 1, at
                          those values, the others inputs; the levels of all eight, read back
-    x                 -> r: all of them off, GP8-GP15 inputs again (as after a reset), so that
-                         they do not drive the chip's pins in the other checks
+    x                 -> r: all of them off, GP0, GP1 and GP8-GP15 inputs again (as after a
+                         reset), so that they do not drive the chip's pins in the other checks
 """
 
 import sys
@@ -116,6 +119,15 @@ def peripherals():
         if "f" in a[2:]:
             pad_strong(8)
         return "r"
+
+    def uart0(a):
+        on["v"] = UART(0, baudrate=int(a[0]), bits=8, parity=None, stop=1, tx=Pin(0),
+                       rx=Pin(1), rxbuf=4096, timeout=0)
+        on["v"].read()
+        return "r"
+
+    def uart0_read(a):
+        return hexed(on["v"].read() or b"")
 
     def uart_send(a):
         on["u"].write(binascii.unhexlify(a[0]))
@@ -210,16 +222,16 @@ def peripherals():
     def off(a):
         i2c_off()
         echo_off()
-        for k in ("u", "s"):
+        for k in ("u", "v", "s"):
             if k in on:
                 on.pop(k).deinit()
-        for n in range(8, 16):
+        for n in [0, 1] + list(range(8, 16)):
             Pin(n, Pin.IN)
         return "r"
 
     return {"x": off, "e": echo, "g": gpio, "pv": version, "u": uart, "ut": uart_send,
-            "ur": uart_read, "s": spi, "sx": spi_transfer, "t": target, "tw": target_write,
-            "tm": target_memory,
+            "ur": uart_read, "v": uart0, "vr": uart0_read, "s": spi, "sx": spi_transfer,
+            "t": target, "tw": target_write, "tm": target_memory,
             "c": controller, "cw": controller_write, "cr": controller_read, "cwr": controller_write_read}
 
 

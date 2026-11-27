@@ -108,10 +108,11 @@ Two wires, besides the bridge's: the chip drives one and times the other's edges
 
 | Wire | Tang Nano pin | Pico pin | Way | Used by |
 |---|---|---|---|---|
-| The edge | 29, pio 2 | 2, GP1 | Tang → Pico | `board/latency.py` |
+| The edge | 29, pio 2 | 2, GP1 | Tang → Pico | `board/latency.py`, `board/margin.py` |
 | The answer | 41, pio 5 | 11, GP8 | Pico → Tang | `board/latency.py`, `board/baud.py`, `board/cable.py` |
 
-`latency.py` has the Pico copy GP1 to GP8 and times each answer. `baud.py` times the Pico's
+`latency.py` has the Pico copy GP1 to GP8 and times each answer. `margin.py` sends UART bytes
+to GP1, UART0's receive pin, at bauds a little off. `baud.py` times the Pico's
 UART on GP8. `cable.py` times GP8 twice, on pio 5 and through a cable on pio 4 (pin 31): its
 docstring has the cable's wiring.
 
