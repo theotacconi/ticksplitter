@@ -1,11 +1,11 @@
 """
-LibreLane plugin: power the IHP SRAM macro (openPIO instruction memory,
+LibreLane plugin: power the IHP SRAM macro (Ticksplitter's instruction memory,
 src/imem_sram.v) from the tile's Metal4 stripes.
 
 The Tiny Tapeout SG13CMOS5L tile has a Metal4-only PDN, and the SRAM blocks
 Metal2-Metal4 over its footprint, so pdngen's stripes stop at the macro and
 never reach its Metal4 supply columns (VDD!, VDDARRAY!, VSS!). The
-Project.ExtendPowerStripes step runs odb_stripes.py after GeneratePDN, which
+Project.ExtendPowerStripes step runs flow/odb_stripes.py after GeneratePDN, which
 redraws the stripes through the macro on its own supply columns.
 
 LibreLane imports every module on the Python path whose name starts with
@@ -41,7 +41,7 @@ class ExtendPowerStripes(OdbpyStep):
     name = "Extend Power Stripes Over the SRAM"
 
     def get_script_path(self):
-        return os.path.join(HERE, "odb_stripes.py")
+        return os.path.join(HERE, "flow", "odb_stripes.py")
 
     config_vars = [
         Variable("EXTEND_STRIPES_LAYER", str, "The tile's vertical single-layer PDN layer.", default="Metal4"),

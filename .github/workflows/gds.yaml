@@ -15,12 +15,8 @@ on:
       - 'info.yaml'
       - '.github/workflows/gds.yaml'
       - 'scripts/tt_signoff.py'
-      - 'librelane_plugin_openpio_pdn.py'
-      - 'odb_stripes.py'
-      - 'librelane_plugin_openpio_place.py'
-      - 'odb_seed.py'
-      - 'odb_sram_buf.py'
-      - 'odb_decap.py'
+      - 'librelane_plugin_ticksplitter_*.py'
+      - 'flow/**'
   workflow_dispatch:
 
 jobs:

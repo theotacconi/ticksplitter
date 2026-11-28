@@ -10,7 +10,7 @@
 #
 # Each gap in a row, less --margin sites by each neighbour (the neighbours' pins stay reachable),
 # gets decaps over --fraction of it, centred. No decap within --halo of a macro, where the SRAM
-# pins and their buffers are. Run by Project.InsertDecaps (librelane_plugin_openpio_place.py)
+# pins and their buffers are. Run by Project.InsertDecaps (librelane_plugin_ticksplitter_place.py)
 # after clock tree synthesis and its timing repair, before global routing; detailed placement
 # after the post-route repair may move them like any cell. Fill insertion fills what is left.
 # Power: every OpenROAD step's read_current_odb applies the global connections (VDD -> VPWR,

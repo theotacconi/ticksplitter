@@ -3,7 +3,7 @@
 # Copy of LibreLane's scripts/openroad/common/pdn_cfg.tcl without its
 # per-macro grid. With PDN_MULTILAYER 0 that macro grid has no shapes/vias
 # and an unpatched OpenROAD reports PDN-0232/0233. The SRAM is powered by
-# Project.ExtendPowerStripes (odb_stripes.py) after GeneratePDN.
+# Project.ExtendPowerStripes (flow/odb_stripes.py) after GeneratePDN.
 #
 # Copied from WilliamZhang20/protocol-emulator (Apache-2.0), commit
 # b837d90c5d0e632b0c17f865fc789b7431d44abf, file src/pdn_cfg.tcl, which adapted

@@ -10,7 +10,7 @@
 # on 6x4, and on 8x4 the IMEM data inputs, one host bus to both IMEMs across the die, reached
 # 88 % of it in the slow corner. A buffer at the pin leaves the SRAM pin a few microns of wire,
 # and the long net ends at a standard-cell input (max slew 2.5 ns), which the repair handles.
-# Run by Project.BufferSramPins (librelane_plugin_openpio_place.py) after global placement. The
+# Run by Project.BufferSramPins (librelane_plugin_ticksplitter_place.py) after global placement. The
 # short nets between buffer and pin are named sram_pin_*, and RSZ_DONT_TOUCH_RX keeps the resizer
 # off them; the buffers, sram_buf_*, stay free: the resizer may size them and buffer the long net
 # they end (it stops with an error on a net whose load is a dont_touch instance). Detailed

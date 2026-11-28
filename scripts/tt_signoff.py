@@ -13,7 +13,7 @@ SIGNOFF_SDC_FILE the clock is its signoff_period, checked in every corner. Slew
 violations (nets detailed routing lengthened, with no repair after it) are
 reported, not checked.
 
-The SRAM pins have a buffer each (odb_sram_buf.py): a long net never ends at an
+The SRAM pins have a buffer each (flow/odb_sram_buf.py): a long net never ends at an
 SRAM pin, whose limits (0.064 pF out, 0.476 ns slew in) the repair underestimates.
 """
 import json

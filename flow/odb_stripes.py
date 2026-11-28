@@ -1,6 +1,6 @@
 # Copied unchanged from kdp1965/ihp-um-janestreet-prism (Apache-2.0), commit
 # 28350386cee5d29801ef29337b8f2da3f187fc55, file odb_stripes.py, via UW-ASIC/TinyTracer.
-# openPIO runs it through librelane_plugin_openpio_pdn.py (Project.ExtendPowerStripes).
+# Ticksplitter runs it through librelane_plugin_ticksplitter_pdn.py (Project.ExtendPowerStripes).
 #
 # Extend the tile's vertical power stripes across every hard macro, and
 # power the IHP SRAM macro from stripes on its own tracks (both bit-cell

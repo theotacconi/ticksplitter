@@ -86,7 +86,7 @@ fact names where it was measured; the commits are in this repository's history.
 - High-fanout enables need the wire-length repair margins of `src/config.json`; design repair
   sees estimated parasitics at about half the extracted capacitance.
 - SRAM pins: max capacitance on A_DOUT and input slew were never fixed by margins, only moved.
-  A dont-touch buffer at every SRAM signal pin (`odb_sram_buf.py`) fixed both (worst input slew
+  A dont-touch buffer at every SRAM signal pin (`flow/odb_sram_buf.py`) fixed both (worst input slew
   88 % of the limit -> 32 %). Buffer instance names must differ from their nets, or Icarus
   rejects the gate-level netlist (23b1859).
 - `PL_TIMING_DRIVEN` (off in TT's template) brought one SM from -5.1 to +1.1 ns in the slow
@@ -116,9 +116,9 @@ fact names where it was measured; the commits are in this repository's history.
   SM0's FIFO RAM inboard: 2203 overflows and shorts over it; at the left edge: 0.
 - **Global placement was bistable**: each SM beside its own SRAMs, or the two crossed (77 %
   usage, 6000 overflows, CI past its 6-hour limit); one flop could flip it. Fixed by seeding
-  each SM's cells in its own column (`odb_seed.py`, `PL_SKIP_INITIAL_PLACEMENT`). The seed keys
+  each SM's cells in its own column (`flow/odb_seed.py`, `PL_SKIP_INITIAL_PLACEMENT`). The seed keys
   on net names `g_sm[k]`: renaming the generate block breaks it silently.
-- **Decaps before routing** (`odb_decap.py`, after CTS): LibreLane's fill-time decaps shorted
+- **Decaps before routing** (`flow/odb_decap.py`, after CTS): LibreLane's fill-time decaps shorted
   Metal1. 80 % of the gaps (25k decaps) signed off; 30 % is the fallback if fast-corner hold
   gets thin.
 - Things that made congestion worse: blocking the strip under the macros, obstructions over the

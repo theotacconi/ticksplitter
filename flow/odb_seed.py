@@ -3,7 +3,7 @@
 # On 6x4 the global placement had two outcomes, decided by its initial (quadratic) placement:
 # each SM's logic beside its own SRAMs, or the two SMs crossed (SM0 drawn right, SM1 across the
 # top), which does not route. Which one a netlist lands on is chance. This script, run by
-# Project.SeedPlacement (librelane_plugin_openpio_place.py) before each global placement, puts
+# Project.SeedPlacement (librelane_plugin_ticksplitter_place.py) before each global placement, puts
 # every cell on a net of SM k (a net name with g_sm[k]) and of no other SM at the centre of
 # column k of N equal columns (SM k's SRAMs are in column k, src/config.json MACROS), and every
 # other movable cell at the centre of the core; PL_SKIP_INITIAL_PLACEMENT then starts the
