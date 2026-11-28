@@ -72,7 +72,7 @@
 * `scripts/`: `dev.sh` (container), `area.sh` (CMOS5L cell area of a design), `area_by_reg.py` (that area charged to the registers it feeds), `sta.sh` (pre-layout slow-corner timing, worst arrival per register, the SRAM's 5.3 ns on the instruction), `tt_signoff.py` (checks a gds run's logs).
 * `.github/workflows/`: `model` (Python model and programs), `test` (cocotb on the RTL), `gds` (hardening, precheck, gate-level test, sign-off), `docs`.
 
-Status (2026-11-28): the RTL with one SM on the Tiny Tapeout top (two did not fit the 8x4 tiles; the model keeps 1, 2 or 4), signed off locally at 50 MHz in every corner; the Tang Nano 20K build (one SM, as taped out) passes bringup, loopback, peripherals and the demos of `board/DEMO.md`. The user delegated every decision except physical wiring (2026-11-24). GitHub Actions are on (private repository: mind the minutes). Next: the official Tiny Tapeout flow and precheck, the human docs, the submission.
+Status (2026-11-28): the RTL with one SM on the Tiny Tapeout top (two did not fit the 8x4 tiles; the model keeps 1, 2 or 4), signed off locally at 50 MHz in every corner; the Tang Nano 20K build (one SM, as taped out) passes bringup, loopback, peripherals and the demos of `board/DEMO.md`. The user delegated every decision except physical wiring (2026-11-24). GitHub Actions are on (private repository: mind the minutes). The official Tiny Tapeout flow (tt-gds-action@ttihp27a, PDK 89d42ee) passes locally on 88b470b, with its precheck: setup +0.91 ns slow, hold +0.13 ns fast. The human docs carry animated figures (`docs/figures.py`). Next: the gds workflow green on GitHub, the submission.
 
 ## Testing
 
