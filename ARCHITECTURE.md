@@ -1,13 +1,16 @@
 # How Ticksplitter works
 
-This page explains every part of the Ticksplitter chip, one at a time, starting from what a serial
-protocol is. It assumes no knowledge of chip design. The exact rules, bit by bit, are in
-[sim/model/ISA.md](sim/model/ISA.md) (the instruction set) and
-[sim/model/HOST.md](sim/model/HOST.md) (how a microcontroller talks to the chip).
+Ticksplitter changes a pin, or tells when a pin changed, to **78 ps**: 256 times finer than the
+50 MHz clock that runs it, with nothing but ordinary digital gates. The first part of this page
+shows the idea in eight pictures, with no knowledge of chip design assumed. The second part
+goes through every block of the chip. The exact rules, bit by bit, are in
+[MANUAL.md](MANUAL.md) (the programmer's manual), [sim/model/ISA.md](sim/model/ISA.md) (the
+instruction set) and [sim/model/HOST.md](sim/model/HOST.md) (how a microcontroller talks to the
+chip).
 
 ## Contents
 
-- [The problem](#the-problem)
+- [The idea in eight pictures](#the-idea-in-eight-pictures)
 - [Words used on this page](#words-used-on-this-page)
 - [The whole chip](#the-whole-chip)
 - [The journey of a byte](#the-journey-of-a-byte)
@@ -30,28 +33,99 @@ protocol is. It assumes no knowledge of chip design. The exact rules, bit by bit
 - [One state machine on the chip](#one-state-machine-on-the-chip)
 - [Why the timing is exact](#why-the-timing-is-exact)
 
-## The problem
+## The idea in eight pictures
 
-Electronic devices talk to each other over a few wires by switching the voltage on them
-between low (0) and high (1). The rules of a conversation (how long a bit lasts, how a message
-starts and ends, how errors are found) are called a **protocol**. There are many: UART, SPI,
-I2C, CAN, USB, 1-Wire, and hundreds of less known ones.
+### 1. Everything happens on a clock edge
 
-A microcontroller has hardware for a few protocols. For any other one it has to **bit-bang**
-it: its program switches a pin on and off and waits between the switches. This keeps the
-processor busy doing nothing but waiting, and any interruption shifts a bit and can break the
-protocol.
+A digital chip is made of **gates**, which compute, and **flip-flops**, which remember: a
+flip-flop copies its input to its output only when the clock rises, and holds it until the next
+rise. The clock ticks at 50 MHz, once every **20 ns**. Between two edges the gates compute; at
+the edge the flip-flops store, all together. Nothing is decided halfway between two edges,
+which is what makes digital chips reliable.
 
-A **PIO** helper chip takes that job off the microcontroller by running a short program whose
-instructions land on exact clock edges. Clock edges are also its limit. At 50 MHz, clock edges
-are 20 ns apart. A UART at 115200 baud needs 434.03 clocks per bit: a clock-grid PIO counts
-434 and drifts, or alternates between 434 and 435 and jitters. An input edge is only seen at
-the next clock, so a receiver has to sample a wire many times per bit to find where edges fell.
+It is also the problem. A pin is driven by a flip-flop, so **a pin can only change on a clock
+edge**. If a protocol wants the pin to change at 27 ns, the chip waits for the edge at 40 ns.
 
-Ticksplitter keeps the PIO model — a short program plus a few settings — and makes **time a
-piece of data**. Instead of counting clocks between pin switches, a program attaches an instant
-to each output change, and receives the instant of each input edge, both to a **tick**: 1/256
-of a clock (78.125 ps at 50 MHz).
+![A change wanted between two clock edges: a clocked pin waits for the next edge, Ticksplitter's pin changes on time](docs/figures/clock_grid.svg)
+
+### 2. The grid hurts, in both directions
+
+On the way out, a bit has to last a whole number of clocks. 115200 baud from 50 MHz is
+**434.03 clocks** a bit: count 434 and the frame drifts, alternate 434 and 435 and every edge
+jitters by up to a clock. The faster the link, the worse it gets: 10BASE-T Ethernet changes the
+wire every 50 ns, **2.5 clocks**, which a clock grid cannot even represent.
+
+On the way in, a flip-flop looks at the pin once a clock. When it sees a 1 that was a 0, all it
+knows is that the edge happened *somewhere* in the last 20 ns, so every pulse it measures comes
+out as a multiple of 20 ns.
+
+![A 33 ns pulse read by a clocked input: it is measured as 20 or 40 ns depending on where it falls](docs/figures/sampled_input.svg)
+
+### 3. A tiny processor just for pins
+
+A microcontroller without hardware for a protocol has to *bit-bang* it: its program switches a
+pin, waits, switches it again, and any interrupt shifts a bit. A **PIO** (programmable
+input/output, made popular by the Raspberry Pi RP2040) takes that job: a tiny processor that
+runs a short program moving bits between pins and memory, one instruction per clock, so its
+timing is exact *to the clock*.
+
+Ticksplitter keeps the short program and changes the **unit of time**: a **tick**, 1/256 of a
+clock, 78.125 ps.
+
+### 4. Splitting the clock: the delay line
+
+A gate is not instant. A **buffer**, the simplest gate, copies its input to its output about
+**68 ps** later. Put buffers in a row and tap the output of each one: an edge entering the
+chain reaches tap *k* after *k* × 68 ps, like a stadium wave. That is a **delay line**, made of
+ordinary digital gates.
+
+![An edge running down a chain of 16 buffers, one tap every 68 ps](docs/figures/delay_line.svg)
+
+### 5. Placing an edge between two clock edges
+
+An instant is a number of ticks, so it splits in two for free: the bits above the lowest 8 count
+the clocks, the lowest 8 say how far into that clock (0 to 255 ticks). A flip-flop launches the
+new level on the clock edge, as in any digital chip; instead of going straight to the pin, the
+level goes into a delay line of 512 buffers, and a selector picks the tap that delays it by the
+second part. About 440 of these buffers fit in a clock, so one tick is 1.7 taps.
+
+![An instant split into clock and fraction; the fraction picks a tap; the pin changes at the instant](docs/figures/edge_placer.svg)
+
+### 6. Measuring when an edge happened
+
+Receiving reads the same kind of line the other way. The input pin feeds the line, and every
+tap feeds a **latch**, a memory cell that follows its input while open and keeps the last value
+when closed. On a clock edge all the latches close together: a photo of the whole line. The
+edge's position in the photo says how long before the clock it entered.
+
+![An input edge frozen in a line of latches at the clock edge; its position gives its time](docs/figures/snapshot.svg)
+
+### 7. Calibration: the clock measures the ruler
+
+A buffer's delay is not a constant: it changes from chip to chip, with voltage and with
+temperature, from about 46 ps to 109 ps. A ruler whose marks move is useless, unless something
+measures it all the time. Ticksplitter has one more line, fed by its own clock: every clock it
+measures how many taps half a clock spans, and divides every measured or placed edge by that.
+All the lines are made of the same cells on the same silicon, so they speed up and slow down
+together.
+
+![The same edge in three silicon corners: the tap count changes, the calibrated instant does not](docs/figures/calibration.svg)
+
+### 8. Programs on a timeline
+
+With instants to a tick, a program no longer counts clocks. It keeps a **cursor** `T`, moves it
+one bit time at a time, and attaches each pin change to it (`@t`). The change waits in a small
+queue and reaches the pin at its instant, while the program is already preparing the next one.
+This is the UART transmitter running on the chip's model, one frame per clock:
+
+![The UART transmitter: the program runs ahead of the pin, its changes wait in a queue with their instants](docs/figures/cursor_program.svg)
+
+Receiving is the mirror: each input edge comes with its instant, so the time between two edges,
+divided by the bit time, is how many equal bits lie between them. No sampling of the line.
+
+![A UART byte read from the instants of its edges](docs/figures/timestamps_rx.svg)
+
+The rest of this page is the same chip, block by block.
 
 ## Words used on this page
 
@@ -235,7 +309,7 @@ Each SM keeps five time registers and one flag ([sim/model/ISA.md](sim/model/ISA
 - **`S` (16 bits, the step):** set by `time step d`. Any timed write or sample marked **`@t+`**
   uses `T` and then sets `T = T + (S << U)` in the same clock. On a fixed-rate stream, one
   `out pins, 1 @t+` places an edge and advances to the next bit in a single instruction, doing
-  the job of openPIO's old delay field but to a tick.
+  the job of a delay counter, but to a tick.
 - **`E` (32 bits):** the instant of the last input edge popped by `wait event`. `time event + d`
   anchors `T` to that edge, and `time x` / `time y` stores `(E - T) >> U` (or `(now - T) >> U`
   with `time now x`), clamped to `0..65535` (0 if negative). Example: measuring a pulse width
@@ -325,7 +399,7 @@ choosing a source, an index, and an invert bit:
 The host writes `COND_CFG`; `CTRL.RESET` copies it into live `COND`, and the program can
 rewrite any slot with the ALU while running.
 
-`wait` has three modes (condition edge waits from openPIO are gone; input edges use timed
+`wait` has three modes (there is no wait for a pin edge: input edges come from timed
 inputs):
 
 - `wait until t`: stalls until `passed = 1`.
@@ -662,9 +736,9 @@ The Tiny Tapeout chip fits in **8 x 4 tiles (1.72 x 0.71 mm)** on IHP 130 nm CMO
 **one state machine** (`ID = 0x1154`: ISA v1, 1 SM, `'T'`;
 [src/tt_um_theotacconi_ticksplitter.v](src/tt_um_theotacconi_ticksplitter.v)).
 
-Why did two not fit? In openPIO v3, two SMs fit on 8 x 4 tiles (~416k um^2 of cells). Adding
-time-as-data more than doubled each SM ([KNOWLEDGE.md](KNOWLEDGE.md)): a Ticksplitter SM
-synthesizes to ~193k um^2 (+25k PAU) versus v3's 83k (+30k), mostly in the 4-deep event queues
+Why did two not fit? Time as data is not cheap ([KNOWLEDGE.md](KNOWLEDGE.md)): an SM
+synthesizes to ~193k um^2 (+25k PAU), about twice a clock-grid PIO state machine with the same
+FIFOs and line layer, mostly in the 4-deep event queues
 (~33k), the 4-deep timed-write queue (~27k), and 32-bit time state (`T`, `E`, `H`), plus ~303k
 for five delay lines, calibration multipliers, FIFOs, and four edge placers. With 2 SMs,
 synthesized cell area reached ~684k–735k um^2 (66% placement density before resizer, clock
