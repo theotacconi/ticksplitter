@@ -88,7 +88,7 @@ protocols' specifications, not from the emulator: a CAN node, an I2C target and 
 USB host, a Manchester receiver, an ISO 7816 card... (126 tests). For 17 protocols the pins are
 also decoded by sigrok, whose decoders were written by another project and never saw this one;
 the test passes only if sigrok reads the same data. Tests draw from fixed seeds and
-`OPENPIO_SEED` remixes them.
+`TICKSPLITTER_SEED` remixes them.
 
 ### The RTL against the model, every clock
 

@@ -1,5 +1,5 @@
 # The tests on data none was written with: every night, and on demand, the Python tests with
-# OPENPIO_SEED set (test/shared/seeds.py) and the lockstep benches with seeds of their own, all
+# TICKSPLITTER_SEED set (test/shared/seeds.py) and the lockstep benches with seeds of their own, all
 # from one seed, the run's id unless one is given; and what the benches reach of the RTL
 # (test/lockstep/coverage.py), in the run's summary. A failure is run again locally with the
 # seed the summary prints: a test that fails only on fresh data is a finding (AGENT.md).
@@ -21,7 +21,7 @@ jobs:
   model:
     runs-on: ubuntu-24.04
     env:
-      OPENPIO_SEED: ${{ inputs.seed || github.run_id }}
+      TICKSPLITTER_SEED: ${{ inputs.seed || github.run_id }}
     steps:
       - name: checkout repo
         uses: actions/checkout@v6
@@ -38,7 +38,7 @@ jobs:
 
       - name: Model, learner and board tests
         run: |
-          echo "OPENPIO_SEED=$OPENPIO_SEED" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "TICKSPLITTER_SEED=$TICKSPLITTER_SEED" | tee -a "$GITHUB_STEP_SUMMARY"
           failed=0
           for t in test/model/test_*.py test/shared/test_devices.py test/learn/test_learn.py \
                    test/learn/test_captures.py board/test_board.py; do
@@ -52,8 +52,8 @@ jobs:
   lockstep:
     runs-on: ubuntu-24.04
     env:
-      OPENPIO_SEED: ${{ inputs.seed || github.run_id }}
-      OPENPIO_COVERAGE: obj_dir/coverage
+      TICKSPLITTER_SEED: ${{ inputs.seed || github.run_id }}
+      TS_COVERAGE: obj_dir/coverage
     defaults:
       run:
         working-directory: test/lockstep
@@ -73,7 +73,7 @@ jobs:
           pip install yowasp-yosys
 
       - name: Seed
-        run: echo "seed $SEED (OPENPIO_SEED and --seed)" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: echo "seed $SEED (TICKSPLITTER_SEED and --seed)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: One SM against emu.py (netlist)
         run: python3 sm_fuzz.py --seed "$SEED" --programs 30 --cycles 300

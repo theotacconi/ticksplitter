@@ -140,7 +140,7 @@ fact names where it was measured; the commits are in this repository's history.
   model), CRCs anchored to the CRC catalogue's check values, and sigrok's decoders reading the
   same pins (17 protocols). A judge that disagrees is a finding: fix the program or the device,
   never the expectation alone.
-- **Fixed seeds, plus fresh ones**: every test draws from `seeded(n)`; `OPENPIO_SEED` mixes in a
+- **Fixed seeds, plus fresh ones**: every test draws from `seeded(n)`; `TICKSPLITTER_SEED` mixes in a
   new seed; the `fresh` workflow runs everything on a new seed every night.
 - **Formal (SymbiYosys, k-induction)**: FIFOs pass every word once, in order, unchanged, with
   any SRAM that keeps its contract; every instruction takes a known number of strobes; the
