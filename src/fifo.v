@@ -119,7 +119,7 @@ module fifo (
 
     always @(posedge clk) begin
         if (!rst_n || reset) begin
-            {txf, rxf} <= 128'd0;
+            txf <= 64'd0;
             {txh, rxh} <= 4'd0;
             {txn, rxn} <= 6'd0;
             {in_v, out_v, tx_fl, rx_fl} <= 4'd0;
@@ -137,9 +137,7 @@ module fifo (
                 txf[16*tx_tail +: 16] <= ram_rdata;
             txh <= txh + {1'b0, tx_pop};
             txn <= txn_l;
-            // RX front: the SM pushes at the tail, a store takes the head
-            if (rx_push)
-                rxf[16*rx_tail +: 16] <= rx_data;
+            // RX front: the SM pushes at the tail (rxf, below), a store takes the head
             rxh <= rxh + {1'b0, do_rxst};
             rxn <= rxn_sm - {2'd0, do_rxst};
             // IN and OUT registers
@@ -168,6 +166,14 @@ module fifo (
                 turn <= req + 2'd1;
         end
     end
+
+    // The RX front's words, with no reset: a word counts only once rxn counts it, and a reset
+    // zeroes rxn, so a word pushed in the clock of a reset is dropped all the same. Without the
+    // reset, the host's CTRL write (an SCLK edge, through the SPI decode, across the die) no
+    // longer reaches these 64 flip-flops: it was the slowest path of the chip.
+    always @(posedge clk)
+        if (rx_push)
+            rxf[16*rx_tail +: 16] <= rx_data;
 
 `ifdef FORMAL
     // test/formal/fifo.sby: after a chip reset, for every host and SM sequence and any SRAM
