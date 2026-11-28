@@ -2,37 +2,37 @@
 <title id="t">Program and control</title>
 <desc id="d">The state machine runs one 16-bit instruction every clock with no clock divider, no pages, and no delay or side-set field. An 8-bit PC addresses all 256 instructions. Bits 15 to 13 are the opcode; bits 12 to 0 carry the fields. Time registers T, S, E, H, U and passed schedule actions into a 4-entry timed-write queue, and every stall has a known cause.</desc>
 <style>
-.bg { fill: #ffffff; }
-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2933; }
+.bg { fill: #121316; stroke: #282a30; stroke-width: 1; }
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e0e0e0; }
 .h { font-size: 15px; font-weight: 700; }
-.d { font-size: 13px; fill: #3e4c59; }
-.small { font-size: 11.5px; fill: #7b8794; }
-.ld { font-size: 12.5px; fill: #1d5fbf; }
-.lc { font-size: 12.5px; fill: #52606d; }
-.term { font-size: 12.5px; font-weight: 700; fill: #1f2933; }
-.def { font-size: 12.5px; fill: #3e4c59; }
-.group { font-size: 12.5px; font-weight: 700; fill: #616e7c; }
+.d { font-size: 13px; fill: #cbd5e1; }
+.small { font-size: 11.5px; fill: #64748b; }
+.ld { font-size: 12.5px; fill: #38bdf8; }
+.lc { font-size: 12.5px; fill: #94a3b8; }
+.term { font-size: 12.5px; font-weight: 700; fill: #facc15; }
+.def { font-size: 12.5px; fill: #cbd5e1; }
+.group { font-size: 12.5px; font-weight: 700; fill: #94a3b8; }
 .chiptitle { font-size: 17px; font-weight: 700; }
 .smtitle { font-size: 15px; font-weight: 700; }
-.b { fill: #ffffff; stroke: #9aa5b1; stroke-width: 1.5; }
-.bar { fill: #f0f2f5; stroke: #9aa5b1; stroke-width: 1.5; }
-.chip { fill: #f7f8fa; stroke: #323f4b; stroke-width: 2.5; }
-.sm { fill: #ffffff; stroke: #616e7c; stroke-width: 1.8; }
-.core { fill: #f7f8fa; stroke: #cbd2d9; stroke-width: 1.2; stroke-dasharray: 5 4; }
-.q { fill: #e8f0fc; stroke: #1d5fbf; stroke-width: 1.5; }
-.pau { fill: #eef7f0; stroke: #2f8a4c; stroke-width: 1.5; }
-.time { fill: #f4f0fc; stroke: #6b46c1; stroke-width: 1.8; }
-.sel { fill: #fff8e6; stroke: #b7791f; stroke-width: 1.5; }
-.legend { fill: #f7f8fa; stroke: #cbd2d9; stroke-width: 1.2; }
-.data { fill: none; stroke: #1d5fbf; stroke-width: 2.2; }
-.ctl { fill: none; stroke: #7b8794; stroke-width: 1.6; }
-.dash { fill: none; stroke: #1d5fbf; stroke-width: 1.8; stroke-dasharray: 6 5; }
-.ah-data, .ah-dash { fill: #1d5fbf; }
-.ah-ctl { fill: #7b8794; }
-.cell { fill: #ffffff; stroke: #b7791f; stroke-width: 1.3; }
+.b { fill: #1a1c21; stroke: #475569; stroke-width: 1.5; }
+.bar { fill: #1e2127; stroke: #475569; stroke-width: 1.5; }
+.chip { fill: #16181c; stroke: #94a3b8; stroke-width: 2.5; }
+.sm { fill: #1a1c21; stroke: #64748b; stroke-width: 1.8; }
+.core { fill: #16181c; stroke: #334155; stroke-width: 1.2; stroke-dasharray: 5 4; }
+.q { fill: rgba(56,189,248,0.10); stroke: #38bdf8; stroke-width: 1.5; }
+.pau { fill: rgba(34,197,94,0.10); stroke: #22c55e; stroke-width: 1.5; }
+.time { fill: rgba(167,139,250,0.10); stroke: #a78bfa; stroke-width: 1.8; }
+.sel { fill: rgba(250,204,21,0.12); stroke: #facc15; stroke-width: 1.5; }
+.legend { fill: #16181c; stroke: #334155; stroke-width: 1.2; }
+.data { fill: none; stroke: #38bdf8; stroke-width: 2.2; }
+.ctl { fill: none; stroke: #64748b; stroke-width: 1.6; }
+.dash { fill: none; stroke: #38bdf8; stroke-width: 1.8; stroke-dasharray: 6 5; }
+.ah-data, .ah-dash { fill: #38bdf8; }
+.ah-ctl { fill: #64748b; }
+.cell { fill: #1a1c21; stroke: #facc15; stroke-width: 1.3; }
 </style>
 <defs><marker id="data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-data"/></marker><marker id="datas" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-data"/></marker><marker id="ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-ctl"/></marker><marker id="ctls" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-ctl"/></marker><marker id="dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah-dash"/></marker><marker id="dashs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="ah-dash"/></marker></defs>
-<rect x="0" y="0" width="1240" height="735" rx="18" class="bg"/>
+<rect x="0" y="0" width="1240" height="735" rx="8" class="bg"/>
 <text x="40" y="36" class="group" text-anchor="start">One instruction every clock — no clock divider, no pages, no delay or side-set field</text>
 <polygon points="290,70 320,84 320,246 290,260" class="sel"/>
 <text x="305.0" y="62" class="small" text-anchor="middle">next instruction</text>
