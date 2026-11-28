@@ -614,6 +614,38 @@ def timestamps_rx() -> None:
     fig.save("timestamps_rx.svg")
 
 
+def cable_skew() -> None:
+    """One edge to two pins, one through a cable: a clocked chip sees 20 or 40 ns depending on
+    where the edge falls; the instants differ by the cable's delay wherever it falls."""
+    delay = 21.09                                   # ns: about 4 m of coaxial cable
+    w = Wave(t0=0, t1=100, tracks=3, left=110, right=32, top=40, track_h=36, gap=22, bottom=64)
+    fig = Figure(w.w, w.h, "A cable's delay, measured",
+                 "One edge reaches pin A directly and pin B through about 4 m of cable. Counting "
+                 "clocks, the delay comes out as 20 or 40 ns depending on where the edge falls. "
+                 "Subtracting the two edge instants gives 270 ticks, 21.09 ns, wherever it falls.")
+    fig.static += w.grid(20, lambda t: f"{t:.0f} ns")
+    fig.static += w.label(0, "CLOCK", "50 MHz", BLUE)
+    fig.static += w.label(1, "PIN A", "direct", YELLOW)
+    fig.static += w.label(2, "PIN B", "via cable", PURPLE)
+    fig.static += w.clock(0, CLK)
+    starts = [3 + k * 0.5 for k in range(0, 75)]
+    for k, t in enumerate(starts):
+        tb = t + delay
+        parts = w.signal(1, [(w.t0, 0), (t, 1)], YELLOW) + w.signal(2, [(w.t0, 0), (tb, 1)], PURPLE)
+        parts += w.marker(t, YELLOW, 1, 2) + w.marker(tb, PURPLE, 2, 2)
+        parts += w.span(2, t, tb, "", GREEN)
+        parts.append(text(w.x(tb) + 10, w.rails(2)[0] - 9, f"E_B - E_A = {round(delay / CLK * 256)} ticks",
+                          GREEN, 10, "start", 700))
+        ca, cb = math.ceil(t / CLK) * CLK, math.ceil(tb / CLK) * CLK
+        y = w.rails(2)[1] + 30
+        parts.append(text(w.left, y, f"counting clocks: {cb - ca:.0f} ns", RED, 11.5, "start", 700))
+        parts.append(text(w.w - w.right, y, f"with instants: {delay:.2f} ns", GREEN, 11.5, "end", 700))
+        fig.frame(parts, 0.09)
+        if abs(t - 12) < 0.01:
+            fig.poster = k
+    fig.save("cable_skew.svg")
+
+
 def judges() -> None:
     """Every check has an independent judge: who checks what, one pair lit at a time."""
     rows = [
@@ -664,6 +696,7 @@ if __name__ == "__main__":
     calibration()
     cursor_program()
     timestamps_rx()
+    cable_skew()
     judges()
     for p in sorted(OUT.glob("*.svg")):
         print(f"{p.relative_to(OUT.parent.parent)}  {p.stat().st_size // 1024} KB")

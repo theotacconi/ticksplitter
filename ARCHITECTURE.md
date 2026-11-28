@@ -120,8 +120,9 @@ This is the UART transmitter running on the chip's model, one frame per clock:
 
 ![The UART transmitter: the program runs ahead of the pin, its changes wait in a queue with their instants](docs/figures/cursor_program.svg)
 
-Receiving is the mirror: each input edge comes with its instant, so the time between two edges,
-divided by the bit time, is how many equal bits lie between them. No sampling of the line.
+Receiving is the mirror: each input edge comes with its instant. A receiver can anchor its
+samples to the start bit's edge, to a tick, or read a byte from the edges alone: the time between
+two edges, divided by the bit time, is how many equal bits lie between them.
 
 ![A UART byte read from the instants of its edges](docs/figures/timestamps_rx.svg)
 

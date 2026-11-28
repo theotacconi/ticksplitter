@@ -191,6 +191,10 @@ bit:
 - The bit loop takes 3 clocks and a bit lasts 434: the loop runs ahead until the 4-entry write queue is full, then `out` stalls until a write leaves the queue. Nothing waits on a clock count.
 - Because pin 0 is a timed output, every edge lands on its tick. On a pin without one, it would land on the first clock edge at or after its instant: never early, at most a clock late.
 
+The same program on the chip's model, with a bit shortened to 6.4 clocks so a frame fits: the program runs ahead, each `@t` write waits in the queue with its instant, and `out` stalls while the queue is full.
+
+![uart_tx.asm on the model, clock by clock: the cursor, the queue and the pin](docs/figures/cursor_program.svg)
+
 ### Taking edges: a UART receiver
 
 [programs/uart/uart_rx.asm](programs/uart/uart_rx.asm). Instead of sampling the line 16 times a bit to find the start bit, it takes the start bit's edge with its exact instant and samples every bit at its centre from there.
@@ -265,6 +269,8 @@ push:
 ```
 
 `time x` is the measuring instruction: `X = (E - T) >> U`, clamped to 0..65535. With `U = 0` it's in ticks: one word per edge, and thousands of edges average to a fraction of a tick.
+
+![One edge to two pins, one through a cable: counting clocks gives 20 or 40 ns, the instants give 270 ticks wherever the edge falls](docs/figures/cable_skew.svg)
 
 ## 5. Instruction formats
 
