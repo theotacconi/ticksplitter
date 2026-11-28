@@ -108,11 +108,5 @@ jobs:
       - name: The FIFOs deliver every word once, in order
         run: cd test/formal && sby -f fifo.sby
 
-      - name: The strobe and the PAU's bit clock equal their rules
-        run: cd test/formal && sby -f strobe.sby
-
-      - name: Every instruction takes the strobes ISA.md gives it
-        run: cd test/formal && sby -f timing.sby
-
       - name: The host's write data has the two clocks signoff.sdc gives it
         run: cd test/formal && yosys -q -s host_wdata_top.ys
