@@ -73,11 +73,18 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install Verilator and Yosys
+      # Verilator and Yosys of the Containerfile's oss-cad-suite release: Ubuntu's Verilator (5.020)
+      # does not converge on the delay lines' models in the top (the dev container's does)
+      - name: Install oss-cad-suite and sigrok
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y verilator g++ make sigrok-cli
-          pip install yowasp-yosys
+          sudo apt-get install -y g++ make sigrok-cli
+          r=$(sed -n 's/^ARG OSS_CAD_SUITE=//p' "$GITHUB_WORKSPACE/Containerfile")
+          curl -fsSL "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/$r/oss-cad-suite-linux-x64-$(echo $r | tr -d -).tgz" \
+            | tar -xz -C "$RUNNER_TEMP"
+          # by name, not on PATH, where its python3 would shadow setup-python's
+          echo "VERILATOR=$RUNNER_TEMP/oss-cad-suite/bin/verilator" >> "$GITHUB_ENV"
+          echo "YOSYS=$RUNNER_TEMP/oss-cad-suite/bin/yosys" >> "$GITHUB_ENV"
 
       - name: One SM against emu.py (netlist)
         run: cd test/lockstep && python3 sm_fuzz.py --programs 30 --cycles 300
