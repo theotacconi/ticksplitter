@@ -1,0 +1,867 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 292" width="696" height="292" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
+<title id="t">A delay line</title><desc id="d">An edge enters a chain of 16 buffers on the left and lights one tap every 68 ps; below, the input and taps 4, 8 and 16 are the same edge, each a little later.</desc>
+<rect x="0.5" y="0.5" width="695" height="291" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
+<text x="84" y="45" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">IN →</text>
+<text x="84" y="57" fill="#64748b" font-size="9.5" text-anchor="end">16 buffers</text>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<text x="223.31" y="70" fill="#64748b" font-size="9.5" text-anchor="middle">tap 4</text>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<text x="368.81" y="70" fill="#64748b" font-size="9.5" text-anchor="middle">tap 8</text>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<text x="514.31" y="70" fill="#64748b" font-size="9.5" text-anchor="middle">tap 12</text>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<rect x="643.62" y="30" width="32.38" height="26" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<text x="659.81" y="70" fill="#64748b" font-size="9.5" text-anchor="middle">tap 16</text>
+<line x1="96" y1="96" x2="96" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<line x1="142.19" y1="96" x2="142.19" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<text x="142.19" y="278" fill="#64748b" font-size="10" text-anchor="middle">0 ps</text>
+<line x1="188.38" y1="96" x2="188.38" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<line x1="234.57" y1="96" x2="234.57" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<text x="234.57" y="278" fill="#64748b" font-size="10" text-anchor="middle">200 ps</text>
+<line x1="280.76" y1="96" x2="280.76" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<line x1="326.95" y1="96" x2="326.95" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<text x="326.95" y="278" fill="#64748b" font-size="10" text-anchor="middle">400 ps</text>
+<line x1="373.14" y1="96" x2="373.14" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<line x1="419.33" y1="96" x2="419.33" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<text x="419.33" y="278" fill="#64748b" font-size="10" text-anchor="middle">600 ps</text>
+<line x1="465.52" y1="96" x2="465.52" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<line x1="511.71" y1="96" x2="511.71" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<text x="511.71" y="278" fill="#64748b" font-size="10" text-anchor="middle">800 ps</text>
+<line x1="557.9" y1="96" x2="557.9" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<line x1="604.1" y1="96" x2="604.1" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<text x="604.1" y="278" fill="#64748b" font-size="10" text-anchor="middle">1000 ps</text>
+<line x1="650.29" y1="96" x2="650.29" y2="264" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<text x="84" y="118" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">IN</text>
+<text x="84" y="131" fill="#64748b" font-size="9.5" text-anchor="end">+0 ps</text>
+<line x1="96" y1="130" x2="678" y2="130" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<path d="M96,130 L141.03,130 L143.35,110 L678,110 L678,130 L96,130 Z" fill="#facc15" fill-opacity="0.07"/>
+<path d="M96,130 L141.03,130 L143.35,110 L678,110" fill="none" stroke="#facc15" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="84" y="160" fill="#38bdf8" font-size="11" text-anchor="end" font-weight="700">TAP 4</text>
+<text x="84" y="173" fill="#64748b" font-size="9.5" text-anchor="end">+272 ps</text>
+<line x1="96" y1="172" x2="678" y2="172" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<path d="M96,172 L266.66,172 L268.99,152 L678,152 L678,172 L96,172 Z" fill="#38bdf8" fill-opacity="0.07"/>
+<path d="M96,172 L266.66,172 L268.99,152 L678,152" fill="none" stroke="#38bdf8" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="84" y="202" fill="#22c55e" font-size="11" text-anchor="end" font-weight="700">TAP 8</text>
+<text x="84" y="215" fill="#64748b" font-size="9.5" text-anchor="end">+544 ps</text>
+<line x1="96" y1="214" x2="678" y2="214" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<path d="M96,214 L392.3,214 L394.63,194 L678,194 L678,214 L96,214 Z" fill="#22c55e" fill-opacity="0.07"/>
+<path d="M96,214 L392.3,214 L394.63,194 L678,194" fill="none" stroke="#22c55e" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="84" y="244" fill="#a78bfa" font-size="11" text-anchor="end" font-weight="700">TAP 16</text>
+<text x="84" y="257" fill="#64748b" font-size="9.5" text-anchor="end">+1088 ps</text>
+<line x1="96" y1="256" x2="678" y2="256" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<path d="M96,256 L643.58,256 L645.91,236 L678,236 L678,256 L96,256 Z" fill="#a78bfa" fill-opacity="0.07"/>
+<path d="M96,256 L643.58,256 L645.91,236 L678,236" fill="none" stroke="#a78bfa" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<g opacity="0"><animate attributeName="opacity" values="1;0" keyTimes="0;0.20202" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 0 ps: the edge has passed 0 buffers</text>
+<line x1="142.19" y1="106" x2="142.19" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.20202;0.21212" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="9.52" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 20 ps: the edge has passed 0 buffers</text>
+<line x1="151.43" y1="106" x2="151.43" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.21212;0.22222" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="19.04" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 40 ps: the edge has passed 0 buffers</text>
+<line x1="160.67" y1="106" x2="160.67" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.22222;0.23232" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="28.57" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 60 ps: the edge has passed 0 buffers</text>
+<line x1="169.9" y1="106" x2="169.9" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.23232;0.24242" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="5.71" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 80 ps: the edge has passed 1 buffer</text>
+<line x1="179.14" y1="106" x2="179.14" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.24242;0.25253" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="15.24" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 100 ps: the edge has passed 1 buffer</text>
+<line x1="188.38" y1="106" x2="188.38" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.25253;0.26263" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="24.76" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 120 ps: the edge has passed 1 buffer</text>
+<line x1="197.62" y1="106" x2="197.62" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.26263;0.27273" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="1.9" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 140 ps: the edge has passed 2 buffers</text>
+<line x1="206.86" y1="106" x2="206.86" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.27273;0.28283" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="11.43" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 160 ps: the edge has passed 2 buffers</text>
+<line x1="216.1" y1="106" x2="216.1" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.28283;0.29293" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="20.95" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 180 ps: the edge has passed 2 buffers</text>
+<line x1="225.33" y1="106" x2="225.33" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.29293;0.30303" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="30.47" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 200 ps: the edge has passed 2 buffers</text>
+<line x1="234.57" y1="106" x2="234.57" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.30303;0.31313" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="7.62" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 220 ps: the edge has passed 3 buffers</text>
+<line x1="243.81" y1="106" x2="243.81" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.31313;0.32323" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="17.14" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 240 ps: the edge has passed 3 buffers</text>
+<line x1="253.05" y1="106" x2="253.05" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.32323;0.33333" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="26.66" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 260 ps: the edge has passed 3 buffers</text>
+<line x1="262.29" y1="106" x2="262.29" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.33333;0.34343" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="3.81" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 280 ps: the edge has passed 4 buffers</text>
+<line x1="271.52" y1="106" x2="271.52" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.34343;0.35354" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="13.33" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 300 ps: the edge has passed 4 buffers</text>
+<line x1="280.76" y1="106" x2="280.76" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.35354;0.36364" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="22.85" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 320 ps: the edge has passed 4 buffers</text>
+<line x1="290" y1="106" x2="290" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.36364;0.37374" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 340 ps: the edge has passed 5 buffers</text>
+<line x1="299.24" y1="106" x2="299.24" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.37374;0.38384" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="9.52" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 360 ps: the edge has passed 5 buffers</text>
+<line x1="308.48" y1="106" x2="308.48" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.38384;0.39394" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="19.04" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 380 ps: the edge has passed 5 buffers</text>
+<line x1="317.71" y1="106" x2="317.71" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.39394;0.40404" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="28.57" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 400 ps: the edge has passed 5 buffers</text>
+<line x1="326.95" y1="106" x2="326.95" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.40404;0.41414" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="5.71" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 420 ps: the edge has passed 6 buffers</text>
+<line x1="336.19" y1="106" x2="336.19" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="1"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.41414;0.42424" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="15.24" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 440 ps: the edge has passed 6 buffers</text>
+<line x1="345.43" y1="106" x2="345.43" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.42424;0.43434" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="24.76" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 460 ps: the edge has passed 6 buffers</text>
+<line x1="354.67" y1="106" x2="354.67" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.43434;0.44444" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="1.9" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 480 ps: the edge has passed 7 buffers</text>
+<line x1="363.9" y1="106" x2="363.9" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.44444;0.45455" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="11.43" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 500 ps: the edge has passed 7 buffers</text>
+<line x1="373.14" y1="106" x2="373.14" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.45455;0.46465" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="20.95" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 520 ps: the edge has passed 7 buffers</text>
+<line x1="382.38" y1="106" x2="382.38" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.46465;0.47475" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="30.47" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 540 ps: the edge has passed 7 buffers</text>
+<line x1="391.62" y1="106" x2="391.62" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.47475;0.48485" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="7.62" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 560 ps: the edge has passed 8 buffers</text>
+<line x1="400.86" y1="106" x2="400.86" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.48485;0.49495" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="17.14" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 580 ps: the edge has passed 8 buffers</text>
+<line x1="410.1" y1="106" x2="410.1" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.49495;0.50505" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="26.66" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 600 ps: the edge has passed 8 buffers</text>
+<line x1="419.33" y1="106" x2="419.33" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.50505;0.51515" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="3.81" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 620 ps: the edge has passed 9 buffers</text>
+<line x1="428.57" y1="106" x2="428.57" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.51515;0.52525" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="13.33" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 640 ps: the edge has passed 9 buffers</text>
+<line x1="437.81" y1="106" x2="437.81" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.52525;0.53535" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="22.85" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 660 ps: the edge has passed 9 buffers</text>
+<line x1="447.05" y1="106" x2="447.05" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.53535;0.54545" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 680 ps: the edge has passed 10 buffers</text>
+<line x1="456.29" y1="106" x2="456.29" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.54545;0.55556" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="9.52" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 700 ps: the edge has passed 10 buffers</text>
+<line x1="465.52" y1="106" x2="465.52" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.55556;0.56566" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="19.04" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 720 ps: the edge has passed 10 buffers</text>
+<line x1="474.76" y1="106" x2="474.76" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.56566;0.57576" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="28.57" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 740 ps: the edge has passed 10 buffers</text>
+<line x1="484" y1="106" x2="484" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.57576;0.58586" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="5.71" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 760 ps: the edge has passed 11 buffers</text>
+<line x1="493.24" y1="106" x2="493.24" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.58586;0.59596" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="15.24" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 780 ps: the edge has passed 11 buffers</text>
+<line x1="502.48" y1="106" x2="502.48" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.59596;0.60606" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="24.76" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 800 ps: the edge has passed 11 buffers</text>
+<line x1="511.71" y1="106" x2="511.71" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.60606;0.61616" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="1.9" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 820 ps: the edge has passed 12 buffers</text>
+<line x1="520.95" y1="106" x2="520.95" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.61616;0.62626" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="11.43" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 840 ps: the edge has passed 12 buffers</text>
+<line x1="530.19" y1="106" x2="530.19" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.62626;0.63636" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="20.95" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 860 ps: the edge has passed 12 buffers</text>
+<line x1="539.43" y1="106" x2="539.43" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.63636;0.64646" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="30.47" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 880 ps: the edge has passed 12 buffers</text>
+<line x1="548.67" y1="106" x2="548.67" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.64646;0.65657" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="7.62" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 900 ps: the edge has passed 13 buffers</text>
+<line x1="557.9" y1="106" x2="557.9" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.65657;0.66667" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="17.14" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 920 ps: the edge has passed 13 buffers</text>
+<line x1="567.14" y1="106" x2="567.14" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.66667;0.67677" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="26.66" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 940 ps: the edge has passed 13 buffers</text>
+<line x1="576.38" y1="106" x2="576.38" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.67677;0.68687" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="3.81" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 960 ps: the edge has passed 14 buffers</text>
+<line x1="585.62" y1="106" x2="585.62" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.68687;0.69697" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="13.33" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 980 ps: the edge has passed 14 buffers</text>
+<line x1="594.86" y1="106" x2="594.86" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.69697;0.70707" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="22.85" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1000 ps: the edge has passed 14 buffers</text>
+<line x1="604.1" y1="106" x2="604.1" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.70707;0.71717" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1020 ps: the edge has passed 15 buffers</text>
+<line x1="613.33" y1="106" x2="613.33" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.71717;0.72727" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="643.62" y="30" width="9.52" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1040 ps: the edge has passed 15 buffers</text>
+<line x1="622.57" y1="106" x2="622.57" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.72727;0.73737" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="643.62" y="30" width="19.04" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1060 ps: the edge has passed 15 buffers</text>
+<line x1="631.81" y1="106" x2="631.81" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.73737;0.74747" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="643.62" y="30" width="28.57" height="26" rx="3" fill="#facc15" fill-opacity="0.45"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1080 ps: the edge has passed 15 buffers</text>
+<line x1="641.05" y1="106" x2="641.05" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.74747;0.75758" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="643.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1100 ps: the edge has passed 16 buffers</text>
+<line x1="650.29" y1="106" x2="650.29" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.75758;0.76768" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="643.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1120 ps: the edge has passed 16 buffers</text>
+<line x1="659.52" y1="106" x2="659.52" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.76768;0.77778" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="643.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1140 ps: the edge has passed 16 buffers</text>
+<line x1="668.76" y1="106" x2="668.76" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.77778;0.78788" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="643.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1160 ps: the edge has passed 16 buffers</text>
+<line x1="678" y1="106" x2="678" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.78788;0.79798" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="643.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1180 ps: the edge has passed 16 buffers</text>
+<line x1="687.24" y1="106" x2="687.24" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;0.79798" calcMode="discrete" dur="6.930s" repeatCount="indefinite"/>
+<rect x="98" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="134.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="170.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="207.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="243.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="279.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="316.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="352.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="389" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="425.38" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="461.75" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="498.12" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="534.5" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="570.88" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="607.25" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<rect x="643.62" y="30" width="32.38" height="26" rx="3" fill="#facc15" fill-opacity="0.85"/>
+<text x="678" y="20" fill="#facc15" font-size="10.5" text-anchor="end" font-weight="700">t = 1200 ps: the edge has passed 16 buffers</text>
+<line x1="696.48" y1="106" x2="696.48" y2="260" stroke="#facc15" stroke-width="1.2" stroke-dasharray="3 3" stroke-opacity="0.8"/>
+</g>
+</svg>

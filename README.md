@@ -10,11 +10,15 @@ It is built on the IHP 130 nm CMOS5L process through [Tiny Tapeout](https://tiny
 
 A digital chip does everything on the edges of its clock. At 50 MHz the edges are 20 ns apart, so a pin can only change on a 20 ns grid, and an input is only looked at every 20 ns.
 
+![A change wanted between two clock edges: a clocked pin waits for the next edge, Ticksplitter's pin changes on time](docs/figures/clock_grid.svg)
+
 Most of the time that's fine. But 115200 baud from 50 MHz is **434.03 clocks** a bit. A pin on the grid either holds every bit for 434 clocks, and the frame drifts, or alternates between 434 and 435, and every edge jitters by up to a clock. On the input side, a pulse can only be measured in whole clocks, so a UART receiver has to look at the line many times a bit just to find its edges.
 
 ## The idea
 
 A logic gate is not instant: a buffer copies its input to its output about 70 ps later. Put a few hundred buffers in a row and tap the output of each one, and an edge entering the chain reaches tap $k$ after $k$ buffer delays. That's a **delay line**, made only of ordinary digital gates.
+
+![An edge running down a chain of 16 buffers, one tap every 68 ps](docs/figures/delay_line.svg)
 
 Ticksplitter uses it both ways:
 
