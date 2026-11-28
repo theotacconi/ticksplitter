@@ -1,8 +1,9 @@
 # Ticksplitter: write-up
 
-*Draft. The architecture is in [ARCHITECTURE.md](ARCHITECTURE.md), the exact rules in
-[sim/model/ISA.md](sim/model/ISA.md) and [sim/model/HOST.md](sim/model/HOST.md); this page says
-what is new, how it was built and, mostly, how it was checked.*
+*How the chip works is in [ARCHITECTURE.md](ARCHITECTURE.md), with pictures; the exact rules
+in [MANUAL.md](MANUAL.md), [sim/model/ISA.md](sim/model/ISA.md) and
+[sim/model/HOST.md](sim/model/HOST.md). This page says what is new, how it was built and,
+mostly, how it was checked, with the commands to check it again.*
 
 ## In one paragraph
 
@@ -21,7 +22,8 @@ stuffing, CRCs, clock recovery, bus monitoring) whose bit time is also in ticks.
   434 (and runs 72 ppm fast) or dithers between 434 and 435 (and jitters a clock). Ticksplitter
   places every edge on its instant: the bit time is 111112 ticks, 8 ppm from exact, with no
   jitter. The same holds for DALI's 1200 baud, WS2812's 1.25 us, or 10BASE-T's 50 ns half-bit,
-  which is 2.5 clocks: the Ethernet receiver runs at 50 MHz, where openPIO needed 60 MHz.
+  which is 2.5 clocks: the Ethernet receiver runs at 50 MHz, where a clock-grid receiver needs
+  a clock that divides 50 ns.
 - **Measuring instead of oversampling.** A receiver gets each edge's instant, so it measures a
   bit's width in one step. The PAU recovers a clock from these instants; `learn.py` measures a
   recording's bit time to a fraction of a clock and writes a receiver for it.
@@ -41,9 +43,9 @@ stuffing, CRCs, clock recovery, bus monitoring) whose bit time is also in ticks.
 
 ## How it was designed
 
-Ticksplitter grew out of openPIO, a cycle-exact PIO with the same line layer that was signed off
-for the same Tiny Tapeout slot (tag `openpio-v3`). Before committing to time as data we checked
-that it could be built:
+Ticksplitter grew out of an earlier design of ours, a cycle-exact PIO with the same line layer,
+signed off for the same Tiny Tapeout slot. Before committing to time as data we checked that it
+could be built:
 
 1. **Delay lines in this process.** One routed `buf_1` delays an edge by 46 / 68 / 109 ps (fast /
    typical / slow corner). Gate-level simulation with SDF of a line, its two latch banks and the
@@ -51,11 +53,12 @@ that it could be built:
 2. **On real silicon, of a kind.** The same scheme in the Tang Nano 20K's carry chain measured a
    Pico's edges on the bench: two lines correlated at 0.973, and the clock-fed reference line cut
    the edge error from 191 to 106 ps.
-3. **In the area.** openPIO plus four channels and two placers was hardened for 8 x 4 tiles and
-   met 20 ns in every corner.
+3. **In the area.** That PIO plus four timed inputs and two placers was hardened for 8 x 4
+   tiles and met 20 ns in every corner.
 
 Then, in order: the instruction set (ISA v1) and host interface as documents; a Python model that
-implements them; the assembler; every openPIO program ported and passing its tests on the model;
+implements them; the assembler; every program of the earlier design rewritten on a timeline and
+passing its tests on the model;
 the RTL; hardening. The model came first so that every later step had something exact to be
 checked against.
 
@@ -71,6 +74,8 @@ one; the model and the RTL keep 1, 2 or 4.
 ## How it was verified
 
 The rule throughout: **every check has an independent judge**, and every judge is itself checked.
+
+![Who checks what: documents, model, reference devices, sigrok, planted bugs, routed delays and other people's hardware](docs/figures/judges.svg)
 
 ### The specification you can run
 
@@ -176,7 +181,7 @@ the programs must not depend on it.
 | a masked write could change a pin outside the SM's mask | `sm_fuzz.py`, one seed |
 | channel A's level for the PAU: model kept a history the hardware cannot; RTL zeroed it on reset | chip lockstep once it loaded PAU programs |
 | after a stop, the model caught up in one clock, the hardware one step a clock | chip lockstep once stops were allowed |
-| a pin's value from three registers could glitch when a PAU released it | review against a rule from openPIO's board |
+| a pin's value from three registers could glitch when a PAU released it | review against a rule learned on the earlier design's board |
 | I2C and PS/2 taking an extra edge pair on slow open-drain rises | the board, then a logic analyzer and the SM's registers |
 | a hand-written multiplier that made synthesis hang for hours | hardening |
 | the placers converted ticks with the reference line's taps, which drive two latches each and are slower: every placed fraction came out at 0.6 of itself | gate level with routed delays |
@@ -184,6 +189,33 @@ the programs must not depend on it.
 | the FPGA's reference line, the same race but larger, read 19 taps for 176 while every board check passed | the finding above, then a new board check |
 | an edge placed late in its clock outlived it, and the select's return to 0 let it out up to 2 ns early | gate level with routed delays |
 | a gain written on a window's last clock: the RTL took it a window early | chip lockstep, against the specification's order |
+
+## Check it yourself
+
+Everything above runs from a clone. The model, the assembler and the programs need only Python
+3 and, for the program tests, `sigrok-cli` (a package on Fedora and Ubuntu), the independent
+decoder. The Verilog tools run in a container defined by `Containerfile` (podman or docker), so
+nothing else is installed: `scripts/dev.sh <command>` runs a command inside it, from the
+current directory.
+
+| What | Command | Time |
+|---|---|---|
+| the specification: instruction set, assembler, chip model | `python3 -m pytest -q test/model` | seconds |
+| every program against its reference device, and the table in [programs/README.md](programs/README.md) | `python3 programs/report.py` | minutes |
+| one SM against the model, random programs | `cd test/lockstep && ../../scripts/dev.sh python3 sm_fuzz.py --programs 30 --cycles 300` | minutes |
+| the chip core against the model, 1, 2 or 4 SMs | `cd test/lockstep && ../../scripts/dev.sh python3 chip_lockstep.py --runs 40 --cycles 5000` | minutes |
+| every program test with the RTL in the bench | `cd test/lockstep && ../../scripts/dev.sh python3 programs.py` | ~1 hour |
+| the Tiny Tapeout top through its pads | `cd test/lockstep && ../../scripts/dev.sh python3 top_lockstep.py --runs 10 --cycles 20000` | minutes |
+| the FIFOs, proved | `cd test/formal && ../../scripts/dev.sh sby -f fifo.sby` | a minute |
+| the host's 2-clock write path, proved | `cd test/formal && ../../scripts/dev.sh yosys -q -s host_wdata_top.ys` | seconds |
+| the top through its pins (cocotb) | `cd test && ../scripts/dev.sh make -B` | a minute |
+| the same on the hardened netlist, routed delays per corner | `python3 test/gl_sdf.py <final dir> <PDK_ROOT>`, then `make GATES=yes GL_SDF=1` | ~1 hour |
+
+Random data comes from fixed seeds, so a failure repeats. `TICKSPLITTER_SEED=<n>` mixes in a new
+one, for data no test was written with; the lockstep benches take `--seed`. On GitHub,
+`model.yaml` and `test.yaml` run these checks when the files they cover change, and `fresh.yaml`
+runs them every night with new seeds, with the coverage the benches reached
+(`test/lockstep/coverage.py`) in the run's summary.
 
 ## Tools
 

@@ -614,6 +614,47 @@ def timestamps_rx() -> None:
     fig.save("timestamps_rx.svg")
 
 
+def judges() -> None:
+    """Every check has an independent judge: who checks what, one pair lit at a time."""
+    rows = [
+        ("ISA.md + HOST.md", "the written rules", "Python model", "conformance tests, instruction by instruction", YELLOW),
+        ("Python model", "the runnable rules", "Verilog", "lockstep: every pin, every clock", BLUE),
+        ("reference devices", "from the protocol specs", "programs", "a CAN node, a USB host, an I2C target...", GREEN),
+        ("sigrok decoders", "written by another project", "programs' pins", "must read the same data", GREEN),
+        ("planted bugs", "mutants of the RTL", "the harnesses", "a harness that passes may not look", RED),
+        ("routed delays", "the layout's SDF, 3 corners", "delay lines", "gate level, intervals to the tap", PURPLE),
+        ("a Pico's UART, SPI, I2C", "and a logic analyzer", "the FPGA board", "hardware written by other people", AMBER),
+    ]
+    width, top, row_h = 880, 58, 44
+    height = top + len(rows) * row_h + 20
+    fig = Figure(width, height, "Every check has an independent judge",
+                 "Who checks what: the documents check the model, the model checks the Verilog, devices "
+                 "written from the protocol specifications and another project's decoders check the "
+                 "programs, planted bugs check the harnesses, routed delays check the delay lines, and "
+                 "other people's hardware checks the board.")
+    xa, wa, xb, wb = 20, 230, 340, 170
+    fig.static.append(text(xa, 34, "THE JUDGE", MUTED, 10.5, "start", 700))
+    fig.static.append(text(xb, 34, "CHECKS", MUTED, 10.5, "start", 700))
+    fig.static.append(text(xb + wb + 24, 34, "HOW", MUTED, 10.5, "start", 700))
+    for i, (ja, jsub, what, how, c) in enumerate(rows):
+        y = top + i * row_h
+        fig.static.append(rect(xa, y, wa, row_h - 10, c, c, rx=6, opacity=0.08, width=1.2))
+        fig.static.append(text(xa + 12, y + 15, ja, c, 11.5, "start", 700))
+        fig.static.append(text(xa + 12, y + 28, jsub, MUTED, 9.5))
+        fig.static.append(line(xa + wa + 6, y + 17, xb - 12, y + 17, c, 1.4, opacity=0.5))
+        fig.static.append(f'<path d="M{xb - 6},{y + 17} L{xb - 14},{y + 12.5} L{xb - 14},{y + 21.5} Z" '
+                          f'fill="{c}" fill-opacity="0.5"/>')
+        fig.static.append(rect(xb, y, wb, row_h - 10, "#1a1c21", "#475569", rx=6, width=1.2))
+        fig.static.append(text(xb + wb / 2, y + 21, what, TEXT, 11.5, "middle", 700))
+        fig.static.append(text(xb + wb + 24, y + 21, how, GREY, 10.5))
+    for i, (*_, c) in enumerate(rows):
+        y = top + i * row_h
+        fig.frame([rect(xa - 4, y - 4, width - 2 * xa + 8, row_h - 2, c, c, rx=8, opacity=0.06, width=1.6)], 1.6)
+    fig.frame([], 1.2)
+    fig.poster = len(fig.frames) - 1
+    fig.save("judges.svg")
+
+
 if __name__ == "__main__":
     clock_grid()
     delay_line()
@@ -623,5 +664,6 @@ if __name__ == "__main__":
     calibration()
     cursor_program()
     timestamps_rx()
+    judges()
     for p in sorted(OUT.glob("*.svg")):
         print(f"{p.relative_to(OUT.parent.parent)}  {p.stat().st_size // 1024} KB")
