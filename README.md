@@ -1,5 +1,7 @@
 **Ticksplitter** is a small, fully open-source chip that speaks serial protocols for you: UART, SPI, I2C, CAN, USB, 1-Wire and many more, including ones it was not designed for. What sets it apart is that **time is data**: a pin change carries the instant it must happen at, and an input edge comes with the instant it happened at, both to a **tick**, 1/256 of a clock (78 ps at 50 MHz). It is built on the **IHP 130 nm CMOS5L** process through Tiny Tapeout.
 
+**See it work:** a [3-minute video](https://youtu.be/UU71XmxPEPQ) of the design on an FPGA decoding an infrared remote, measuring a cable's 21 ns delay steady to 0.02 ns, catching two flip-flops inside a Raspberry Pi Pico and finding how far off a UART can be. Each demo is explained in [board/DEMO.md](board/DEMO.md).
+
 ## Why
 
 A microcontroller that needs a protocol it has no peripheral for has to *bit-bang* it: toggle pins from software, with delay loops in between. The CPU then spends its time waiting, and any interrupt shifts the timing by a few microseconds, which is enough to break the protocol.
