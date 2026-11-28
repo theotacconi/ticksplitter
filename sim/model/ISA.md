@@ -1,7 +1,8 @@
 # Ticksplitter ISA v1
 
-Timeline instruction set derived from openPIO ISA v3 (tag `openpio-v3`). It changes only by the
-user's decision, in one commit with `HOST.md`, the model and the tests.
+The exact specification: the model (`chip.py`, `emu.py`) follows it and the RTL matches the model
+clock for clock. It changes only by the user's decision, in one commit with `HOST.md`, the model
+and the tests. For a guide to writing programs, with every encoding, see `MANUAL.md`.
 
 ## Principles
 
@@ -147,7 +148,7 @@ Op `110` (`measure`; `I` and `Src` are not used):
 | `011` | `time event + d` | `T = E + (d << U)` | cleared |
 | `100` | `time at least now + d` | if `passed` or `(now + (d << U))` is after `T`: `T = now + (d << U)` | cleared if `T` written, else kept |
 | `101` | `time half d` | `H = d << U` (PAU half-bit; autobaud) | unchanged |
-| `110` | `time [now] x` / `time [now] y` | `dest = clamp((ref - T) >> U, 0, 65535)` (`0` if `ref` is before `T`) | unchanged |
+| `110` | `time x [, now]` / `time y [, now]` | `dest = clamp((ref - T) >> U, 0, 65535)` (`0` if `ref` is before `T`) | unchanged |
 | `111` | `time step d` | `S = d` (the cadence of `@t+`) | unchanged |
 
 For `measure` (`op = 110`): `Ref` = `00` selects `E`, `01` selects `now` (`10`, `11` reserved:
@@ -398,8 +399,7 @@ writes at instant `T` through the SM's 4-entry FIFO **timed-write queue**.
   remains at the head, sets `late`, and applies at the next rising clock edge.
 - **Untimed writes** (`SET PINS/PINDIRS`, `OUT PINS/PINDIRS`, `ALU PINS/PINDIRS` without `@t`):
   if the timed-write queue is non-empty, the SM stalls until the queue is empty (the last queued
-  entry has been launched), then applies the write at the next rising clock edge (`now + 256`) as
-  in v3.
+  entry has been launched), then applies the write at the next rising clock edge (`now + 256`).
 
 ## `@t+`: writing on a cadence
 
@@ -988,32 +988,3 @@ r1:     wait event a            ; next edge
 - *Deadlines & queue*: inner loop takes 2 clocks per falling edge and 3 clocks per rising edge (5
   clocks/period); window boundary takes 9 clocks on the Nth rising edge. No edges are missed and
   channel A's 4-deep queue never overruns for half-periods `>= 9` clocks.
-
-# 7. Changes from openPIO v3
-
-OpenPIO's earlier history stays in git (tag `openpio-v3`) and `KNOWLEDGE.md`.
-
-- **Time as data**: added tick (1/256 clock), chip-wide 32-bit `now`, per-SM unit `U`, 32-bit
-  `T` / `E` / `H`, sticky `passed`, `late` and `overrun` flags, 4-entry timed-write queue, 2 timed
-  outputs per SM (4 on chip), and 2 timed input channels A/B per SM (4 + reference line on chip,
-  exact calibration arithmetic and raw mode).
-- **Cadence**: the step `S` (`time step`) and `@t+` on timed writes and samples give one
-  instruction per edge, where v3 used the delay field; `PIN_INV` (`HOST.md`) inverts outputs, where
-  v3 programs toggled with XOR (SPI's CPOL).
-- **Removed**: delay/side-set field `[12:8]`, `DLYMUL`, `TIMEOUT_VAL`, `CLKDIV` / `CLKDIV_FRAC`
-  and strobes (every clock is a step), `IN TIME`, `OUT PAU_BAUD`, `WAIT` edge mode, IMEM pages.
-- **Opcodes**: `JMP` (`000`) reaches all 256 words directly (`PC` and `OUT PC` are 8-bit, no
-  pages); `TIME` added on `001`; `IN`/`OUT` (`010`/`011`) gain `@t`; `ALU` consolidated on `100`;
-  `WAIT` moved to `101` (`until t`, `event`, `condition` level); `CTRL` (`110`) replaces `WAIT`
-  slot with `FLUSH`; `SET` (`111`) gains `@t` and 8-bit `Value` (destinations `PINS`, `PINDIRS`,
-  `X`, `Y`, `PAU_CTL`).
-- **Conditions**: SM status adds event level (9), event channel (10), `late` (11), `overrun` (12),
-  `passed` (13); SM status 8 ("a pin changed") kept.
-- **PAU**: bit timing moved from 5-bit `PAU_BAUD` strobes to 32-bit `H` ticks (`PAU_HALF` and
-  `time half`); TX supports `SET PAU_CTL @t` and timed output edges; RX unified onto channel A
-  events with one phase accumulator (`e + H/2` / `e + H`); `EXT` uses channel B events; monitor
-  compares against channel A at the end of the first half.
-- **Host (`HOST.md`)**: removed `SIDESET`, `CLKDIV`, `CLKDIV_FRAC`, `TIME`, `PAU_CFG.BAUD`; added
-  per-SM `UNIT`, `TICK_PINS`, `OUT_TIMED`, `PAU_HALF_LO/HI`, `T_LO/HI`, `E_LO/HI`, `STATUS`
-  `late`/`overrun` bits, and chip `TICK_CFG`, `REF_RISE`, `REF_FALL`, `NOW_LO/HI`; `ID` updated for
-  Ticksplitter ISA v1 and the number of SMs.

@@ -103,7 +103,8 @@ It also goes the other way. Give [sim/learn/learn.py](sim/learn/learn.py) a reco
 ## Read more
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the chip works, block by block, with no chip design background needed.
-- [sim/model/ISA.md](sim/model/ISA.md): the instruction set, exactly.
+- [MANUAL.md](MANUAL.md): the programmer's manual: writing programs by hand, every instruction and its encoding.
+- [sim/model/ISA.md](sim/model/ISA.md) and [sim/model/HOST.md](sim/model/HOST.md): the exact specification of the instruction set and the host interface.
 - [WRITEUP.md](WRITEUP.md): how it was designed and, mostly, how it was checked.
 - [docs/info.md](docs/info.md): the datasheet.
 - [board/DEMO.md](board/DEMO.md): the demos on the FPGA.
