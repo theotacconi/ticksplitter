@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Self-check of the reference devices (devices.py) against ideal masters written here from
-the protocol definitions, before they are used to judge openPIO programs.
+the protocol definitions, before they are used to judge Ticksplitter programs.
 
     python3 test/shared/test_devices.py
 """

@@ -3,7 +3,7 @@ the chip on a board.
 
 The decoders of sigrok (https://sigrok.org, run through sigrok-cli) are written by the sigrok
 project from the protocol specifications and used with real analyzers on real devices; they
-never saw openPIO, its model or its reference devices. A test records the pins in its Bench (one
+never saw Ticksplitter, its model or its reference devices. A test records the pins in its Bench (one
 sample a clock), writes them to a sigrok session file, runs sigrok-cli on it and compares what
 the decoder read with what the host sent or received.
 

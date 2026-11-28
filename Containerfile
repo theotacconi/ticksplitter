@@ -1,4 +1,4 @@
-# openPIO development environment: lint, simulation, formal and FPGA tools.
+# Ticksplitter development environment: lint, simulation, formal and FPGA tools.
 # Same base as the GitHub Actions runners (ubuntu-24.04). Hardening (LibreLane)
 # runs on GitHub Actions, see .github/workflows/gds.yaml.
 #

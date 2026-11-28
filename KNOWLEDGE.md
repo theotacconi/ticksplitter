@@ -1,8 +1,8 @@
-# What openPIO taught us
+# What the project learned
 
-Ticksplitter grew out of openPIO (tag `openpio-v3` here; github.com/theotacconi/openPIO). This
-file keeps what openPIO learned the hard way: decisions and why, numbers measured, mistakes not
-to repeat. Read the relevant section before an architectural, timing or physical choice. Each
+What the project learned the hard way: decisions and why, numbers measured, mistakes not to
+repeat. It started as a cycle-accurate PIO (tag `openpio-v3` in this history), and the facts from
+that time keep its names. Read the relevant section before an architectural, timing or physical choice. Each
 fact names where it was measured; the commits are in this repository's history.
 
 ## Architecture: decisions that held, and why

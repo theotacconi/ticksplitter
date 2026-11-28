@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a command in the openPIO dev container (see Containerfile), nothing installed on the host.
+# Run a command in the Ticksplitter dev container (see Containerfile), nothing installed on the host.
 #
 #   scripts/dev.sh                                   interactive shell
 #   scripts/dev.sh python3 test/lockstep/fuzz.py     one command, from the current directory
@@ -15,7 +15,7 @@ root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 ENGINE=${ENGINE:-$(command -v podman || command -v docker || true)}
 [ -n "$ENGINE" ] || { echo "need podman or docker" >&2; exit 1; }
 
-tag=openpio-dev:$(sha256sum "$root/Containerfile" | cut -c1-12)
+tag=ticksplitter-dev:$(sha256sum "$root/Containerfile" | cut -c1-12)
 if ! "$ENGINE" image inspect "$tag" >/dev/null 2>&1; then
     echo "dev.sh: building $tag (first use or Containerfile changed)" >&2
     "$ENGINE" build -t "$tag" -f "$root/Containerfile" "$root/scripts"   # context: no repo files needed

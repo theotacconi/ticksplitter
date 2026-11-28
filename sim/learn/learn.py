@@ -1,7 +1,7 @@
-"""learn.py - find a protocol's parameters from a recording of the wire, and write the openPIO
+"""learn.py - find a protocol's parameters from a recording of the wire, and write the Ticksplitter
 programs that receive and send it.
 
-openPIO's line layer is a small space of numbers (ISA.md, Principles): a protocol of its family
+The chip's line layer is a small space of numbers (ISA.md, Principles): a protocol of its family
 is one point in it. Learning is a search of that space against a recording:
 
     capture  -> edges of a pin (programs/logic/edges.asm on the chip, or any logic analyzer:
