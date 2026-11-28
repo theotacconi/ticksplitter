@@ -59,7 +59,7 @@ In a gate-level simulation of the routed layout with its delays, placed edges la
 
 ## How to test
 
-You need an SPI master on `ui_in[2:0]` / `uo_out[0]`: the RP2040 of the demo board, another microcontroller or a USB-SPI adapter. `sim/model/host.py` is a reference driver; `board/` runs it from a PC through a Raspberry Pi Pico, with first checks in `board/bringup.py`.
+You need an SPI master on `ui_in[2:0]` / `uo_out[0]`: the RP2350 of the demo board, another microcontroller or a USB-SPI adapter. `sim/model/host.py` is a reference driver; `board/` runs it from a PC through a Raspberry Pi Pico, with first checks in `board/bringup.py`.
 
 1. Reset the design (`rst_n` low, then high).
 2. Write the program with IMEM_WR (header 0xC000, then the start address), then its configuration with REG_WR. `asm.py` produces both from one source file.
@@ -87,5 +87,5 @@ To see time measured, load `programs/skew/skew.asm` and feed pins 5 and 4 (`uio[
 
 - An SPI master to load and run programs.
 - Pull-up resistors (e.g. 4.7 kOhm) on any `uio` pin used as an open-drain bus (I2C, 1-Wire, SWD). A slowly rising line can cross the input threshold more than once, and a timed input records every crossing: keep pull-ups strong and wires short.
-- Pins 11-15 read `ui_in[3..7]`. On the demo board these also reach the RP2040 and the input DIP switches: the RP2040 firmware leaves them undriven, the switches stay off, and external signals come in through the input Pmod.
+- Pins 11-15 read `ui_in[3..7]`. On the demo board these also reach the RP2350 and the input DIP switches: its firmware leaves them undriven, the switches stay off, and external signals come in through the input Pmod.
 - Whatever the chosen protocol talks to: a UART adapter, SPI / I2C peripherals, a USB low-speed device, 10BASE-T magnetics, a CAN or LIN transceiver, ...
