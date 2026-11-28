@@ -28,6 +28,12 @@ stuffing, CRCs, clock recovery, bus monitoring) whose bit time is also in ticks.
 - **Placed edges for devices that care.** Setup and hold around a clock a program generates, the
   timing tables of I2C or SD, the guard times of ISO 7816: each is an instant in the program, not
   a count of instructions.
+- **Timing a device from outside.** Two timed inputs give the delay between two edges, and
+  thousands of edges average it well below a tap. On the FPGA build (27 MHz, a 37 ns clock) a
+  3.89 m coaxial cable reads 21.11 ns, steady within 0.02 ns while a hair dryer slowed the delay
+  lines by 8.6 %; a Raspberry Pi Pico answers an edge in 34.9 ns, and 20.3 ns with its input
+  synchronizer bypassed: its two flip-flops, seen from outside. Placed edges sweep a UART's baud
+  in steps of 0.03 % to find the window its receiver reads (-5.40 % to +3.83 % for the Pico's).
 - **A protocol is still a program.** 24 protocols and a logic analyzer run as programs of 3 to 161
   instructions, each tested on its pins against a reference device. `learn.py` writes receivers
   for lines it has only seen recorded (four families: asynchronous serial, self-clocked frames,
@@ -145,6 +151,15 @@ model's host driver runs unchanged on hardware. `board/` checks, in order: the S
 bit, the program memory, HOST_IRQ, the FIFOs; protocols looped back through the chip's own pads;
 then the chip against the Pico's own UART, SPI and I2C peripherals (hardware written by other
 people), with a logic analyzer whose sigrok decoders must read on the wires what each check sent.
+
+Four demos run on this board, filmed live beside what the chip measured
+([video](https://youtu.be/UU71XmxPEPQ), explained in [board/DEMO.md](board/DEMO.md)): an infrared
+remote decoded and an LED ring driven by the one SM, a cable's delay, a Pico's latency and a
+UART's margin. The heated cable shows a steady measurement, not the reference line's correction:
+its edges fall at every phase of the clock, where even an uncorrected scale averages out of the
+mean. Converting the raw codes with the reference live and frozen (`board/correction.py`) parted
+the two as the scale predicts, but the FPGA's uneven carry-chain taps moved both. The correction
+is checked at gate level across the corners; raw mode is there to check it on silicon.
 
 The board found what no simulation could: an open-drain line rising slowly through its pull-up
 crossed the FPGA's input threshold more than once, and the timed input, which sees every

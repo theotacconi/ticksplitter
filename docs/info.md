@@ -81,6 +81,8 @@ Echo loop (`pull block`, `mov isr, osr`, `push block`): every TX word comes back
 
 To see time as data, load `programs/uart/uart_tx.asm` on pin 0 and push bytes: each edge falls 434.03 clocks after the one before, measured with a logic analyzer over many bytes, with no drift against the clock.
 
+To see time measured, load `programs/skew/skew.asm` and feed pins 5 and 4 (`uio[5]`, `uio[4]`) from one edge, pin 4 through the path to time (a cable, a device): each word returned carries the delay of one edge in ticks (the program's header has the format); subtract the reading with both pins wired alike. `board/DEMO.md` shows this and three other demos on the FPGA build, with every wire in `fpga/tang_nano_20k/WIRING.md`.
+
 ## External hardware
 
 - An SPI master to load and run programs.
