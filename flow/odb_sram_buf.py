@@ -15,6 +15,13 @@
 # off them; the buffers, sram_buf_*, stay free: the resizer may size them and buffer the long net
 # they end (it stops with an error on a net whose load is a dont_touch instance). Detailed
 # placement then legalizes the buffers.
+#
+# The FIFO SRAM's inputs (A_MEN too, which only it drives from logic) get a delay cell instead:
+# the hold repair works in the typical corner, with a 0.2 ns margin, and with the Tiny Tapeout
+# PDK (89d42ee) that left its A_MEN and A_ADDR 8 ps short of hold in the fast corner
+# (1.32 V, -40 C), while their setup had 3.7 ns to spare in the slow one. dlygate4sd3_1 adds
+# 0.19 ns to the fast corner's hold and 0.43 ns to the slow corner's setup. The IMEM's address
+# has 1.5 ns of setup in the slow corner and 0.26 ns of hold in the fast one: a plain buffer.
 import re
 
 import click
@@ -27,24 +34,37 @@ from reader import click_odb
 @click.option("--pin", "pin_rx", default=r"^A_(DOUT|DIN|ADDR)\[\d+\]$|^A_[WR]EN$",
               help="Regex on their signal pin names")
 @click.option("--cell", default="sg13cmos5l_buf_4", help="Buffer master")
+@click.option("--delay-inst", "delay_inst_rx", default=r"^u_ram0\.",
+              help="Regex on the macro instances whose input pins get the delay cell")
+@click.option("--delay-pin", "delay_pin_rx", default=r"^A_(DIN|ADDR)\[\d+\]$|^A_[WRM]EN$",
+              help="Regex on those input pins")
+@click.option("--delay-cell", default="sg13cmos5l_dlygate4sd3_1", help="Delay master")
 @click_odb
-def buffer(reader, macro_rx, pin_rx, cell):
+def buffer(reader, macro_rx, pin_rx, cell, delay_inst_rx, delay_pin_rx, delay_cell):
     block, db = reader.block, reader.db
-    master = db.findMaster(cell)
-    if master is None:
-        raise click.ClickException(f"no master {cell}")
-    a = next(m for m in master.getMTerms() if m.getIoType() == "INPUT" and m.getSigType() == "SIGNAL")
-    x_term = next(m for m in master.getMTerms() if m.getIoType() == "OUTPUT")
+    masters = {}
+    for name in (cell, delay_cell):
+        master = db.findMaster(name)
+        if master is None:
+            raise click.ClickException(f"no master {name}")
+        a = next(m for m in master.getMTerms() if m.getIoType() == "INPUT" and m.getSigType() == "SIGNAL")
+        x_term = next(m for m in master.getMTerms() if m.getIoType() == "OUTPUT")
+        masters[name] = (master, a, x_term)
     rows = list(block.getRows())
-    count = 0
+    count = delayed = 0
     for inst in block.getInsts():
         if not inst.getMaster().isBlock() or not re.search(macro_rx, inst.getMaster().getName()):
             continue
         box = inst.getBBox()
         for it in inst.getITerms():
             net = it.getNet()
-            if net is None or not re.search(pin_rx, it.getMTerm().getName()):
+            pin_name = it.getMTerm().getName()
+            delay = (it.getIoType() == "INPUT" and re.search(delay_inst_rx, inst.getName())
+                     and re.search(delay_pin_rx, pin_name))
+            if net is None or not (delay or re.search(pin_rx, pin_name)):
                 continue
+            master, a, x_term = masters[delay_cell if delay else cell]
+            delayed += bool(delay)
             pin = it.getBBox()
             above = (pin.yMin() + pin.yMax()) // 2 > (box.yMin() + box.yMax()) // 2
             # the nearest row on the pin's side of the macro, under the pin's x
@@ -70,7 +90,7 @@ def buffer(reader, macro_rx, pin_rx, cell):
             buf.setLocation(x, row.getBBox().yMin())
             buf.setPlacementStatus("PLACED")
             count += 1
-    print(f"[INFO] Buffered {count} SRAM pins with {cell}.")
+    print(f"[INFO] Buffered {count} SRAM pins: {count - delayed} with {cell}, {delayed} with {delay_cell}.")
 
 
 if __name__ == "__main__":
