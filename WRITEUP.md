@@ -49,12 +49,27 @@ stuffing, CRCs, clock recovery, bus monitoring) whose bit time is also in ticks.
   thousands of edges average it well below a tap. On the FPGA build (27 MHz, a 37 ns clock) a
   3.89 m coaxial cable reads 21.11 ns, steady within 0.02 ns while a hair dryer slowed the delay
   lines by 8.6 %; a Raspberry Pi Pico answers an edge in 34.9 ns, and 20.3 ns with its input
-  synchronizer bypassed: its two flip-flops, seen from outside. Placed edges sweep a UART's baud
-  in steps of 0.03 % to find the window its receiver reads (-5.40 % to +3.83 % for the Pico's).
+  synchronizer bypassed: its two flip-flops, seen from outside. Edges sent a little fast or slow find
+  the window a UART's receiver reads (-5.40 % to +3.83 % for the Pico's, swept in 0.25 % steps;
+  on the FPGA each edge lands on the clock, which leaves the window's ends known to about 0.4 %).
 - **A protocol is still a program.** 24 protocols and a logic analyzer run as programs of 6 to 161
   instructions, each on one state machine, tested on its pins against a reference device. `learn.py` writes receivers
   for lines it has only seen recorded (four families: asynchronous serial, self-clocked frames,
   clocked lines, pulse-width codes).
+
+**What it costs, and what came before.** None of these protocols needs an edge placed between
+clocks to work: a clock-grid PIO with a phase accumulator gets the same average rates, each edge
+up to a clock off, and at 50 MHz a clock is 0.2 % of a 115200-baud bit. What the ticks buy is
+measurement (a cable's delay, a device's latency, a receiver's margin, a recording's bit time) and
+edges without that clock of jitter, which matters where a clock is long against the timing:
+10BASE-T's 2.5-clock half-bit, WS2812's 150 ns tolerance. The price was area: with its 32-bit time
+registers and queues, a second state machine no longer fit the 8x4 tiles, so the chip runs one
+protocol at a time, where an RP2040 PIO block runs four. Nor are the parts new in industry. TI's
+C2000 microcontrollers place PWM edges between clocks with a delay line (HRPWM's micro edge
+positioner, calibrated at run time by its scale factor optimizer) and capture edges the same way
+(HRCAP); XMOS ports timestamp and schedule their I/O, on the clock; FPGA time-to-digital
+converters measure in carry chains, as the FPGA build here does. Ticksplitter puts placing,
+measuring and calibrating under one small instruction set, in open source.
 
 ## How it was designed
 
@@ -96,7 +111,7 @@ The rule throughout: **every check has an independent judge**, and every judge i
 
 `sim/model/` (`emu.py`, `chip.py`) implements ISA.md and HOST.md. Its tests check it against the
 documents, instruction by instruction (`test/model/test_isa_conformance.py`, `test_pau.py`,
-`test_chip.py`, `test_asm.py`; with the delay-line front end's, 147). When the RTL and the model
+`test_chip.py`, `test_asm.py`, `test_manual.py`; with the delay-line front end's, 148). When the RTL and the model
 disagree, the question is what the documents say. Where they were silent, the cheaper hardware
 behaviour was chosen, written into ISA.md and the model in the same commit; where they were
 clear, the side that broke them was fixed.
@@ -221,7 +236,9 @@ pulse every 16 ms; through two 50 Ω resistors into one pair of a cut Ethernet c
 port reports "Link is Up - 10Mbps/Half", and "Link is Down" when the program stops, every time;
 in the video a USB Ethernet adapter does the same, three times out of three
 ([board/captures/ethernet_link.txt](board/captures/ethernet_link.txt)). At 27 MHz a 100 ns pulse is
-2.7 clocks, placed in ticks; frames need the chip's 50 MHz, which the tests cover.
+2.7 clocks; the FPGA build has no output placer (its `tick_out` passes the clock's edge), so the
+pulse comes out 2 or 3 clocks long, which the PC accepts. Frames need the chip's 50 MHz, which the
+tests cover.
 
 The board found what no simulation could: an open-drain line rising slowly through its pull-up
 crossed the FPGA's input threshold more than once, and the timed input, which sees every
@@ -331,6 +348,11 @@ host driver (`board/`) unchanged:
   directly, to characterise them on the chip.
 - A pulse shorter than half a clock (10 ns) is not seen; a timed output changes at most once a
   clock.
+- **Output placement is shown in simulation only.** The placers are tested at gate level on the
+  hardened netlist, with its delays and mismatch; the FPGA build has none (its `tick_out` passes
+  the clock's edge), so on the board outputs land on the clock and only the inputs are measured
+  in ticks. The board's output demos (the UART margin, the link pulses, USB) do not depend on
+  placement; the chip's first test is (On silicon, first).
 - The placers' taps are not the reference line's: their ratio is the layout's. The reset gain is
   the routed layout's at gate level (770, 1.504: 768 to 773 over the corners of two layouts); a
   host can trim it per chip. The input lines have no trim: in the routed layout they read 0.95 to

@@ -12,7 +12,9 @@ white-green, or orange and white-orange: the PC's receive pair, or either with a
 to pio 6 (Tang Nano pin 42, TD+) and pio 7 (pin 48, TD-), each through about 50 ohm. No ground:
 the PC's port is transformer coupled. Idle, both pins are low, so no current flows.
 
-At 27 MHz a 100 ns pulse is 2.7 clocks: its edges are placed in ticks. Frames are out of reach at
+At 27 MHz a 100 ns pulse is 2.7 clocks, and the FPGA build places no output edge between clocks
+(fpga/tang_nano_20k/README.md: tick_out is a pass-through): the pulse is 2 or 3 clocks long, which
+the PC accepts. Frames are out of reach at
 27 MHz (a 10 Mbit/s bit is 2.7 clocks, under the PAU's 4); the chip's 50 MHz is in the tests.
 """
 

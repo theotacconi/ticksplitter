@@ -91,7 +91,7 @@ footer { margin-top: auto; color: var(--dim); font-size: 13px; }
     <div class="big mid" id="m-big">–</div>
     <div class="sub" id="m-sub"></div>
     <div><div class="label">Wrong bytes, by how far the chip's baud is off</div><canvas id="m-plot" height="320"></canvas></div>
-    <div class="note">The chip sends bytes at bauds a little off, in steps of 2 ticks, and counts the ones the Pico gets wrong.</div>
+    <div class="note">The chip sends bytes at bauds a little off, step by step, and counts the ones the Pico gets wrong.</div>
   </section>
 
   <section class="view" id="v-remote">
@@ -117,7 +117,7 @@ footer { margin-top: auto; color: var(--dim); font-size: 13px; }
     <div class="big mid" id="e-big">–</div>
     <div class="sub" id="e-sub"></div>
     <div><div class="label">What the PC reports</div><div class="log" id="e-kernel"></div></div>
-    <div class="note">The chip sends a 10BASE-T link pulse (100 ns, 2.7 clocks at 27 MHz, placed in ticks) every 16 ms for 12 s, then nothing for 8 s; the PC's port brings its link up and down with them.</div>
+    <div class="note">The chip sends a 10BASE-T link pulse (100 ns: on the FPGA, 2 or 3 clocks of 37 ns) every 16 ms for 12 s, then nothing for 8 s; the PC's port brings its link up and down with them.</div>
   </section>
 
   <div id="error"></div>

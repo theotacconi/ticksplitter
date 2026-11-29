@@ -177,7 +177,8 @@ What each program had to get right (programs/*/test_*.py hold the details):
 - Timed writes must be issued at least 2 clocks (512 ticks) before their instant, or `late`:
   `time now + 511` then a write the next clock is late; take T from a bit time in X.
 - 10BASE-T frames on the Tang Nano at 27 MHz are impossible: 100 ns is 2.7 clocks, under the
-  PAU's 4-clock bit. Link pulses are not: timed edges place the 100 ns, and a Realtek port
+  PAU's 4-clock bit. Link pulses are not: the FPGA's tick_out passes the clock edge, so a pulse is 2 or 3
+  clocks (74 or 111 ns), and still a Realtek port
   (r8169) brought its link up at 10/Half through 50 ohm per wire, no ground, both pins idle low.
   Hours later the same Realtek ports stayed down, even after a reboot, while a USB adapter
   (AX88179A) linked at once on the same wiring: try a second PHY before blaming the cable. A DC

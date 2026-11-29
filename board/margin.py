@@ -4,7 +4,8 @@ at bauds a little off the Pico's, in fine steps, and counts the bytes that come 
 
 programs/uart/uart_tx.asm drives pio 2 (Tang Nano pin 29, wired to the Pico's GP1, UART0's
 receive pin: the v command of board/pico/main.py). Its bit is a number of ticks, so the baud
-moves in steps of 2 ticks (0.03 % at 921600 baud on the 27 MHz Tang Nano). Each step
+moves in steps of 2 ticks (0.03 % at 921600 baud on the 27 MHz Tang Nano), on average: the FPGA
+puts each edge on the clock, up to 37 ns (3.4 % of a bit) from its place. Each step
 sends random bytes, 0x00 and 0xFF among them (a byte of 0x00 has no edge from its start bit to
 its stop bit: the receiver's longest run on its own clock).
 

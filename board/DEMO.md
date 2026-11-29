@@ -9,6 +9,11 @@ say "wait 3 clock cycles", they say "put this edge at that instant", down to the
 In the video it runs on a **Tang Nano 20K** FPGA at 27 MHz, the same design that goes to
 silicon on Tiny Tapeout. A clock cycle there is 37 ns, so a tick is **145 ps**.
 
+One difference matters for what follows. The FPGA build **measures** input edges in ticks, with
+delay lines made of the FPGA's carry chains, but it does not **place** output edges between
+clocks: its output stage passes the clock's edge. Output placement in ticks is the chip's, shown
+in gate-level simulation of the hardened design, not on this board.
+
 A **Raspberry Pi Pico 2 W** plays two roles. It is the **host**: the PC talks to the Pico over
 USB, and the Pico talks to the chip over SPI, loading its programs and reading what it
 measured. In three of the six demos it is also the **device the chip tests**.
@@ -139,8 +144,10 @@ trusting both sides to run at the same speed. If the sender is a bit fast or slo
 drift towards the bit edges. After 9.5 bits (the last sample, in the stop bit) they fall off
 the bit, and the byte is wrong.
 
-**The steps.** The chip's bit is a number of ticks, so it can change the baud by 2 ticks a bit
-at a time: 0.03 %. The sweep goes from −7 % to +7 % in steps of 0.25 %.
+**The steps.** The chip's bit is a number of ticks, so the sweep sets the baud in fine steps; it
+goes from −7 % to +7 % in steps of 0.25 %. On the FPGA each edge then lands on the 37 ns clock,
+up to one clock (3.4 % of a bit) from its place; at the receiver's last sample, 9.5 bits after the
+start, that is 0.36 % of the baud. So the window's ends are known to about 0.4 %, not finer.
 
 **The result.** The Pico reads every byte from **−5.40 % to +3.83 %** of its baud. Two details:
 
@@ -180,8 +187,9 @@ reports the link up at 10 Mbit/s, half duplex, and down within a second of the p
 ([captures/ethernet_link.txt](captures/ethernet_link.txt)). Sending frames needs the chip's 50 MHz:
 at 27 MHz a bit is 2.7 clocks, under what the PAU needs.
 
-A link pulse is 100 ns: 2.7 clocks at 27 MHz, so its edges are placed in ticks, not on clock
-edges. In the video `board/show.py`'s `ethernet` demo turns the pulses on for 12 s and off for 8,
+A link pulse is 100 ns: 2.7 clocks at 27 MHz. The FPGA build places no output edge between
+clocks (its `tick_out` is a pass-through), so here the pulse is 2 or 3 clocks long; the PC
+accepts it. On the chip the same program puts both edges where it says, to the tick. In the video `board/show.py`'s `ethernet` demo turns the pulses on for 12 s and off for 8,
 three times, and the page shows them beside the carrier the PC's port reports (from
 `/sys/class/net`, its speed from `ethtool`). The port there is a USB Ethernet adapter (ASIX
 AX88179A): the laptop's own Realtek ports, which linked in the afternoon, no longer did by the
