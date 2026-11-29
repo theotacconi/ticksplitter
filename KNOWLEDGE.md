@@ -148,6 +148,17 @@ fact names where it was measured; the commits are in this repository's history.
 - **Gate-level simulation caught a synthesis bug** (above): always run it on the hardened netlist.
 - **Check the harness by mutating the RTL**: a bench must fail on a planted bug.
 - **Coverage** of the lockstep benches through Verilator (`test/lockstep/coverage.py`).
+- **Pin mask by k-induction** (`test/formal/sm_pins.sby`): the plain assertions fail induction
+  (an unreachable start with a queued write outside the mask); invariants on the timed-write
+  queue's masks and the deferred writes close it at depth 6 in seconds. Yosys's smt2 backend
+  reported a false logic loop through `q_t` until `memory_map; splitnets -driver` ran first.
+  `f_allowed` (every mask since the last reset) is needed: a queued write keeps its mask.
+- **Mismatch at gate level** (`gl_sdf.py --mismatch 0.05 SEED`): each delay-line buffer's arcs
+  scaled by 1 + N(0, 5 %) per edge. Residuals stay a tap or two; the input lines' gain against the
+  reference (already 0.944 typical, no mismatch) moves by about 1 %, past the test's 6 % bound on
+  some seeds: the reference line does not represent the input lines to better than a few percent.
+- **A host model per protocol direction**: the USB device was judged by `UsbHost` (the USB 2.0
+  rules, not the program's), with the board's host deliberately late so the NAK path ran.
 
 ## Protocols: the hard part of each
 
@@ -157,6 +168,16 @@ What each program had to get right (programs/*/test_*.py hold the details):
   CRC-15; receiver over oscillator tolerance.
 - USB low speed: NRZI on complementary pins, stuffing in its own bit time, CRC-16, EOP and SE1
   (illegal line state) handled by the program through the line-state status.
+- USB device on one SM (`usb_dev.asm`): 4 condition slots do not cover PID decoding, so PIDs
+  dispatch by `out pc, 4` on the check nibble (PID[7:4], the complement of the type) into a
+  16-word table at address 0; that leaves addresses 0 and 1 free (MDATA, STALL never come from a
+  host). The answer must start 2 to 7.5 bit times after the host's EOP: wait for J, then
+  `set pindirs @t` one bit later and `set pau_ctl, tx @t` two bits later. A keep-alive (SE0 for 2
+  bit times) starts the PAU's bit clock like a K, so SYNC is read bit by bit with an SE0 check.
+- Timed writes must be issued at least 2 clocks (512 ticks) before their instant, or `late`:
+  `time now + 511` then a write the next clock is late; take T from a bit time in X.
+- 10BASE-T on the Tang Nano at 27 MHz is impossible: 100 ns is 2.7 clocks, under the PAU's
+  4-clock bit. The board demo of USB runs at 27 MHz exactly (18 clocks a bit, H = 2304).
 - 10BASE-T: Manchester with complement, CRC-32, 253-word FIFO, 60 MHz for RX (above).
 - I2C: open drain with monitor, clock stretching, lost arbitration, UM10204 timing at the top
   SCL; whether a target holding SCL only while the controller does is stretching is an open
@@ -194,6 +215,8 @@ What each program had to get right (programs/*/test_*.py hold the details):
   holds too: `time - y` then `wait event a after t` after each SCL release drops every edge from
   before it (80/80 on a bitstream without hysteresis, where the old program hung within 5); the
   chip's pads may have no hysteresis, so a program that waits for a line it releases does this.
+- The pio pins have `PULL_MODE=UP`: a USB D+ on one needs about 10 kohm to GND against it, or
+  the host's 15 kohm pull-down leaves D+ near 0.8 V, the single-ended threshold.
 - RP2350 PWM for exact asynchronous test signals: base 0x400a8000 + 0x14 a slice (DIV +4,
   CC +12, TOP +16), set through mpremote.
 
