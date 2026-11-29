@@ -116,7 +116,7 @@ jobs:
         run: cd test/formal && sby -f fifo.sby
 
       - name: A state machine never touches a pin outside PIN_MASK
-        run: cd test/formal && sby -f sm_pins.sby bmc
+        run: cd test/formal && sby -f sm_pins.sby prove
 
       - name: The host's write data has the two clocks signoff.sdc gives it
         run: cd test/formal && yosys -q -s host_wdata_top.ys

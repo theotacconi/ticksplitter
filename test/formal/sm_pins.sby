@@ -1,7 +1,9 @@
 # A state machine never touches a pin outside PIN_MASK (ts_sm.v, `ifdef FORMAL): no latch or
 # direction write, no timed-output edge, no PAU drive, from reset with every input free.
+#   sby -f sm_pins.sby prove    k-induction, with the queue's invariants: every reachable
+#                               state, for good (seconds)
 #   sby -f sm_pins.sby bmc      every state within 24 clocks of reset (minutes)
-#   sby -f sm_pins.sby prove    k-induction: every reachable state, if it closes
+# Mutants that drop the mask from set, out, the ALU's pin writes or the PAU fail both.
 [tasks]
 bmc
 prove

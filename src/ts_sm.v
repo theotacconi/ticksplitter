@@ -1251,6 +1251,13 @@ module ts_sm (
             if (te_we[1]) assert (f_allowed[otimed[11:8]] | pin_mask[otimed[11:8]]);
             if (pau_on[0]) assert (pin_mask[out_base]);
             if (pau_on[1]) assert (pin_mask[out_base + 4'd1]);
+            // invariants for k-induction: what waits to be written keeps to the same pins
+            assert (q_n <= 3'd4);
+            if (q_n > 3'd0) assert ((q_m[0] & ~(f_allowed | pin_mask)) == 16'd0);
+            if (q_n > 3'd1) assert ((q_m[1] & ~(f_allowed | pin_mask)) == 16'd0);
+            if (q_n > 3'd2) assert ((q_m[2] & ~(f_allowed | pin_mask)) == 16'd0);
+            if (q_n > 3'd3) assert ((q_m[3] & ~(f_allowed | pin_mask)) == 16'd0);
+            assert (((nx_om | nx_dm) & ~(f_allowed | pin_mask)) == 16'd0);
         end
     end
 `endif
