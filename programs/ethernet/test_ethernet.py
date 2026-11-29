@@ -8,8 +8,9 @@ and 1518-byte frame streamed by an SPI-speed host at 50 MHz and 60 MHz. Receiver
 FCS verdicts, a corrupted frame, a 1518-byte frame drained by an SPI-speed host through the
 253-word RX FIFO (FIFO_SPLIT 1), +-100 ppm rate error with +-0.45 clock jitter, random sweep,
 a glitch or link pulse before each frame, and the chip receiving its own transmitter at 50 MHz.
-Idle, the transmitter sends 10BASE-T link test pulses (100 ns, every 15.7 ms) so a real switch or PC
-brings the link up."""
+Idle, the transmitter sends 10BASE-T link test pulses (100 ns, every 15.7 ms), the pulses a
+10BASE-T receiver needs to bring a link up; checked against the standard's timing here, not yet
+against a real PHY (which also needs a line driver or series resistors and magnetics)."""
 import sys
 import unittest
 import zlib

@@ -1,7 +1,9 @@
 # How Ticksplitter works
 
-Ticksplitter changes a pin, or tells when a pin changed, to **78 ps**: 256 times finer than the
-50 MHz clock that runs it, with nothing but ordinary digital gates. The first part of this page
+Ticksplitter changes a pin, or tells when a pin changed, in **ticks of 1/256 of a clock** (78 ps
+at 50 MHz), with nothing but ordinary digital gates. A tick is the unit a program counts in;
+what sets how close a real edge lands is the delay lines' taps, 46 to 109 ps by corner (an
+input's about 87 ps), and how well they are calibrated ([WRITEUP.md](WRITEUP.md), Limits). The first part of this page
 shows the idea in eight pictures, with no knowledge of chip design assumed. The second part
 goes through every block of the chip. The exact rules, bit by bit, are in
 [MANUAL.md](MANUAL.md) (the programmer's manual), [sim/model/ISA.md](sim/model/ISA.md) (the
@@ -618,8 +620,8 @@ silicon.
 
 ## Why delay lines in standard cells work
 
-Digital chips normally restrict everything to clock edges. Ticksplitter gets 78 ps resolution
-from ordinary standard cells — with no analog circuits and no PLL — for four reasons
+Digital chips normally restrict everything to clock edges. Ticksplitter resolves edges between
+them, in taps of 46 to 109 ps counted in 78 ps ticks, from ordinary standard cells — with no analog circuits and no PLL — for four reasons
 ([src/tick_line_cells.v](src/tick_line_cells.v), [src/tick.sdc](src/tick.sdc),
 [KNOWLEDGE.md](KNOWLEDGE.md)):
 

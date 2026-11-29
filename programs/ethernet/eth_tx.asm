@@ -9,7 +9,7 @@
 ; stream from an SPI host at SCLK = clk / 6 while transmitting), the program clears IRQ 0,
 ; sends the frame with preamble, SFD and CRC-32 FCS, drives TP_IDL, and sets IRQ 1.
 ; While no frame is waiting the program sends a link test pulse (NLP: TD+ high, TD- low, 100 ns)
-; every 15.7 ms (10BASE-T: 16 +- 8 ms), so a switch or a PC brings the link up and keeps it up.
+; every 15.7 ms (10BASE-T: 16 +- 8 ms), the pulses a 10BASE-T receiver needs to bring a link up.
 .unit 7                     ; 128 ticks = 10 ns at 50 MHz
 .fifo_split 31              ; TX ring 248 words, RX ring 8
 .out_pins 0                 ; TD+

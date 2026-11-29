@@ -5,13 +5,13 @@
     python3 scripts/tt_signoff.py /tmp/gds_logs/runs/wokwi
 
 Reads <run>/final/metrics.json. Exit status 1 if any DRC/LVS/antenna error
-count is non-zero, the hold worst slack is negative in any corner, or the setup
-worst slack is negative or there is a max slew violation in the typical or
-fast corner. The clock is src/config.json's CLOCK_PERIOD (typical corner, 1.2 V, 25 C); in the
-slow corner the setup slack is reported with the clock it allows. With a
-SIGNOFF_SDC_FILE the clock is its signoff_period, checked in every corner. Slew
-violations (nets detailed routing lengthened, with no repair after it) are
-reported, not checked.
+count is non-zero, or the setup or hold worst slack is negative in any corner,
+slow included, at the sign-off clock: src/config.json names a SIGNOFF_SDC_FILE
+(src/signoff.sdc, 20 ns: 50 MHz), and its signoff_period is checked in every
+corner. Only a config without one falls back to CLOCK_PERIOD (typical corner,
+1.2 V, 25 C) and reports the slow corner's setup slack with the clock it allows.
+Max slew violations fail in the typical and fast corners; in the slow corner
+(nets detailed routing lengthened, with no repair after it) they are reported.
 
 The SRAM pins have a buffer each (flow/odb_sram_buf.py): a long net never ends at an
 SRAM pin, whose limits (0.064 pF out, 0.476 ns slew in) the repair underestimates.
