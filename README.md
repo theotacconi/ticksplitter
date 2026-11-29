@@ -6,6 +6,9 @@ It is built on the IHP 130 nm CMOS5L process through [Tiny Tapeout](https://tiny
 
 **See it work:** a [3-minute video](https://youtu.be/UU71XmxPEPQ) of the design on an FPGA decoding an infrared remote, measuring a cable's 21 ns delay steady to 0.02 ns, catching two flip-flops inside a Raspberry Pi Pico and finding how far off a UART can be. Each demo is explained in [board/DEMO.md](board/DEMO.md).
 
+> [!NOTE]
+> **How this was made.** The idea and the first, hand-drawn design are human; the chip then took shape over many design discussions with AI models, and AI agents wrote all of the code. Humans set the direction and decided what to change. Nothing is trusted because an AI wrote it: every part is checked by an independent judge (a runnable specification, reference devices written from the protocol standards, third-party decoders, formal proofs, gate-level simulation and an FPGA on the bench). [WRITEUP.md](WRITEUP.md) tells how.
+
 ## The problem
 
 A digital chip does everything on the edges of its clock. At 50 MHz the edges are 20 ns apart, so a pin can only change on a 20 ns grid, and an input is only looked at every 20 ns.
@@ -106,15 +109,14 @@ It also goes the other way. Give [sim/learn/learn.py](sim/learn/learn.py) a reco
 
 ## Read more
 
+The documents written for people are this page, [ARCHITECTURE.md](ARCHITECTURE.md), [MANUAL.md](MANUAL.md) and [WRITEUP.md](WRITEUP.md); the rest of the repository is code, tests and the notes the agents work from. Questions and suggestions are welcome as issues.
+
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the chip works, block by block, with no chip design background needed.
 - [MANUAL.md](MANUAL.md): the programmer's manual: writing programs by hand, every instruction and its encoding.
 - [sim/model/ISA.md](sim/model/ISA.md) and [sim/model/HOST.md](sim/model/HOST.md): the exact specification of the instruction set and the host interface.
 - [WRITEUP.md](WRITEUP.md): how it was designed and, mostly, how it was checked.
 - [docs/info.md](docs/info.md): the datasheet.
 - [board/DEMO.md](board/DEMO.md): the demos on the FPGA.
-
-> [!NOTE]
-> This project is developed with a lot of help from AI: many questions and answers on the architecture, and agents writing the code. Humans steer the ideas and the vision. [WRITEUP.md](WRITEUP.md) tells how.
 
 ## Development
 
