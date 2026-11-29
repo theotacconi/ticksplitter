@@ -9,6 +9,9 @@ configures and runs the state machines (SMs) and moves data over an SPI slave. I
 - Pins: `ui_in[0]` SCLK, `ui_in[1]` MOSI, `ui_in[2]` CS_N, `uo_out[0]` MISO.
 - Mode 0 (CPOL = 0, CPHA = 0), MSB first, sampled by the system clock: SCLK high and low phases
   of at least 3 `clk` cycles (`SCLK <= clk / 6`, 8.3 MHz at 50 MHz).
+- MOSI is stable at least 1 `clk` cycle (20 ns at 50 MHz) before SCLK rises. A mode 0 master
+  that changes MOSI as SCLK falls gives it half an SCLK period, 3 cycles or more; the chip's
+  timing relies on it (the written word is a 2-cycle path, `src/signoff.sdc`).
 - CS_N falls at least 5 `clk` cycles (100 ns at 50 MHz) before the first SCLK edge: the slave
   sees the fall 2 or 3 clocks after it (synchronizer) and loads MISO's first bit a clock later,
   then the bit crosses the output pad. Closer, the header's MISO starts with a wrong bit, and an

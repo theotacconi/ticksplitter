@@ -122,7 +122,7 @@ module tt_um_theotacconi_ticksplitter #(
             wire din = tk_pin[5*c + 4] & pin_in[tk_pin[5*c +: 4]];
             tick_in u_in (.clk(clk), .rst_n(rst_n), .din(din), .ev(tk_ev[2*c +: 2]),
                           .k0(tk_k0[8*c +: 8]), .k1(tk_k1[8*c +: 8]), .lvl(tk_lvl[c]));
-            tick_out u_out (.d(pin_out[pl_pin[4*c +: 4]]), .sel(pl_n[9*c +: 9]), .q(placed[c]));
+            tick_out u_out (.d(pad_val[pl_pin[4*c +: 4]]), .sel(pl_n[9*c +: 9]), .q(placed[c]));
         end
     endgenerate
     wire [1:0] ref_ev;
@@ -130,13 +130,21 @@ module tt_um_theotacconi_ticksplitter #(
     tick_in #(.LEAD(REF_LEAD)) u_ref (.clk(clk), .rst_n(rst_n), .din(clk), .ev(ref_ev),
                                 .k0(ref_k0), .k1(ref_k1), .lvl(ref_lvl));
 
-    // a timed output's pin takes its line (the core gives each pin one at most)
-    reg [15:0] pads;
+    // a timed output's pin takes its line (the core gives each pin one at most): a push-pull pin
+    // its level, an open-drain pin its enable (drive low while the placed level is 0), so an
+    // open-drain edge is placed like a push-pull one (ISA.md, Timed outputs)
+    reg [15:0] pads, oes;
     integer p;
     always @(*) begin
         pads = pin_out;
+        oes  = pin_oe;
         for (p = 0; p < NC; p = p + 1)
-            if (pl_en[p]) pads[pl_pin[4*p +: 4]] = placed[p];
+            if (pl_en[p]) begin
+                if (pad_od[pl_pin[4*p +: 4]])
+                    oes[pl_pin[4*p +: 4]] = pad_dir[pl_pin[4*p +: 4]] & ~placed[p];
+                else
+                    pads[pl_pin[4*p +: 4]] = placed[p];
+            end
     end
 
     // the SM's IMEM and FIFO SRAM, named for the macro placement (src/config.json)
@@ -147,9 +155,9 @@ module tt_um_theotacconi_ticksplitter #(
 
     assign uo_out  = {pads[15:10], host_irq, miso};
     assign uio_out = pads[7:0];
-    assign uio_oe  = pin_oe[7:0];
+    assign uio_oe  = oes[7:0];
 
-    wire _unused = &{ena, pads[9:8], pin_oe[15:8], pad_val, pad_dir, pad_od, ref_ev, ref_lvl, 1'b0};
+    wire _unused = &{ena, pads[9:8], oes[15:8], ref_ev, ref_lvl, 1'b0};
 
 endmodule
 

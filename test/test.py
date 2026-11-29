@@ -33,7 +33,7 @@ from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, RisingEdge, Timer
+from cocotb.triggers import ClockCycles, First, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -492,13 +492,33 @@ loop:
 """
 
 
+TIMED_OD_PROG = TIMED_OUT_PROG.replace(".set_pins 10 1\n.timed_out 10\n",
+                                       ".set_pins 3 1\n.timed_out 3\n.open_drain 3\n"
+                                       ).replace("    set pins, 0\n", "    set pins, 0\n    set pindirs, 1\n", 1)
+
+
 @cocotb.test(skip=NO_TAPS)
 async def test_timed_output(dut):
     """Sub-clock rising and falling edges on pin 10 (uo_out[2], OUT_TIMED) across 0..255 ticks;
     measure each edge time in ps relative to the rising clock edge and check against T within 2 taps."""
+    await timed_output(dut, TIMED_OUT_PROG, lambda: int(dut.uo_out.value) >> 2 & 1)
+
+
+@cocotb.test(skip=NO_TAPS)
+async def test_timed_open_drain(dut):
+    """The same edges on pin 3 (uio[3]) as an open-drain output, as I2C, 1-Wire, PS/2 and ISO 7816
+    use it: the placed level drives the pad's enable (low while 0, released while 1), so the
+    line's edges, read as the inverse of uio_oe[3], fall where the ticks say."""
+    await timed_output(dut, TIMED_OD_PROG, lambda: 1 - (int(dut.uio_oe.value) >> 3 & 1),
+                       lambda: int(dut.uio_out.value) >> 3 & 1, skip=1)
+
+
+async def timed_output(dut, prog, level, never=None, skip=0):
+    """Run prog's edges and check them; level() reads the line, never() must stay 0 throughout.
+    The first `skip` changes are the program's setup (an open-drain pin's enable), not its edges."""
     board = Board(dut)
     await board.start()
-    await board.load(0, TIMED_OUT_PROG)
+    await board.load(0, prog)
     # Wait >= 2 reference windows so REF_RISE / REF_FALL and G have settled
     await ClockCycles(dut.clk, 2 * 256 + 40)
     ref_r, ref_f = await board.read(0, REF_RISE, 2)
@@ -518,11 +538,18 @@ async def test_timed_output(dut):
     # Record every edge on uo_out[2] (pin 10) with sub-ps resolution
     edges: list[tuple[float, int]] = []
 
+    driven = []                                         # an open-drain pad's value must stay 0
+
     async def watch_uo():
-        prev = int(dut.uo_out.value) >> 2 & 1
+        prev = level()
         while True:
-            await dut.uo_out.value_change
-            cur = int(dut.uo_out.value) >> 2 & 1
+            if never is None:
+                await dut.uo_out.value_change
+            else:
+                await First(dut.uio_oe.value_change, dut.uio_out.value_change)
+            if never is not None and never():
+                driven.append(get_sim_time("fs") / 1000.0)
+            cur = level()
             if cur != prev:
                 edges.append((get_sim_time("fs") / 1000.0, cur))
                 prev = cur
@@ -532,6 +559,8 @@ async def test_timed_output(dut):
     await ClockCycles(dut.clk, 6 * len(fracs) + 40)
     watcher.cancel()
 
+    assert not driven, f"the open-drain pad drove 1 at {driven[:4]} ps"
+    edges = edges[skip:]
     assert len(edges) == len(fracs), f"expected {len(fracs)} edges, got {len(edges)}: {edges}"
     # each edge's offset into its launch clock, from the first edge: T_i - f_i is a whole clock
     # after T_0 - f_0, so the edges' times less those clocks leave f_i plus a fixed latency
