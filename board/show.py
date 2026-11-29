@@ -16,6 +16,9 @@ The page (board/show.html) picks the demo; this runs it on the board and sends w
   (programs/ws2812/ws2812.asm on pio 0). The chip has one state machine: it listens, and after
   each key the host swaps in the ring's program, then the receiver again, some 70 ms away from
   the remote (the LEDs take 0.36 ms of it; the rest is loading the programs over SPI).
+- usb: the board as a low-speed USB device (board/usb_device.py, programs/usb/usb_dev.asm on
+  pio 6 and 7): plug its cable into the PC, and the page shows each control request as the chip
+  receives it, the PC kernel's own lines about the device, and what `lsusb` then reports.
 
 Only one demo holds the board at a time; between demos the Pico's pins are inputs again.
 Nothing is written.
@@ -28,7 +31,9 @@ import colorsys
 import json
 import queue
 import random
+import re
 import statistics
+import subprocess
 import sys
 import threading
 import time
@@ -39,6 +44,7 @@ from urllib.parse import parse_qs, urlparse
 import cable
 import latency
 import margin
+import usb_device
 from baud import divided
 from board import Board, Serial
 
@@ -192,7 +198,51 @@ def run_remote(args, stop, send):
         board.port.close()
 
 
-DEMOS = {"cable": run_cable, "latency": run_latency, "margin": run_margin, "remote": run_remote}
+def run_usb(args, stop, send):
+    board = Board(Serial(args.port), args.hz)
+    host = Host(board)
+    board.port.ask("x")                                  # the Pico's pins: inputs
+    usb_device.release(host)
+    host.load(0, usb_device.program(6), pau_half=usb_device.HALF, x=usb_device.BIT)
+    kernel = subprocess.Popen(["journalctl", "-k", "-f", "-n", "0", "-o", "cat"],
+                              stdout=subprocess.PIPE, text=True)
+
+    def kernel_lines():                                  # the PC's side: its own USB stack
+        for line in kernel.stdout:
+            line = line.strip()
+            if re.match(r"usb \d+-[\d.]+: |usb \d+-port\d+: |usb usb\d+-port\d+: ", line):
+                send({"kernel": line})
+            if "Manufacturer: Ticksplitter" in line:
+                threading.Thread(target=lsusb, daemon=True).start()
+
+    def lsusb():
+        time.sleep(0.3)
+        out = subprocess.run(["lsusb", "-d", "1209:0001", "-v"], capture_output=True, text=True).stdout
+        field = lambda k: (re.search(rf"^\s*{k}\s+\S+\s+(.*)$", out, re.M) or [None, ""])[1].strip()
+        speed = re.search(r"Negotiated speed: (.*)", out)
+        send({"lsusb": next((l for l in out.splitlines() if l.strip()), ""), "manufacturer": field("iManufacturer"),
+              "product": field("iProduct"), "speed": speed[1] if speed else ""})
+
+    threading.Thread(target=kernel_lines, daemon=True).start()
+    fn, shown = usb_device.UsbFunction(), 0
+    host.start(1)
+    try:
+        while not stop.is_set():
+            for w in host.drain(0):
+                fn.feed(w)
+            while shown < len(fn.requests):
+                send({"request": usb_device.describe(fn.requests[shown]), "n": shown + 1})
+                shown += 1
+            if fn.ready() and not host.flags(0) & 1:
+                host.push(0, fn.next_words())
+                host.write(0, usb_device.IRQ, 1 << 8)
+    finally:
+        kernel.terminate()
+        usb_device.release(host)
+        board.port.close()
+
+
+DEMOS = {"cable": run_cable, "latency": run_latency, "margin": run_margin, "remote": run_remote, "usb": run_usb}
 
 
 class Show:

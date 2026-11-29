@@ -43,6 +43,8 @@ canvas { width: 100%; display: block; }
 #error { color: var(--bad); font-size: 15px; min-height: 20px; }
 #keys { display: flex; gap: 8px; flex-wrap: wrap; min-height: 34px; }
 #keys span { border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; color: var(--dim); }
+.log { font: 14px/1.5 ui-monospace, monospace; color: var(--text); min-height: 12em; }
+.log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 footer { margin-top: auto; color: var(--dim); font-size: 13px; }
 </style>
 </head>
@@ -58,6 +60,7 @@ footer { margin-top: auto; color: var(--dim); font-size: 13px; }
     <button data-demo="latency">2 · Latency</button>
     <button data-demo="margin">3 · Margin</button>
     <button data-demo="remote">4 · Remote</button>
+    <button data-demo="usb">5 · USB</button>
     <button data-demo="stop">0 · Stop</button>
   </nav>
 
@@ -99,8 +102,17 @@ footer { margin-top: auto; color: var(--dim); font-size: 13px; }
     <div class="note">The chip's one state machine receives the NEC frames on pio 1; after each key the host swaps in the ring's program for some 70 ms to drive the ring on pio 0. Digits light that many LEDs, arrows turn and dim them, * and # change the colour.</div>
   </section>
 
+  <section class="view" id="v-usb">
+    <h2>A PC enumerates the chip as a USB device</h2>
+    <div class="big mid" id="u-big">plug the cable in</div>
+    <div class="sub" id="u-sub"></div>
+    <div><div class="label">Control requests, as the chip receives them</div><div class="log" id="u-req"></div></div>
+    <div><div class="label">The PC's kernel</div><div class="log" id="u-kernel"></div></div>
+    <div class="note">The chip's one state machine receives every packet, checks its CRC16 and answers ACK, NAK or data within the 7.5 bit times USB allows (18 clocks a bit at 27 MHz); the descriptors come from the PC through the Pico, NAKed until they are loaded.</div>
+  </section>
+
   <div id="error"></div>
-  <footer>keys: 1–4 demos · 0 stop · r turn the camera · [ ] focus · a autofocus · h hide the buttons</footer>
+  <footer>keys: 1–5 demos · 0 stop · r turn the camera · [ ] focus · a autofocus · h hide the buttons</footer>
 </div>
 
 <script>
@@ -267,8 +279,28 @@ function remote(m) {
   });
 }
 
+// ---- usb
+function usb(m) {
+  const s = state.usb ||= { req: [], kernel: [] };
+  const show = (id, list) => { $(id).innerHTML = list.slice(-9).map(x => `<div>${x}</div>`).join(""); };
+  if (m.started) { s.req = []; s.kernel = []; show("u-req", s.req); show("u-kernel", s.kernel); $("u-big").textContent = "plug the cable in"; $("u-sub").textContent = ""; }
+  if (m.kernel) {
+    s.kernel.push(m.kernel); show("u-kernel", s.kernel);
+    if (/USB disconnect/.test(m.kernel)) { $("u-big").textContent = "unplugged"; $("u-sub").textContent = ""; s.req = []; show("u-req", s.req); }
+    else if (/new low-speed USB device/.test(m.kernel)) $("u-big").textContent = "the PC sees a device";
+  }
+  if (m.request) {
+    s.req.push(`${m.n}. ${m.request}`); show("u-req", s.req);
+    if (/SET_CONFIGURATION/.test(m.request)) $("u-big").textContent = "configured";
+  }
+  if (m.lsusb !== undefined) {
+    $("u-big").textContent = m.manufacturer || "lsusb";
+    $("u-sub").innerHTML = `<b>${m.product}</b><br>${m.lsusb}<br>${m.speed}`;
+  }
+}
+
 // ---- the demos and the server
-const views = { cable, latency, margin, remote };
+const views = { cable, latency, margin, remote, usb };
 let current = null, bypass = false, mhz = 150;
 function select(name) {
   current = name === "stop" ? null : name;
@@ -284,7 +316,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => start(b.d
 document.querySelectorAll("[data-mhz]").forEach(b => b.onclick = () => { mhz = +b.dataset.mhz; start("latency", `?mhz=${mhz}&bypass=${+bypass}`); });
 $("bypass").onclick = () => { bypass = !bypass; start("latency", `?mhz=${mhz}&bypass=${+bypass}`); };
 document.addEventListener("keydown", e => {
-  const demo = { "1": "cable", "2": "latency", "3": "margin", "4": "remote", "0": "stop" }[e.key];
+  const demo = { "1": "cable", "2": "latency", "3": "margin", "4": "remote", "5": "usb", "0": "stop" }[e.key];
   if (demo) start(demo);
   if (e.key === "r") { $("cam").classList.toggle("flip"); store("flip", $("cam").classList.contains("flip") ? "1" : "0"); }
   if (e.key === "h") document.body.classList.toggle("clean");
