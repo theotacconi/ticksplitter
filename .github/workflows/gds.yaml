@@ -73,6 +73,8 @@ jobs:
 
   viewer:
     needs: gds
+    # GitHub Pages: none on a private repository of a free account, so only once it is public
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     permissions:
       pages: write # to deploy to Pages
