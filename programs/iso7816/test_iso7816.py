@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ISO/IEC 7816-3 smart-card reader against a reference card (T = 0, direct convention,
 F = 372, D = 1): 5 MHz card clock on SM 1 (0 ppm, every edge exact to 0 ticks) and reader on
-SM 0 (74.4 us ETU, 0 ppm, every transmitted I/O edge, 12 ETU guard time, and 10.5..12.0 ETU
+SM 0, or the reader alone on one SM with the card clock from the board's microcontroller (74.4 us ETU, 0 ppm, every transmitted I/O edge, 12 ETU guard time, and 10.5..12.0 ETU
 error signal exact to 0 ticks); cold reset (RST low >= 400 card clocks), answer to reset, T = 0
 command header and card answer (procedure byte, data, 90 00), every bit sampled by the card at
 0.2, 0.5 and 0.8 ETU, guard times of 12 ETU between characters and 16 between directions. Error
@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
 sys.path.insert(0, str(HERE.parents[1] / "sim" / "model"))
 from bench import Bench                                  # noqa: E402
-from devices import IsoCard                              # noqa: E402
+from devices import ClockSource, IsoCard                 # noqa: E402
 from sigrok import uart_stream as sigrok_uart            # noqa: E402
 
 IO, CLK, RST = 0, 1, 2                                   # pins as in the programs
@@ -110,6 +110,31 @@ class Iso7816(unittest.TestCase):
         line = sigrok_uart(bench, IO, 3720, parity="even")    # an ETU: 372 card clocks of 10
         self.assertEqual(line[:4], ["3B", "02", "14", "Parity error"], "sigrok: the ATR's bad parity")
         self.assertEqual(line[-len(answer):], [f"{b:02X}" for b in answer], "sigrok: the answer")
+
+    def test_card_clock_from_the_board(self):
+        """The reader alone, on the one SM of the Tiny Tapeout chip: the card's 5 MHz clock comes
+        from the board's microcontroller, at a phase of its own; answer to reset with a parity
+        error signalled and repeated, then a command and its answer."""
+        bench = Bench(n_sm=1, pullups=1 << IO)
+        bench.load(0, (HERE / "iso7816_reader.asm").read_text())
+        bench.add(ClockSource(CLK, 5, start=3))
+        card = bench.add(IsoCard(IO, CLK, RST, ATR, DATA, bad_parity=[2]))
+        bench.start(1)
+        bench.run(2_000_000, until=lambda: len(bench.received[0]) >= len(ATR) + 1)
+        atr = bench.received[0][:]
+        self.assertEqual([w & 0xFF for w in atr if not w & ERROR], ATR)
+        bench.run(20 * 3720)
+        bench.send(0, HEADER)
+        answer = [HEADER[1], *DATA, 0x90, 0x00]
+        bench.run(3_000_000, until=lambda: len(bench.received[0]) >= len(atr) + len(answer))
+        bench.run(20 * 3720)
+        self.assertEqual(card.errors, [])
+        self.assertEqual(bench.errors(), [])
+        self.assertEqual(card.received, HEADER)
+        self.assertEqual([w & 0xFF for w in bench.received[0][len(atr):]], answer)
+        self.assertEqual(card.reader_signals, 1)
+        self.assertFalse(bench.chip.sms[0].late)
+        self.assertFalse(bench.chip.sms[0].overrun)
 
     def test_io_rise_glitch_after_parity_error_and_stop_bit(self):
         """A 25-40 ns fall/rise glitch pair across different half-clocks after I/O rises — as

@@ -1868,6 +1868,21 @@ class SentTx(Device):
 
 # ---------------------------------------------------------------------------------- ISO 7816
 
+class ClockSource(Device):
+    """A clock from another chip on the board, as the microcontroller of the Tiny Tapeout demo
+    board can give: a square wave on `pin`, `half` clocks high then `half` low, from clock
+    `start` (any phase against the chip's clock)."""
+
+    def __init__(self, pin: int, half: int, start: int = 0) -> None:
+        super().__init__()
+        self.pin, self.half, self.start = pin, half, start
+        self.drive = {pin: 0}
+
+    def tick(self, t: int, levels: int) -> None:
+        n = t + 1 - self.start
+        self.drive = {self.pin: 0 if n < 0 else 1 - n // self.half % 2}
+
+
 class IsoCard(Device):
     """An ISO/IEC 7816-3 smart card (T = 0, direct convention, F = 372, D = 1) on I/O (open
     drain, pull-up), CLK and RST from the reader. Its time base is CLK: every time below is in

@@ -1,7 +1,8 @@
 .program iso7816_reader
 ; ISO/IEC 7816-3 smart-card reader, character level, direct convention (F = 372, D = 1).
-; Pins: I/O = pin 0 (open drain, pull-up, timed output & channel A), RST = pin 2 (CLK = pin 1
-; belongs to iso7816_clk.asm).
+; Pins: I/O = pin 0 (open drain, pull-up, timed output & channel A), RST = pin 2. CLK = pin 1
+; comes from iso7816_clk.asm on a second SM or, on a one-SM chip, from the board's
+; microcontroller: the ETU is counted in ticks, so CLK only has to be the 5 MHz it assumes.
 ; Rate: Y << U = 0.5 ETU (default: 372 clocks at 5 MHz -> 1 ETU = 74.4 us, 0.5 ETU = 37.2 us =
 ; 29760 units at U = 4 = 1.25 ns/unit, 0 ppm).
 ; Cold reset: RST low for 1.5 ETU (558 card clocks >= 400), then high; half-duplex characters on
