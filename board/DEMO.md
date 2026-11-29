@@ -1,6 +1,6 @@
 # The demo, explained
 
-The video: [youtu.be/UU71XmxPEPQ](https://youtu.be/UU71XmxPEPQ) (3 min 37 s).
+The video: [youtu.be/A99StiRTD74](https://youtu.be/A99StiRTD74) (3 min 51 s).
 
 Ticksplitter is a small programmable engine for signals: it reads them, writes them and
 measures them, and it does all three in **ticks of 1/256 of its clock**. Its programs don't
@@ -11,7 +11,7 @@ silicon on Tiny Tapeout. A clock cycle there is 37 ns, so a tick is **145 ps**.
 
 A **Raspberry Pi Pico 2 W** plays two roles. It is the **host**: the PC talks to the Pico over
 USB, and the Pico talks to the chip over SPI, loading its programs and reading what it
-measured. In three of the four demos it is also the **device the chip tests**.
+measured. In three of the five demos it is also the **device the chip tests**.
 
 Everything is live. `board/show.py` runs each demo on the board and streams what the chip
 measures to a page, while a webcam films the board. The video puts the two side by side,
@@ -152,7 +152,7 @@ at a time: 0.03 %. The sweep goes from −7 % to +7 % in steps of 0.25 %.
   faster sender ends the stop bit before that late sample, so the fast side gives way first,
   and gently: only the bytes whose start it found late fail.
 
-## 5. A PC's USB port (after the video)
+## 5. A PC's USB port
 
 The chip becomes a **low-speed USB device**: a cut USB cable goes from a port of the PC to two
 pins of the Tang Nano (wiring: [WIRING.md, section 6](../fpga/tang_nano_20k/WIRING.md)), and
@@ -167,6 +167,10 @@ the PC through the Pico: parsing the control requests and choosing the descripto
 chip NAKs the PC for until they are loaded. The first enumeration is in
 [captures/usb_enumeration.txt](captures/usb_enumeration.txt).
 
+In the video the page shows three things in sync with the webcam: each control request as the
+chip receives it, timed from the first; the PC kernel's own lines about the new device
+(`journalctl -k`); and what `lsusb` then reports. `board/show.py` runs it as its `usb` demo.
+
 ## The numbers
 
 | Demo | Measured |
@@ -175,6 +179,7 @@ chip NAKs the PC for until they are loaded. The first enumeration is in
 | Cable | 21.11 ns for 3.89 m of RG58 (0.61 c), within 0.02 ns while the delay lines slowed 8.6 % |
 | Latency | 34.9 ns; 20.3 ns with the synchronizer bypassed; spread 34.4 ns at a 30 MHz PIO |
 | UART margin | −5.40 % to +3.83 % of the real baud (923077), sampling 0.07 bit late |
+| USB | enumerated by Linux in 0.35 s: 9 control requests, address 11, configuration 1, "Ticksplitter" in `lsusb`; the same on each replug |
 
 ## Run it yourself
 
