@@ -14,6 +14,7 @@ the routed delays of each corner (fast, typ, slow). Icarus wants
   - the reference line's first tap with its neighbour's delay: STA disables that arc (the clock
     as data) and OpenSTA writes it as 0, a tap the reference would get for free.
 """
+import random
 import re
 import sys
 from pathlib import Path
@@ -100,7 +101,39 @@ def sdf(final: Path, corner: str, lib: str) -> None:
     (OUT / f"{corner}.sdf").write_text("".join(out))
 
 
+LINE_CELL = re.compile(r"\(INSTANCE (\S*(?:g_tap|g_fine)_\d+__u_buf)\)")
+TRIPLE = re.compile(r"\(([0-9.]+):([0-9.]+):([0-9.]+)\)")
+
+
+def mismatch(corner: str, sigma: float, seed: int) -> Path:
+    """The corner's SDF with local mismatch on the delay lines: every buffer of every line (input,
+    reference, placer, fine) gets its own delay, each arc scaled by 1 + N(0, sigma), drawn per
+    buffer and edge from `seed`. Written as <corner>_mm<seed>.sdf, for `make CORNER=...`."""
+    rng = random.Random(seed)
+    out, cell = [], None
+    for line in (OUT / f"{corner}.sdf").read_text().splitlines(keepends=True):
+        m = LINE_CELL.search(line)
+        if m:
+            cell = m.group(1)
+        elif "(CELL" in line:
+            cell = None
+        if cell and "(IOPATH" in line:
+            def scaled(t):
+                k = max(0.5, 1 + rng.gauss(0, sigma))         # one factor an edge: min, typ, max
+                return "(" + ":".join(f"{float(v) * k:.4f}" for v in t.groups()) + ")"
+            line = TRIPLE.sub(scaled, line)
+        out.append(line)
+    path = OUT / f"{corner}_mm{seed}.sdf"
+    path.write_text("".join(out))
+    return path
+
+
 def main() -> None:
+    if sys.argv[1] == "--mismatch":                  # gl_sdf.py --mismatch SIGMA SEED [CORNER]
+        sigma, seed = float(sys.argv[2]), int(sys.argv[3])
+        corner = sys.argv[4] if len(sys.argv) > 4 else "typ"
+        print(mismatch(corner, sigma, seed))
+        return
     final, pdk = Path(sys.argv[1]), Path(sys.argv[2])
     OUT.mkdir(exist_ok=True)
     models(pdk)
