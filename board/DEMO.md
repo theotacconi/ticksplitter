@@ -171,6 +171,15 @@ In the video the page shows three things in sync with the webcam: each control r
 chip receives it, timed from the first; the PC kernel's own lines about the new device
 (`journalctl -k`); and what `lsusb` then reports. `board/show.py` runs it as its `usb` demo.
 
+## 6. A PC's Ethernet port (not in the video)
+
+The same idea with Ethernet: `python3 board/ethernet_link.py` loads `eth_tx.asm`, which, idle,
+sends a 10BASE-T link pulse every 16 ms; one pair of a cut Ethernet cable goes to two pins of the
+Tang Nano through 50 Ω each ([WIRING.md, section 7](../fpga/tang_nano_20k/WIRING.md)). A PC's port
+reports the link up at 10 Mbit/s, half duplex, and down within a second of the program stopping
+([captures/ethernet_link.txt](captures/ethernet_link.txt)). Sending frames needs the chip's 50 MHz:
+at 27 MHz a bit is 2.7 clocks, under what the PAU needs.
+
 ## The numbers
 
 | Demo | Measured |
@@ -179,6 +188,7 @@ chip receives it, timed from the first; the PC kernel's own lines about the new 
 | Cable | 21.11 ns for 3.89 m of RG58 (0.61 c), within 0.02 ns while the delay lines slowed 8.6 % |
 | Latency | 34.9 ns; 20.3 ns with the synchronizer bypassed; spread 34.4 ns at a 30 MHz PIO |
 | UART margin | −5.40 % to +3.83 % of the real baud (923077), sampling 0.07 bit late |
+| Ethernet | a PC's 10BASE-T link up on the link pulses, down when they stop (twice) |
 | USB | enumerated by Linux in 0.35 s: 9 control requests, address 11, configuration 1, "Ticksplitter" in `lsusb`; the same on each replug |
 
 ## Run it yourself

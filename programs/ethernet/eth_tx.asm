@@ -9,7 +9,8 @@
 ; stream from an SPI host at SCLK = clk / 6 while transmitting), the program clears IRQ 0,
 ; sends the frame with preamble, SFD and CRC-32 FCS, drives TP_IDL, and sets IRQ 1.
 ; While no frame is waiting the program sends a link test pulse (NLP: TD+ high, TD- low, 100 ns)
-; every 15.7 ms (10BASE-T: 16 +- 8 ms), the pulses a 10BASE-T receiver needs to bring a link up.
+; every 15.7 ms (10BASE-T: 16 +- 8 ms): a PC's port brings its link up on them, and drops it when
+; they stop (board/ethernet_link.py, at 27 MHz).
 .unit 7                     ; 128 ticks = 10 ns at 50 MHz
 .fifo_split 31              ; TX ring 248 words, RX ring 8
 .out_pins 0                 ; TD+

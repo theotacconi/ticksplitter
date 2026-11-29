@@ -176,8 +176,11 @@ What each program had to get right (programs/*/test_*.py hold the details):
   bit times) starts the PAU's bit clock like a K, so SYNC is read bit by bit with an SE0 check.
 - Timed writes must be issued at least 2 clocks (512 ticks) before their instant, or `late`:
   `time now + 511` then a write the next clock is late; take T from a bit time in X.
-- 10BASE-T on the Tang Nano at 27 MHz is impossible: 100 ns is 2.7 clocks, under the PAU's
-  4-clock bit. The board demo of USB runs at 27 MHz exactly (18 clocks a bit, H = 2304).
+- 10BASE-T frames on the Tang Nano at 27 MHz are impossible: 100 ns is 2.7 clocks, under the
+  PAU's 4-clock bit. Link pulses are not: timed edges place the 100 ns, and a Realtek port
+  (r8169) brought its link up at 10/Half through 50 ohm per wire, no ground, both pins idle low.
+- A USB D- pull-up must reach a real 3.3 V rail: from a wrong Pico pin D- read 0 with the cable
+  in (the host's 15 kohm won) and Linux logged "Cannot enable. Maybe the USB cable is bad?". The board demo of USB runs at 27 MHz exactly (18 clocks a bit, H = 2304).
 - 10BASE-T: Manchester with complement, CRC-32, 253-word FIFO, 60 MHz for RX (above).
 - I2C: open drain with monitor, clock stretching, lost arbitration, UM10204 timing at the top
   SCL; whether a target holding SCL only while the controller does is stretching is an open

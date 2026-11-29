@@ -180,6 +180,27 @@ error -71": the wires, the ground. "-110" (timeout): the script was not running 
 went in; the kernel retries, and the retry finds it running. The first enumeration on this board
 is in [board/captures/usb_enumeration.txt](../../board/captures/usb_enumeration.txt).
 
+## 7. An Ethernet link
+
+The chip sends 10BASE-T link pulses, and a PC's Ethernet port brings its link up on them:
+`ethtool` reports 10 Mbit/s, half duplex. Cut an Ethernet cable, keeping its plug; inside are four
+twisted pairs. Only the board's 50 Ω pairs of section 6 stay: take out the USB wires, the 1.5 kΩ
+and the 10 kΩ.
+
+| Wire | Through | To |
+|---|---|---|
+| white-green (TD+) | about 50 Ω (two 100 Ω side by side) | Tang Nano pin 42, pio 6 |
+| green (TD-) | about 50 Ω (two 100 Ω side by side) | Tang Nano pin 48, pio 7 |
+| every other wire | | **nothing**: cut short, insulated |
+
+- **No ground**: the PC's port is transformer coupled. Idle, the program holds both pins low, so
+  no current flows through the transformer.
+- **Start `python3 board/ethernet_link.py`, then plug the cable into a free Ethernet port of the
+  PC** (not the one carrying the network). The script watches the PC's wired ports and prints
+  when one reports carrier, with its speed and duplex; `dmesg` shows "Link is Up - 10Mbps/Half".
+- **No link**: try the orange pair (white-orange and orange) in the same places. A port without
+  automatic MDI-X receives on only one of the two, depending on how the plug is wired.
+
 ## Every wire of the demo
 
 The bridge, the demo parts, the timing wires and the cable, as in the demo video. Ground is one
@@ -221,5 +242,6 @@ needs only the bridge and the demo parts.
 - [ ] A breadboard's power rails can be split in the middle: bridge the halves you use.
 - [ ] The analyzer's GND on a GND pin.
 - [ ] The cable through 50 Ω, its far end only on pin 31, its shield on GND at both ends.
+- [ ] Ethernet: one pair through 50 Ω each, no ground, nothing else of section 6 left in.
 - [ ] USB: 1.5 kΩ D- to the Tang Nano's 3V3, 10 kΩ D+ to GND, the 5 V wire not connected, the script started before plugging.
 - [ ] `build.sh load`, LED 5 blinking, then `bringup.py` all `ok`.

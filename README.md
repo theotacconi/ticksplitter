@@ -91,7 +91,7 @@ On the Tiny Tapeout demo board, its RP2350 (or any SPI master) loads the program
 
 ## What it runs
 
-24 protocols and a logic analyzer, each running on the chip's one state machine and tested on its pins against a reference device written from the protocol's specification: CAN, LIN, I2C, SPI, UART, USB low speed (a device a PC enumerates), USB Power Delivery, 10BASE-T Ethernet (transmit and receive), HDLC, Modbus, DALI, JTAG, SWD, 1-Wire, PS/2, I2S, WS2812B, NEC infrared, SENT, ISO 7816 smart cards, MIL-STD-1553B, SD cards, an MFM disk controller and a quadrature encoder. They are in [programs/](programs/README.md); a few of the tests also loop two programs into each other on a two-SM build.
+24 protocols and a logic analyzer, each running on the chip's one state machine and tested on its pins against a reference device written from the protocol's specification: CAN, LIN, I2C, SPI, UART, USB low speed (a device a PC enumerates), USB Power Delivery, 10BASE-T Ethernet (transmit and receive; a PC's port brings the link up), HDLC, Modbus, DALI, JTAG, SWD, 1-Wire, PS/2, I2S, WS2812B, NEC infrared, SENT, ISO 7816 smart cards, MIL-STD-1553B, SD cards, an MFM disk controller and a quadrature encoder. They are in [programs/](programs/README.md); a few of the tests also loop two programs into each other on a two-SM build.
 
 It also goes the other way. Give [sim/learn/learn.py](sim/learn/learn.py) a recording of a line it has never seen, and it finds the line's settings (bit time, line code, CRC polynomial, clock pin, pulse widths) and writes a receiver for it.
 

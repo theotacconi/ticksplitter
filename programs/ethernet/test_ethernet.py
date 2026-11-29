@@ -9,8 +9,9 @@ FCS verdicts, a corrupted frame, a 1518-byte frame drained by an SPI-speed host 
 253-word RX FIFO (FIFO_SPLIT 1), +-100 ppm rate error with +-0.45 clock jitter, random sweep,
 a glitch or link pulse before each frame, and the chip receiving its own transmitter at 50 MHz.
 Idle, the transmitter sends 10BASE-T link test pulses (100 ns, every 15.7 ms), the pulses a
-10BASE-T receiver needs to bring a link up; checked against the standard's timing here, not yet
-against a real PHY (which also needs a line driver or series resistors and magnetics)."""
+10BASE-T receiver needs to bring a link up; checked against the standard's timing here, and on the
+board at 27 MHz a PC's port (Realtek RTL8111) brought its link up on them, 10 Mbit/s half duplex, and
+dropped it when they stopped (board/ethernet_link.py)."""
 import sys
 import unittest
 import zlib

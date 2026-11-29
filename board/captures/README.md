@@ -58,6 +58,9 @@ The ring:
 python3 board/listen.py board/captures/ws2812_random.sr --channel D0 --clock-hz 24e6 --program
 ```
 
+`ethernet_link.txt` is a log too: a PC's Ethernet port bringing a 10BASE-T link up on the board's
+link pulses, and down when they stop (`board/ethernet_link.py`, [board/DEMO.md](../DEMO.md), section 6).
+
 `usb_enumeration.txt` is not a recording but a log: a PC enumerating the board as a low-speed USB
 device on 2026-11-29 (`board/usb_device.py`, [board/DEMO.md](../DEMO.md), section 5), with what the
 script printed, the kernel's lines and `lsusb -v`.

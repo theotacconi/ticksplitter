@@ -1,0 +1,14 @@
+# A PC's Ethernet port brings a 10BASE-T link up on the Tang Nano 20K build's link pulses (2026-11-29)
+# eth_tx.asm on SM 0 at 27 MHz, TD+ pio 6 (pin 42), TD- pio 7 (pin 48), each through 50 ohm, into one
+# pair of a cut Ethernet cable; the PC's port: Realtek RTL8111 family (r8169 driver), auto-negotiation on.
+# board/ethernet_link.py; wiring: fpga/tang_nano_20k/WIRING.md, section 7
+
+## the PC's kernel: the chip started (16:36:49, 16:37:28) and stopped (16:37:18, 16:37:40)
+2026-11-29T16:36:49+01:00 r8169 0000:05:00.0 enp5s0: Link is Up - 10Mbps/Half - flow control off
+2026-11-29T16:37:18+01:00 r8169 0000:05:00.0 enp5s0: Link is Down
+2026-11-29T16:37:28+01:00 r8169 0000:05:00.0 enp5s0: Link is Up - 10Mbps/Half - flow control off
+2026-11-29T16:37:40+01:00 r8169 0000:05:00.0 enp5s0: Link is Down
+
+## board/ethernet_link.py, the second start
+eth_tx.asm on SM 0: TD+ pio 6, TD- pio 7, a link pulse every 15.8 ms; watching enp5s0
+    0.8 s  enp5s0: link up: Speed: 10Mb/s, Duplex: Half, Link detected: yes
