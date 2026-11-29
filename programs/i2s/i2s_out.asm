@@ -1,6 +1,6 @@
 .program i2s_out
 ; I2S master, 16-bit stereo, Philips format: BCLK, LRCLK (low = left) and SDOUT to a codec's DAC;
-; peer SM runs i2s_in on the shared timebase to read the codec's ADC.
+; i2s_in on a second SM reads the ADC on the shared timebase; i2s_duplex.asm does both on one.
 ; Pins: SDOUT = 0 (out_base), BCLK = 1 (set_base), LRCLK = 2 (set_base + 1). PIN_MASK: 0, 1, 2.
 ; Timed outputs on BCLK and LRCLK place every clock and frame edge to a tick.
 ; Parameters: .unit 0 (1 tick = 78.125 ps at 50 MHz), Y = BCLK half-period H in ticks (default

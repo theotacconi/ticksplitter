@@ -3,10 +3,10 @@
 9600 baud from a 50 MHz clock (8 ppm), ended by 3.5 characters of silence; gaps of 1.5 characters
 inside a frame; CRC-16/MODBUS checked on the chip (good and corrupted frames); a transmitter 2 %
 fast or slow; random settings inside that (rates from 32 to 240 clocks/bit, jitter, gaps, frames
-from 3.5 characters apart); a framing error. A slave on two SMs: the receiver releases the
-transmitter on the peer SM through its IRQ (irq clear peer), so a reply the host queued before the
-request arrived goes out after the request's 3.5 characters of silence, with DE around it and
-every TX and DE edge exact to 0 ticks with zero drift.
+from 3.5 characters apart); a framing error. A slave on one SM (modbus_slave.asm): it receives the
+request, checks its CRC, and sends the reply the host queued before the request arrived after the
+request's 3.5 characters of silence, with DE around it and every TX and DE edge exact to 0 ticks
+in the model with zero drift; a request for another address gets no reply.
 sigrok's UART decoder reads the same characters on every line, and its Modbus decoder the slave's
 requests and replies, each with a CRC it finds correct."""
 import sys
@@ -21,7 +21,7 @@ from sigrok import modbus as sigrok_modbus, uart as sigrok_uart   # noqa: E402
 from seeds import seeded                                 # noqa: E402
 
 RX, TX, DE = 0, 1, 2       # RS-485 transceiver: RO, DI, DE
-UNIT = 4                   # 16 ticks/unit in modbus_rx.asm / modbus_tx.asm
+UNIT = 4                   # 16 ticks/unit in modbus_rx.asm / modbus_slave.asm
 FAST_BIT = 32              # clocks/bit for fast tests
 CHAR = 11 * FAST_BIT       # clocks a character at FAST_BIT
 GOOD, BAD = 0x0001, 0x0003
@@ -139,13 +139,12 @@ def slave(requests, replies):
         data += f
         gaps += [0] * (len(f) - 1) + [16 * 11]
     y = y_for(FAST_BIT)
-    bench = Bench(pullups=1 << RX | 1 << TX)
-    bench.load(0, (HERE / "modbus_rx.asm").read_text(), y=y)
-    bench.load(1, (HERE / "modbus_tx.asm").read_text(), y=y)
-    bench.send(1, [w for r in replies for w in [len(r)] + r])
+    bench = Bench(n_sm=1, pullups=1 << RX | 1 << TX)
+    bench.load(0, (HERE / "modbus_slave.asm").read_text(), y=y)
+    bench.send(0, [w for r in replies for w in [len(r)] + r])
     master = bench.add(UartTx(RX, FAST_BIT, data, start=80, gap=gaps, stop_bits=2))
     reply = bench.add(UartRx(TX, FAST_BIT, stop_bits=2))
-    bench.start(0b11)
+    bench.start(1)
     bench.run(master.end)
     ends = []                                              # each request's last stop bit ends
     t = 80
@@ -184,7 +183,6 @@ class ModbusSlave(unittest.TestCase):
         self.assertEqual(bench.errors(), [])
         self.assertFalse(bench.chip.sms[0].late)
         self.assertFalse(bench.chip.sms[0].overrun)
-        self.assertFalse(bench.chip.sms[1].late)
         start = next(t for t, lv in bench.edges(TX) if lv == 0)
         self.assertGreaterEqual(start - end, 3.5 * CHAR)  # the silence, though queued long before
         self.assertLess(start - end, 4 * CHAR)
@@ -210,7 +208,6 @@ class ModbusSlave(unittest.TestCase):
         self.assertEqual(bench.errors(), [])
         self.assertFalse(bench.chip.sms[0].late)
         self.assertFalse(bench.chip.sms[0].overrun)
-        self.assertFalse(bench.chip.sms[1].late)
         start = next(t for t, lv in bench.edges(TX) if lv == 0)
         self.assertGreaterEqual(start - ends[1], 3.5 * CHAR)
         self.assertEqual([lv for lv, _ in bench.runs(DE)], [0, 1, 0])

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""I2S master on both SMs sharing the chip timebase, judged by the reference I2S codec at standard
-audio sample rates (48 kHz and 44.1 kHz at 50 MHz): SM 0 sends stereo samples to the DAC (timed
-BCLK and LRCLK, 16 bits/word, MSB one BCLK after LRCLK, setup verified), SM 1 reads the ADC in
-lockstep; an empty TX FIFO sends silence without stopping BCLK. Every BCLK half-period is exact to
+"""I2S master, full duplex, judged by the reference I2S codec at standard audio sample rates
+(48 kHz and 44.1 kHz at 50 MHz): stereo samples to the DAC (timed BCLK and LRCLK, 16 bits/word,
+MSB one BCLK after LRCLK, setup verified) and from the ADC, on one SM (i2s_duplex.asm: each bit
+placed and sampled at the same instant), and as two programs on two SMs sharing the chip
+timebase (i2s_out.asm, i2s_in.asm); an empty TX FIFO sends silence without stopping BCLK. Every BCLK half-period is exact to
 a tick (0 jitter), LRCLK sample rate is exact within 100 ppm, and no late writes or samples occur.
 sigrok's I2S decoder reads the same samples both ways."""
 import sys
@@ -23,7 +24,13 @@ CLOCK_HZ = 50_000_000
 
 class I2s(unittest.TestCase):
 
-    def test_both_directions(self):
+    def test_duplex_on_one_sm(self):
+        self.both_directions(one_sm=True)
+
+    def test_out_and_in_on_two_sms(self):
+        self.both_directions(one_sm=False)
+
+    def both_directions(self, one_sm):
         rng = seeded(9)
         # 48 kHz (H = 4167 ticks, 80 ppm) and 44.1 kHz (H = 4535 ticks, 32 ppm) stereo 16-bit
         for fs_hz in (48_000, 44_100):
@@ -31,21 +38,24 @@ class I2s(unittest.TestCase):
             with self.subTest(fs_hz=fs_hz, half_ticks=half_ticks):
                 dac = [(rng.randrange(1 << 16), rng.randrange(1 << 16)) for _ in range(8)]
                 adc = [(rng.randrange(1 << 16), rng.randrange(1 << 16)) for _ in range(8)]
-                bench = Bench()
-                bench.load(0, (HERE / "i2s_out.asm").read_text(), y=half_ticks)
-                bench.load(1, (HERE / "i2s_in.asm").read_text(), y=half_ticks)
+                bench = Bench(n_sm=1 if one_sm else 2)
+                if one_sm:
+                    bench.load(0, (HERE / "i2s_duplex.asm").read_text(), y=half_ticks)
+                else:
+                    bench.load(0, (HERE / "i2s_out.asm").read_text(), y=half_ticks)
+                    bench.load(1, (HERE / "i2s_in.asm").read_text(), y=half_ticks)
                 codec = bench.add(I2sCodec(BCLK, LRCLK, SDOUT, SDIN, send=adc,
                                            setup=half_ticks // 256))
                 bench.send(0, [s for pair in dac for s in pair])
-                bench.start(0b11)                        # same clock: shared timebase
+                bench.start(1 if one_sm else 0b11)       # two: the same clock, a shared timebase
                 clocks = int(12 * 64 * half_ticks / 256) + 200
                 bench.run(clocks)                        # 8 frames, then ~4 of silence
                 self.assertEqual(bench.errors(), [])
                 self.assertFalse(bench.chip.sms[0].late, "i2s_out: no late writes")
-                self.assertFalse(bench.chip.sms[1].late, "i2s_in: no late samples")
+                self.assertFalse(bench.chip.sms[-1].late, "no late samples")
                 self.assertEqual(codec.received[:8], dac, "DAC")
                 self.assertEqual(codec.received[8:11], [(0, 0)] * 3, "silence, BCLK running")
-                got = bench.received[1]
+                got = bench.received[-1]
                 self.assertEqual(list(zip(got[0:16:2], got[1:16:2])), adc, "ADC")
                 # Every BCLK half-period is exact to a tick; LRCLK period matches fs_hz within 100 ppm
                 bclk_edges = [t for t, _ in bench.ticks(BCLK)]

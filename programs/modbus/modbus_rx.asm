@@ -8,8 +8,8 @@
 ; Y = half-bit duration in 2^U ticks (default: 9600 baud at 50 MHz, U = 4, Y = 41667, 8 ppm).
 ; Override unit and y for any rate (minimum bit >= 16 clocks).
 ; RX FIFO: each byte in bits 15:8 (low byte 0), then 0x0001 after a frame with a good CRC,
-; 0x0003 after one with a bad CRC. A low stop bit raises IRQ 0. At a frame's end it clears the
-; peer's IRQ 1: modbus_tx on the peer SM waits on it to send the reply.
+; 0x0003 after one with a bad CRC. A low stop bit raises IRQ 0. A bus monitor; modbus_slave.asm
+; is the same receiver with the reply after it.
 .unit 4
 .y 41667                    ; 9600 baud at 50 MHz (half-bit = 666672 ticks, 8 ppm)
 .in_pins 0                  ; RX
@@ -58,7 +58,6 @@ ev_loop:
     jmp ev_loop             ; rising edge (e.g. bit 7 -> stop): ignore, keep deadline
 sil_step:
     jmp x--, wait_start
-    irq clear peer 1        ; frame ended: the peer's reply may go out
     set x, 1
     jmp pau crc_ok, mark
     set x, 3
