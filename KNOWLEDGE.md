@@ -55,7 +55,7 @@ fact names where it was measured; the commits are in this repository's history.
   depend on the instruction (the four conditions) while the IMEM reads.
 - Register wide comparisons (CRC == CRC_RES) and the prescaler strobe one clock ahead. No ripple
   chains over the bits of a word (v1's NRZI/stuffing encoder was rewritten as parallel per-bit
-  windows, c797771).
+  windows, d7ad5b1).
 - Yosys' `share` pass (LibreLane 3.1 runs it always: `SYNTH_SHARE_RESOURCES` is declared but
   unused) merges `<<` / `>>` cells used under exclusive conditions. In ts_sm it merged the
   measure's `>> UNIT` with IN's shifters and `<< UNIT` with OUT's: the 32-bit time adder landed
@@ -88,7 +88,7 @@ fact names where it was measured; the commits are in this repository's history.
 - SRAM pins: max capacitance on A_DOUT and input slew were never fixed by margins, only moved.
   A dont-touch buffer at every SRAM signal pin (`flow/odb_sram_buf.py`) fixed both (worst input slew
   88 % of the limit -> 32 %). Buffer instance names must differ from their nets, or Icarus
-  rejects the gate-level netlist (23b1859).
+  rejects the gate-level netlist (9f0c2df).
 - `PL_TIMING_DRIVEN` (off in TT's template) brought one SM from -5.1 to +1.1 ns in the slow
   corner (ts8 -> ts12, with the placers' products from registers): without it the IMEM's paths
   crossed the die three times through wire buffers (4.5 ns of a 23 ns path).

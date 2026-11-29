@@ -30,7 +30,7 @@
 * Timing lessons from the v1 hardening (CMOS5L slow corner, 20 ns):
   * The SRAM's clock-to-output (up to 5.3 ns) starts the critical path: keep the logic from the IMEM output to the next PC short. The four condition values depend only on state, not on the instruction: compute them while the IMEM reads, so the instruction only selects one.
   * Register wide comparisons (CRC == CRC_RES).
-  * No ripple chains over the bits of a word: v1's NRZI / stuffing encoder had to be rewritten as parallel per-bit windows (`c797771`, proven equivalent then; the v3 encoder takes a bit a strobe).
+  * No ripple chains over the bits of a word: v1's NRZI / stuffing encoder had to be rewritten as parallel per-bit windows (`d7ad5b1`, proven equivalent then; the v3 encoder takes a bit a strobe).
   * High-fanout enables need the wire-length repair of `src/config.json`. Design repair sees all three corners, but on estimated parasitics: the placement and global-route estimates put about half the extracted capacitance on some nets, so margins are wide (`src/config.json`) and setup is repaired after global routing too.
   * The SRAM pins' limits (A_DOUT 0.064 pF, inputs 0.476 ns slew typical) are seen by the repair only through estimates, about half the routed capacitance: margins and maximum wire lengths only moved the violations (A_DOUT on 8x4; REN / WEN / DIN on 6x4). A buffer sits at every SRAM signal pin (`flow/odb_sram_buf.py`), so the long net ends at a standard-cell input (2.5 ns).
 
