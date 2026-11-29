@@ -19,6 +19,9 @@ The page (board/show.html) picks the demo; this runs it on the board and sends w
 - usb: the board as a low-speed USB device (board/usb_device.py, programs/usb/usb_dev.asm on
   pio 6 and 7): plug its cable into the PC, and the page shows each control request as the chip
   receives it, the PC kernel's own lines about the device, and what `lsusb` then reports.
+- ethernet: 10BASE-T link pulses (board/ethernet_link.py, programs/ethernet/eth_tx.asm on pio 6
+  and 7) into a PC's Ethernet port, on for 12 s and off for 8 s, over and over: the page shows
+  the pulses beside the link the PC's port reports, and the kernel's lines.
 
 Only one demo holds the board at a time; between demos the Pico's pins are inputs again.
 Nothing is written.
@@ -42,6 +45,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import cable
+import ethernet_link
 import latency
 import margin
 import usb_device
@@ -242,7 +246,52 @@ def run_usb(args, stop, send):
         board.port.close()
 
 
-DEMOS = {"cable": run_cable, "latency": run_latency, "margin": run_margin, "remote": run_remote, "usb": run_usb}
+ETH_PORTS: list[str] = []                               # the PC's free wired ports, at start
+
+
+def run_ethernet(args, stop, send, on_s=12.0, off_s=8.0):
+    board = Board(Serial(args.port), args.hz)
+    host = Host(board)
+    board.port.ask("x")                                  # the Pico's pins: inputs
+    usb_device.release(host)
+    watch = ETH_PORTS
+    prog = ethernet_link.program(6)
+    kernel = subprocess.Popen(["journalctl", "-k", "-f", "-n", "0", "-o", "cat"],
+                              stdout=subprocess.PIPE, text=True)
+
+    def kernel_lines():
+        for line in kernel.stdout:
+            if any(f" {i}: " in line for i in watch):
+                send({"kernel": line.strip()})
+
+    threading.Thread(target=kernel_lines, daemon=True).start()
+    up = {i: ethernet_link.carrier(i) for i in watch}
+    send({"ports": watch, "link": any(up.values())})
+    t0, pulses = time.time(), None
+    try:
+        while not stop.is_set():
+            on = (time.time() - t0) % (on_s + off_s) < on_s
+            if on != pulses:
+                pulses = on
+                if on:
+                    host.load(0, prog)
+                    host.start(1)
+                else:
+                    usb_device.release(host)
+                send({"pulses": on})
+            for i in watch:
+                now = ethernet_link.carrier(i)
+                if now != up[i]:
+                    up[i] = now
+                    send({"link": now, "iface": i, "speed": ethernet_link.speed(i) if now else ""})
+            time.sleep(0.05)
+    finally:
+        kernel.terminate()
+        usb_device.release(host)
+        board.port.close()
+
+
+DEMOS = {"cable": run_cable, "latency": run_latency, "margin": run_margin, "remote": run_remote, "usb": run_usb, "ethernet": run_ethernet}
 
 
 class Show:
@@ -340,7 +389,10 @@ def main() -> int:
     ap.add_argument("--peri-hz", type=float, default=48e6, help="the Pico's UART clock")
     ap.add_argument("--cable-m", type=float, help="the cable's length in metres")
     ap.add_argument("--http", type=int, default=8000, help="the page's port")
+    ap.add_argument("--eth-iface", action="append", help="the PC's port(s) the ethernet demo watches"
+                    " (default: every wired one without carrier at start)")
     args = ap.parse_args()
+    ETH_PORTS[:] = args.eth_iface or list(ethernet_link.ports())
     show = Show(args)
     server = ThreadingHTTPServer(("127.0.0.1", args.http), handler(show))
     server.daemon_threads = True                         # open pages do not hold Ctrl-C

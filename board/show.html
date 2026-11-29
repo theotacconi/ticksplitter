@@ -61,6 +61,7 @@ footer { margin-top: auto; color: var(--dim); font-size: 13px; }
     <button data-demo="margin">3 · Margin</button>
     <button data-demo="remote">4 · Remote</button>
     <button data-demo="usb">5 · USB</button>
+    <button data-demo="ethernet">6 · Ethernet</button>
     <button data-demo="stop">0 · Stop</button>
   </nav>
 
@@ -111,8 +112,16 @@ footer { margin-top: auto; color: var(--dim); font-size: 13px; }
     <div class="note">The chip's one state machine receives every packet, checks its CRC16 and answers ACK, NAK or data within the 7.5 bit times USB allows (18 clocks a bit at 27 MHz); the descriptors come from the PC through the Pico, NAKed until they are loaded.</div>
   </section>
 
+  <section class="view" id="v-ethernet">
+    <h2>A PC's Ethernet port, on the chip's link pulses</h2>
+    <div class="big mid" id="e-big">–</div>
+    <div class="sub" id="e-sub"></div>
+    <div><div class="label">The PC's kernel</div><div class="log" id="e-kernel"></div></div>
+    <div class="note">The chip sends a 10BASE-T link pulse (100 ns, 2.7 clocks at 27 MHz, placed in ticks) every 16 ms for 12 s, then nothing for 8 s; the PC's port brings its link up and down with them.</div>
+  </section>
+
   <div id="error"></div>
-  <footer>keys: 1–5 demos · 0 stop · r turn the camera · [ ] focus · a autofocus · h hide the buttons</footer>
+  <footer>keys: 1–6 demos · 0 stop · r turn the camera · [ ] focus · a autofocus · h hide the buttons</footer>
 </div>
 
 <script>
@@ -299,8 +308,20 @@ function usb(m) {
   }
 }
 
+// ---- ethernet
+function ethernet(m) {
+  const s = state.ethernet ||= { kernel: [] };
+  if (m.started) { s.kernel = []; $("e-kernel").innerHTML = ""; s.link = false; s.pulses = false; }
+  if (m.pulses !== undefined) s.pulses = m.pulses;
+  if (m.link !== undefined) { s.link = m.link; if (m.speed !== undefined) s.speed = m.speed; }
+  if (m.kernel) { s.kernel.push(m.kernel.replace(/^\S+ \S+ /, "")); $("e-kernel").innerHTML = s.kernel.slice(-8).map(x => `<div>${x}</div>`).join(""); }
+  $("e-big").textContent = s.link ? "link up" : "no link";
+  $("e-big").style.color = s.link ? css("--good") : css("--dim");
+  $("e-sub").innerHTML = `link pulses <b>${s.pulses ? "on" : "off"}</b>` + (s.link && s.speed ? ` · ${s.speed}` : "");
+}
+
 // ---- the demos and the server
-const views = { cable, latency, margin, remote, usb };
+const views = { cable, latency, margin, remote, usb, ethernet };
 let current = null, bypass = false, mhz = 150;
 function select(name) {
   current = name === "stop" ? null : name;
@@ -316,7 +337,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => start(b.d
 document.querySelectorAll("[data-mhz]").forEach(b => b.onclick = () => { mhz = +b.dataset.mhz; start("latency", `?mhz=${mhz}&bypass=${+bypass}`); });
 $("bypass").onclick = () => { bypass = !bypass; start("latency", `?mhz=${mhz}&bypass=${+bypass}`); };
 document.addEventListener("keydown", e => {
-  const demo = { "1": "cable", "2": "latency", "3": "margin", "4": "remote", "5": "usb", "0": "stop" }[e.key];
+  const demo = { "1": "cable", "2": "latency", "3": "margin", "4": "remote", "5": "usb", "6": "ethernet", "0": "stop" }[e.key];
   if (demo) start(demo);
   if (e.key === "r") { $("cam").classList.toggle("flip"); store("flip", $("cam").classList.contains("flip") ? "1" : "0"); }
   if (e.key === "h") document.body.classList.toggle("clean");
