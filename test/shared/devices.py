@@ -731,34 +731,52 @@ class ManchesterRx(Device):
 
     A frame starts with a rising edge, the middle of its first bit (a 1). Bit k: middle at
     t0 + k * bit; its halves are sampled bit / 4 before and after; equal halves end the frame.
-    `frames` gets the bit lists; every edge must fall on a half-bit boundary."""
+    `frames` gets the bit lists; every edge must fall on a half-bit boundary. A lone pulse that
+    ends before 8 bits (a frame's preamble alone is 56) is a link test pulse, as a 10BASE-T PHY
+    takes it: it counts in `link_pulses`, its edges free of the bit grid."""
+
+    PREAMBLE = 8
 
     def __init__(self, pin: int, bit: int) -> None:
         super().__init__()
         self.pin, self.bit = pin, bit
         self.frames: list[list[int]] = []
+        self.link_pulses = 0
         self._prev = 0
         self._t0: int | None = None
         self._first = 0
+        self._held: list[tuple[int, str]] = []          # errors of what may be a link pulse
+
+    def _off_grid(self, t: int) -> None:
+        if len(self._bits) < self.PREAMBLE:
+            self._held.append((t, "edge off the half-bit grid"))
+        else:
+            self.error(t, "edge off the half-bit grid")
 
     def tick(self, t: int, levels: int) -> None:
         lv = _bit(levels, self.pin)
         if self._t0 is None:
             if self._prev == 0 and lv == 1:
-                self._t0, self._bits = t, [1]
+                self._t0, self._bits, self._held = t, [1], []
         else:
             rel = t - self._t0
             if lv != self._prev and rel % (self.bit // 2):
-                self.error(t, "edge off the half-bit grid")
+                self._off_grid(t)
             phase = rel % self.bit
             if phase == self.bit - self.bit // 4:                 # first half of the next bit
                 self._first = lv
             elif phase == self.bit // 4 and rel > self.bit // 2:  # second half
                 if lv == self._first:
-                    self.frames.append(self._bits)
+                    if len(self._bits) < self.PREAMBLE:
+                        self.link_pulses += 1
+                    else:
+                        self.frames.append(self._bits)
                     self._t0 = None
                 else:
                     self._bits.append(lv)
+                    if len(self._bits) == self.PREAMBLE:          # a frame after all
+                        for held in self._held:
+                            self.error(*held)
         self._prev = lv
 
 

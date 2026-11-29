@@ -7,7 +7,9 @@ and 1518-byte frame streamed by an SPI-speed host at 50 MHz and 60 MHz. Receiver
 (EdgeScript sub-clock edges) and 60 MHz (reference ManchesterTx): frames of 64 to 1518 bytes with
 FCS verdicts, a corrupted frame, a 1518-byte frame drained by an SPI-speed host through the
 253-word RX FIFO (FIFO_SPLIT 1), +-100 ppm rate error with +-0.45 clock jitter, random sweep,
-a glitch or link pulse before each frame, and the chip receiving its own transmitter at 50 MHz."""
+a glitch or link pulse before each frame, and the chip receiving its own transmitter at 50 MHz.
+Idle, the transmitter sends 10BASE-T link test pulses (100 ns, every 15.7 ms) so a real switch or PC
+brings the link up."""
 import sys
 import unittest
 import zlib
@@ -220,6 +222,32 @@ class EthernetTx(unittest.TestCase):
         self.assertEqual(bench.errors(), [])
         self.assertFalse(bench.chip.sms[0].late)
         self.check(f, rx.frames[0])
+
+    def test_link_pulses(self):
+        """Idle, the transmitter sends a link test pulse every 15.7 ms (10BASE-T: 16 +- 8 ms):
+        TD+ high and TD- low for 100 ns, both exact to the tick; a frame the host loads in
+        between goes out at once, and the pulses resume 15.7 ms after its TP_IDL."""
+        period = 24 * 0xFFFF << 7                        # ticks: 15.73 ms at 50 MHz
+        bench, rx, _ = tx_setup(with_rx=True, pau_half=512)  # the reference: whole clocks a half-bit
+        bench.run(2 * period // 256 + 2000)
+        pulses = [(t, lv) for t, lv in bench.ticks(TDP)]
+        self.assertEqual([lv for _, lv in pulses], [1, 0, 1, 0])
+        self.assertEqual(bench.ticks(TDN), [], "TD- stays low")
+        (r1, _), (f1, _), (r2, _), (f2, _) = pulses
+        self.assertEqual((f1 - r1, f2 - r2), (1280, 1280), "100 ns, exact to the tick")
+        self.assertGreaterEqual(r2 - f1, period)
+        self.assertLess(r2 - f1, period + 8 * 256)          # the wake-up, then 3 clocks ahead
+        self.assertTrue(8e-3 <= (r2 - r1) / 256 / 50e6 <= 24e-3, "16 +- 8 ms")
+        f = frames(seeded(12), (64,))[0]
+        start = bench.t
+        send(bench, f, bit_clocks=4)
+        first = bench.ticks(TDN)[0][0] / 256                 # TD- moves only in frames
+        self.assertLess(first - start, 300, "the frame did not wait for the next pulse")
+        self.assertEqual(rx.link_pulses, 2, "the reference receiver takes them as link pulses")
+        self.assertEqual(len(rx.frames), 1)
+        self.check(f, rx.frames[0])
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
 
 
 # ---------------------------------------------------------------------------------- receiver

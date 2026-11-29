@@ -8,6 +8,8 @@
 ; FIFO with FIFO_SPLIT 31: up to 504 bytes fit before start; longer frames up to 1518 bytes
 ; stream from an SPI host at SCLK = clk / 6 while transmitting), the program clears IRQ 0,
 ; sends the frame with preamble, SFD and CRC-32 FCS, drives TP_IDL, and sets IRQ 1.
+; While no frame is waiting the program sends a link test pulse (NLP: TD+ high, TD- low, 100 ns)
+; every 15.7 ms (10BASE-T: 16 +- 8 ms), so a switch or a PC brings the link up and keeps it up.
 .unit 7                     ; 128 ticks = 10 ns at 50 MHz
 .fifo_split 31              ; TX ring 248 words, RX ring 8
 .out_pins 0                 ; TD+
@@ -18,8 +20,24 @@
 .crc width=32 poly=0x04C11DB7 init=ones xorout=1
 
     set pindirs, 3
+    time now
 .wrap_target
-    wait 1 irq 0            ; the host has loaded a frame
+link:                       ; idle: a link pulse every 24 x 0xFFFF units (15.7 ms at 50 MHz)
+    set x, 23
+    mov osr, null
+    xnor osr, null          ; 0xFFFF
+quiet:
+    time + osr
+    wait 1 irq 0 until t    ; the host has loaded a frame, or 655 us of quiet
+    jmp !timeout, frame
+    jmp x--, quiet
+    time at least now + 768ticks
+    set pins, 1 @t          ; NLP: TD+ high, TD- low
+    time + 100ns
+    set pins, 0 @t          ; idle
+    wait until t
+    jmp link
+frame:
     irq clear 0
     pull block
     mov x, osr              ; N
@@ -49,5 +67,5 @@ next:
     time now + 230ns        ; TP_IDL = 250 ns (3200 ticks = 2.5 bit times at 50 MHz)
     set pins, 0 @t          ; idle
     wait until t
-    irq 1                   ; frame sent
+    irq 1                   ; frame sent; the next link pulse 15.7 ms after TP_IDL
 .wrap
