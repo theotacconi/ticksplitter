@@ -2,7 +2,7 @@
 """LIN master against a reference LIN slave on a wired-AND bus: break of 13 bits, sync 0x55,
 protected ID parity, a response from the slave (data and checksum read back) and one from the
 master (checksum checked by the slave), at 19200 baud (16 ppm) and fast rates with every
-transmitted edge exact to 0 ticks with zero drift; random settings inside what the master
+transmitted edge on the tick grid with zero drift; random settings inside what the master
 promises (rates from 8 to 96 clocks/bit, a slave 2 % fast or slow answering at once or later,
 bytes back to back or apart).
 sigrok's LIN decoder reads the same break, sync, IDs with their parity, data and checksums on
@@ -47,7 +47,7 @@ def check_tx_ticks(tc, bench, tx_frames, bit_ticks):
         t0 = got[0][0]
         for (k, lv), (inst, glv) in zip(want, got):
             tc.assertEqual(glv, lv)
-            tc.assertEqual(inst - t0, k * bit_ticks, f"bit {k} edge exact to 0 ticks")
+            tc.assertEqual(inst - t0, k * bit_ticks, f"bit {k} edge on the tick grid")
         idx += len(want)
     tc.assertEqual(idx, len(edges))
 
@@ -84,7 +84,7 @@ class LinMaster(unittest.TestCase):
                          "sigrok")
 
     def test_19200_baud_from_50_mhz(self):
-        """Default configuration: 19200 baud from 50 MHz (16 ppm, every edge exact to 0 ticks)."""
+        """Default configuration: 19200 baud from 50 MHz (16 ppm, every edge on the tick grid)."""
         bit = 50e6 / 19200
         slave = LinSlave(round(bit), publish={0x12: [0xDE, 0xAD]}, subscribe={0x23: 1})
         bench = Bench(pullups=1 << TX | 1 << RX)
@@ -114,7 +114,7 @@ class LinMaster(unittest.TestCase):
         synchronized (LIN's tolerance then), answering at once after the header or up to 2 bits
         later, its bytes back to back or up to 2 bits apart (both spaces may be 0), 1 to 8 data
         bytes rich in 0x00 and 0xFF; then a response from the master. Every byte read, every
-        checksum right, every transmitted edge exact to 0 ticks."""
+        checksum right, every transmitted edge on the tick grid."""
         rnd = seeded(21)
         for trial in range(4):
             bit = rnd.choice([8.0, 16.0, rnd.uniform(16.0, 96.0)])

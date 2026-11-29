@@ -4,7 +4,7 @@
 ; Y = half-bit duration H in 2^U ticks (U = 2; default: 1 Mbit/s at 50 MHz, Y = 1600, H = 6400
 ; ticks, 0 ppm; override y and unit for any rate, minimum H >= 256 ticks).
 ; The PAU does NRZI, zero insertion (a 0 after five 1s, in its own bit time) and the FCS
-; (CRC-16/X.25); every transmitted NRZI edge is exact to 0 ticks with zero drift. The program
+; (CRC-16/X.25); every transmitted NRZI edge is on the tick grid with zero drift. The program
 ; frames with unstuffed 0x7E flags.
 ; TX FIFO: N (bytes in the frame), then the N bytes, one a word (bits 7:0), LSB first on the
 ; line. Between frames the line holds its level (all 1s: idle).

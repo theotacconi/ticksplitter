@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """DALI master against reference control gear on a DALI bus behind an inverting transceiver:
-forward frames at 1200 baud from a 50 MHz clock (8 ppm, every edge exact to 0 ticks with zero
+forward frames at 1200 baud from a 50 MHz clock (8 ppm, every edge on the tick grid with zero
 drift), Manchester on the PAU with INV; backward frames received by the PAU 5.5 ms and 10.5 ms
 after the forward frame (the settling window of IEC 62386-101), no answer, and two gear answering
 at once; random settings inside what the master promises (rates from 32 to 176 clocks/half-bit,
@@ -22,7 +22,7 @@ MS = 1200 / 500                                          # half-bits (Te) a mill
 
 
 def check_fwd_ticks(tc, bench, frames, te_ticks):
-    """Every transmitted TX half-bit edge of each forward frame is exact to 0 ticks."""
+    """Every transmitted TX half-bit edge of each forward frame is on the tick grid."""
     edges = bench.ticks(TX)
     idx = 0
     for f in frames:
@@ -38,7 +38,7 @@ def check_fwd_ticks(tc, bench, frames, te_ticks):
         t0 = got[0][0]
         for (k, lv), (inst, glv) in zip(want, got):
             tc.assertEqual(glv, lv)
-            tc.assertEqual(inst - t0, k * te_ticks, f"half-bit {k} edge exact to 0 ticks")
+            tc.assertEqual(inst - t0, k * te_ticks, f"half-bit {k} edge on the tick grid")
         idx += len(want)
     tc.assertEqual(idx, len(edges))
 
@@ -108,7 +108,7 @@ class DaliMaster(unittest.TestCase):
         edges (a receiver takes 333.3 to 500 us on the bus, IEC 62386-101), or gear up to 15 %
         off whose edges are up to 1/16 half-bit off and the bus rising up to 1/10 half-bit late
         (42 us at 1200 baud), as a bus supply's limited current makes it. Every answer read, no
-        IRQ, every forward-frame edge exact to 0 ticks."""
+        IRQ, every forward-frame edge on the tick grid."""
         rnd = seeded(19)
         for trial in range(4):
             te = rnd.uniform(32.0, 176.0)

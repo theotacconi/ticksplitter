@@ -2,7 +2,7 @@
 """HDLC transmitter judged by the reference HDLC receiver and tick-exact edge checks: NRZI,
 flags, zero insertion after five 1s (also inside the FCS), FCS against CRC-16/X.25, frames of
 1 to 20 bytes including bytes that look like flags, at 1 Mbit/s from 50 MHz (0 ppm, every edge
-exact to 0 ticks with zero drift) and fast rates; a frame the host cancels is aborted at once
+on the tick grid with zero drift) and fast rates; a frame the host cancels is aborted at once
 (seven 1s), the next one goes out once the host has loaded the program again. The receiver
 program on the other SM gets the same frames from the line with the FCS verdict and flags a
 corrupted frame; frames after an idle line of any length; random settings inside what the
@@ -48,7 +48,7 @@ def check_tx_nrzi_ticks(tc, bench, frames, bit_ticks):
     t0 = wire_edges[0][0]
     for (k, lv), (inst, glv) in zip(want, wire_edges):
         tc.assertEqual(glv, lv)
-        tc.assertEqual(inst - t0, k * bit_ticks, f"NRZI bit {k} edge exact to 0 ticks")
+        tc.assertEqual(inst - t0, k * bit_ticks, f"NRZI bit {k} edge on the tick grid")
 
 
 class Hdlc(unittest.TestCase):

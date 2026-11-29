@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MFM disk controller against a reference drive: sectors written at 500 kbit/s (HD floppy, 0 ppm)
 and across rates (390 kbit/s to 3.125 Mbit/s, including fractional clocks/cell) with every written
-transition exact to 0 ticks with zero drift; the drive verifies the half-cell grid, MFM boundary
+transition on the tick grid with zero drift; the drive verifies the half-cell grid, MFM boundary
 rule, address mark 0xA1, data and CRC-16/CCITT. Sectors played by the drive (gap, zeros, 0xA1,
 data, CRC) are found by a software sync hunt and read back with their CRC verdict (good and
 corrupted). Random sweep inside what the controller promises (rates from 390 kbit/s to 3.125 Mbit/s,
@@ -23,7 +23,7 @@ DEFAULT_CELL = 100                                       # 500 kbit/s at 50 MHz 
 
 
 def check_wr_ticks(tc, edges: list[tuple[int, int]], data: list[int], half_ticks: int):
-    """Every MFM transition of a written sector (+ trailing 0x00 gap byte) is exact to 0 ticks."""
+    """Every MFM transition of a written sector (+ trailing 0x00 gap byte) is on the tick grid."""
     bits = mfm_sector(data) + [0] * 8                    # 4x 0x00, 0xA1, data, CRC16, gap 0x00
     halves = mfm_halves(bits)
     halves.append(0)                                     # pin returns to gpio_out = 0 on drain
@@ -33,7 +33,7 @@ def check_wr_ticks(tc, edges: list[tuple[int, int]], data: list[int], half_ticks
     t0 = edges[0][0]
     for (k, lv), (inst, glv) in zip(want, edges):
         tc.assertEqual(glv, lv)
-        tc.assertEqual(inst - t0, k * half_ticks, f"half-cell {k} edge exact to 0 ticks")
+        tc.assertEqual(inst - t0, k * half_ticks, f"half-cell {k} edge on the tick grid")
 
 
 class MfmController(unittest.TestCase):
@@ -89,7 +89,7 @@ class MfmController(unittest.TestCase):
         3 % fast and twice at random within, each pulse up to 1/8 of a half-cell off, sectors of
         1 to 40 bytes rich in 0x00, 0xFF and 0xA1; every byte and CRC verdict right. Writing: rates
         across 390 kbit/s to 3.125 Mbit/s (both integer cells checked by MfmDisk and fractional
-        tick rates), every transition exact to 0 ticks."""
+        tick rates), every transition on the tick grid."""
         rnd = seeded(26)
         for trial in range(4):
             cell = rnd.uniform(16.0, 128.0)
@@ -130,7 +130,7 @@ class MfmController(unittest.TestCase):
                 check_wr_ticks(self, bench.ticks(WR), data, whalf_ticks)
 
     def test_fractional_write_rate(self):
-        """Fractional clocks/cell (777,777 bit/s at 50 MHz): every MFM edge exact to 0 ticks."""
+        """Fractional clocks/cell (777,777 bit/s at 50 MHz): every MFM edge on the tick grid."""
         half_ticks = round(256 * 50e6 / (2 * 777_777))   # 8229 ticks (32.1445 clocks/half-cell)
         data = [0x00, 0xFF, 0xA1, 0x5A, 0xC3]
         bench = Bench()

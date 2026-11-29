@@ -65,7 +65,7 @@ class Ws2812(unittest.TestCase):
                     if i + 1 < len(expected_bits) and (i + 1) % (24 * LEDS) != 0:
                         t_next, _ = edges[2 * i + 2]
                         self.assertEqual(t_next - t_rise, period_ticks,
-                                         f"bit {i} period exact to 0 ticks")
+                                         f"bit {i} period on the tick grid")
 
 
 if __name__ == "__main__":

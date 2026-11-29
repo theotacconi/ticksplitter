@@ -2,7 +2,7 @@
 ; 4b5b encoding in software, biphase mark (BMC) line code by the PAU: the USB Power Delivery
 ; physical layer. Pin: out_base = set_base = 0 (timed output).
 ; PAU half-bit H in ticks (default: 300 kbit/s at 50 MHz, H = 21333 ticks, 15.6 ppm; override
-; pau_half for any rate, minimum H >= 256 ticks). Every BMC edge is exact to 0 ticks.
+; pau_half for any rate, minimum H >= 256 ticks). Every BMC edge is on the tick grid.
 ; A 32-word jump table turns nibble n into its 5-bit symbol: OUT PC jumps to entry 2n.
 ; TX FIFO: one nibble a word, as 2n in bits 4:0. Symbols leave LSB first.
 .out_pins 0

@@ -12,15 +12,43 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "sim" / "model"))
+sys.path[:0] = [str(HERE.parent / "sim" / "model"), str(HERE.parent / "test" / "shared")]
 from asm import assemble          # noqa: E402
+from bench import Bench           # noqa: E402
+
+
+class Counted(unittest.TextTestResult):
+    """Notes, per test, how many state machines it ran at once (the most bits of a start mask)."""
+
+    def startTest(self, test):
+        Bench.started = []
+        super().startTest(test)
+
+    def stopTest(self, test):
+        sms[test.id()] = max((bin(m).count("1") for m in Bench.started), default=0)
+        Bench.started = None
+        super().stopTest(test)
+
+
+def sm_column(counts: list[int]) -> str:
+    """'1', or how many tests need two SMs at once: the Tiny Tapeout chip has one."""
+    two = sum(n > 1 for n in counts)
+    if not two:
+        return "1"
+    if two == len(counts):
+        return "**2**"
+    return f"1; **2** in {two} of {len(counts)}"
+
+
+sms: dict[str, int] = {}
 
 rows, failed = [], False
 for path in sorted(HERE.glob("*/test_*.py")):
     spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    result = unittest.TextTestRunner(stream=io.StringIO()).run(
+    sms.clear()
+    result = unittest.TextTestRunner(stream=io.StringIO(), resultclass=Counted).run(
         unittest.defaultTestLoader.loadTestsFromModule(module))
     passed = result.testsRun - len(result.failures) - len(result.errors)
     failed |= passed != result.testsRun
@@ -31,7 +59,7 @@ for path in sorted(HERE.glob("*/test_*.py")):
     name = path.parent.name
     if len(list(path.parent.glob("test_*.py"))) > 1:
         name += f" ({path.stem[len('test_'):]})"
-    rows.append(f"| {name} | {programs or 'programs of other rows'} | "
+    rows.append(f"| {name} | {programs or 'programs of other rows'} | {sm_column(list(sms.values()))} | "
                 f"{passed} / {result.testsRun} | {checks} |")
 
 (HERE / "README.md").write_text("""# Protocol programs
@@ -44,8 +72,16 @@ emulator. For 17 protocols the pins are also read by the protocol decoders of si
 (`test/shared/sigrok.py`), written by the sigrok project and never shown Ticksplitter: the test
 passes only if sigrok reads the same data. Program size in instructions (of 256, an SM's IMEM).
 
-| Protocol | Programs | Tests passed | What the tests check |
-|---|---|---|---|
+**SMs** is how many state machines the tests run at once, counted as they run. The Tiny Tapeout
+chip has one: a row marked **2** needs a build with two (the model, the RTL and the FPGA support
+1, 2 or 4), or its two programs run one at a time.
+
+"On the tick grid" means the model puts the edge on the exact tick the program computed, with
+no rounding and no drift from bit to bit: it checks the program's arithmetic. On silicon each
+tick has the delay lines' error on top, a tap or two (`WRITEUP.md`, Limits).
+
+| Protocol | Programs | SMs | Tests passed | What the tests check |
+|---|---|---|---|---|
 """ + "\n".join(rows) + "\n")
 print("\n".join(rows))
 sys.exit(1 if failed else 0)

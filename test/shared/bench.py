@@ -94,6 +94,7 @@ class Bench:
     """Chip model + devices + host, clocked together on a tick timeline."""
 
     chip_class = Chip               # test/lockstep/ puts the RTL beside the model
+    started: list[int] | None = None    # programs/report.py: the start masks of the test running
 
     def __init__(self, n_sm: int = 2, pullups: int = 0, host_word_clocks: int = 0) -> None:
         """host_word_clocks: clocks the host needs per FIFO word (an SPI host: about 100);
@@ -129,6 +130,8 @@ class Bench:
         return device
 
     def start(self, mask: int = 1) -> None:
+        if Bench.started is not None:
+            Bench.started.append(mask)
         self.host.start(mask)
 
     def write(self, sm: int, addr: int, value: int) -> None:

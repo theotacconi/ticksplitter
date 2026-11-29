@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """4b5b in software through a jump table, BMC on the PAU, decoded by a reference biphase mark
-receiver and verified exact to 0 ticks at 300 kbit/s (15.6 ppm from 50 MHz) and fast rates:
+receiver and verified on the tick grid at 300 kbit/s (15.6 ppm from 50 MHz) and fast rates:
 every nibble comes back, symbols back to back on the line (no sigrok decoder takes a stream
 without the K-codes the program does not send). The receive path from a reference BMC
 transmitter: USB Power Delivery messages (preamble, SOP K-codes, header, data objects and
@@ -50,7 +50,7 @@ def line_bits(symbols):
 
 
 def check_bmc_tx_ticks(tc, bench, nibbles, half_ticks):
-    """Verify every BMC transition of `nibbles` is exact to 0 ticks on the half-bit grid."""
+    """Verify every BMC transition of `nibbles` is on the tick grid on the half-bit grid."""
     bits = [CODES[n] >> k & 1 for n in nibbles for k in range(5)]
     want = []
     pos, level = 0, 0
@@ -66,7 +66,7 @@ def check_bmc_tx_ticks(tc, bench, nibbles, half_ticks):
     t0 = got[0][0]
     for (dt, lv), (inst, glv) in zip(want, got):
         tc.assertEqual(glv, lv)
-        tc.assertEqual(inst - t0, dt, f"BMC edge at +{dt} ticks exact to 0 ticks")
+        tc.assertEqual(inst - t0, dt, f"BMC edge at +{dt} ticks on the tick grid")
 
 
 class FourB5B(unittest.TestCase):
@@ -90,7 +90,7 @@ class FourB5B(unittest.TestCase):
 
     def test_300kbit_from_50mhz(self):
         """Default USB PD 300 kbit/s at 50 MHz (H = 21333 ticks, 15.6 ppm): every BMC edge
-        exact to 0 ticks with zero drift."""
+        on the tick grid with zero drift."""
         nibbles = list(range(16)) + seeded(3).choices(range(16), k=16)
         bench = Bench()
         program = bench.load(0, (HERE / "fourb5b_tx.asm").read_text())

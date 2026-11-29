@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """MIL-STD-1553B bus controller against a reference remote terminal behind a bus transceiver,
-1 Mbit/s Manchester II at 50 MHz (0 ppm): every transmitted TX / TXB edge exact to 0 ticks with
+1 Mbit/s Manchester II at 50 MHz (0 ppm): every transmitted TX / TXB edge on the tick grid with
 zero drift across back-to-back words; a receive command with its data words and the terminal's
 status word; a transmit command answered by the status word and data words, one with a wrong
 parity (flagged); response times of 4 and 12 us; a command to an absent terminal (no response by
@@ -44,7 +44,7 @@ def tx_word_halves(words: list[int]) -> list[int]:
 
 
 def check_tx_ticks(tc, bench, send: list[int]):
-    """Every transmitted TX and TXB edge is exact to 0 ticks with zero drift."""
+    """Every transmitted TX and TXB edge is on the tick grid with zero drift."""
     halves = tx_word_halves(send)
     want_tx = [(k, halves[k]) for k in range(len(halves))
                if (k == 0 and halves[k] != 0) or (k > 0 and halves[k] != halves[k - 1])]
@@ -60,13 +60,13 @@ def check_tx_ticks(tc, bench, send: list[int]):
     tc.assertEqual(len(got_inh), 2)                      # falls at start, rises at exact end
     t0 = got_inh[0][0]
     tc.assertEqual(got_inh[0][1], 0)
-    tc.assertEqual(got_inh[1], (t0 + len(send) * 40 * HALF_TICKS, 1), "TXINH off exact to 0 ticks")
+    tc.assertEqual(got_inh[1], (t0 + len(send) * 40 * HALF_TICKS, 1), "TXINH off on the tick grid")
     for (k, lv), (inst, glv) in zip(want_tx, got_tx):
         tc.assertEqual(glv, lv)
-        tc.assertEqual(inst - t0, k * HALF_TICKS, f"TX half-bit {k} exact to 0 ticks")
+        tc.assertEqual(inst - t0, k * HALF_TICKS, f"TX half-bit {k} on the tick grid")
     for (k, lv), (inst, glv) in zip(want_txb, got_txb):
         tc.assertEqual(glv, lv)
-        tc.assertEqual(inst - t0, k * HALF_TICKS, f"TXB half-bit {k} exact to 0 ticks")
+        tc.assertEqual(inst - t0, k * HALF_TICKS, f"TXB half-bit {k} on the tick grid")
 
 
 class Mil1553(unittest.TestCase):
@@ -130,7 +130,7 @@ class Mil1553(unittest.TestCase):
         (1553B allows 0.1 %), each of its zero crossings up to 100 ns off (5 clocks; intervals
         between crossings within 200 ns of ideal, past the 150 ns a receiver must take),
         answering 4 to 12 us after the command, 1 to 32 data words rich in 0x0000 and 0xFFFF,
-        some with wrong parity. Every word read, parity verdict right, TX edges exact to 0 ticks,
+        some with wrong parity. Every word read, parity verdict right, TX edges on the tick grid,
         zero late writes and zero event overruns."""
         rnd = seeded(23)
         for trial in range(3):

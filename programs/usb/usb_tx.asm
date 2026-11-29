@@ -4,7 +4,7 @@
 ; X = half-bit duration H in ticks (U = 0; default: 1.5 Mbit/s at 50 MHz, X = 4267, 78 ppm;
 ; minimum bit >= 4 clocks, H >= 512 ticks). Override x for any rate.
 ; The PAU does NRZI, bit stuffing (a 0 after six 1s, in its own bit time) and the CRC16; every
-; data, stuffed and CRC edge is placed exact to 0 ticks with zero drift. The program frames the
+; data, stuffed and CRC edge is placed on the tick grid with zero drift. The program frames the
 ; packet and drives SE0 (2 bit times) then J (1 bit time).
 ; TX FIFO: SYNC (bits 7:0, 0x80) | PID (bits 15:8); payload length N; then N bytes (bits 7:0).
 ; IRQ 0 after each packet.

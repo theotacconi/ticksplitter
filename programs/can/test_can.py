@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """CAN transmitter and receiver against reference CAN nodes on a wired-AND bus: frames at 1 Mbit/s
-(0 ppm, every transmitted bit edge exact to 0 ticks with zero drift) and fast rates, ACK,
+(0 ppm, every transmitted bit edge on the tick grid with zero drift) and fast rates, ACK,
 arbitration lost at the exact bit, CRC errors; the receiver over random settings inside what it
 promises (rates from 18 to 208 clocks/bit, the sender's oscillator up to 0.75 % off, frames with
-the most stuffing), its ACK within CAN's window and exact to 0 ticks in width.
+the most stuffing), its ACK within CAN's window and on the tick grid in width.
 sigrok's CAN decoder reads the same frames on the bus (identifier, data, stuffing, ACK) with no
 warning."""
 import sys
@@ -63,7 +63,7 @@ def check_tx_frame_ticks(tc, bench, frames, bit_ticks):
         t0 = got[0][0]
         for (k, lv), (inst, glv) in zip(want, got):
             tc.assertEqual(glv, lv)
-            tc.assertEqual(inst - t0, k * bit_ticks, f"bit {k} edge exact to 0 ticks")
+            tc.assertEqual(inst - t0, k * bit_ticks, f"bit {k} edge on the tick grid")
         idx += len(want)
     tc.assertEqual(idx, len(edges))
 
@@ -93,7 +93,7 @@ class CanTx(unittest.TestCase):
         self.assertEqual(sigrok_frames(bench), [(i, d, True) for i, d in frames], "sigrok")
 
     def test_1mbit_from_50mhz(self):
-        """Default configuration: 1 Mbit/s from 50 MHz (0 ppm, every edge exact to 0 ticks)."""
+        """Default configuration: 1 Mbit/s from 50 MHz (0 ppm, every edge on the tick grid)."""
         frames = [(0x123, [0x00, 0xFF, 0x55, 0xAA]), (0x7EF, [0xFF])]
         listener = CanNode(50)
         bench = Bench(pullups=1 << RX | 1 << TX)
@@ -165,14 +165,14 @@ class CanRx(unittest.TestCase):
             head, dlc = words.pop(0), words.pop(0) & 0xF
             got.append((head >> 3 & 0x7FF, [words.pop(0) & 0xFF for _ in range(dlc)]))
         self.assertEqual(got, frames)
-        # Every ACK pulse width exact to 0 ticks
+        # Every ACK pulse width on the tick grid
         ack_edges = bench.ticks(TX)
         self.assertEqual(len(ack_edges), 2 * len(frames))
         for k in range(len(frames)):
             t_fall, lv0 = ack_edges[2 * k]
             t_rise, lv1 = ack_edges[2 * k + 1]
             self.assertEqual((lv0, lv1), (0, 1))
-            self.assertEqual(t_rise - t_fall, bit_ticks, "ACK width exact to 0 ticks")
+            self.assertEqual(t_rise - t_fall, bit_ticks, "ACK width on the tick grid")
         self.assertEqual(sigrok_frames(bench, bit), [(i, d, True) for i, d in frames], "sigrok")
 
     def test_crc_error(self):
@@ -241,7 +241,7 @@ class CanRx(unittest.TestCase):
                 self.assertEqual(len(ack_edges), 2 * len(frames))
                 for k in range(len(frames)):
                     self.assertEqual(ack_edges[2 * k + 1][0] - ack_edges[2 * k][0], actual_bit_ticks,
-                                     "ACK width exact to 0 ticks")
+                                     "ACK width on the tick grid")
 
 
 if __name__ == "__main__":

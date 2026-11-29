@@ -64,13 +64,13 @@ def check_tx_packet_ticks(tc, bench, packets, bit_ticks, exact_eop=True):
         t0 = got[0][0]
         for (k, st), (inst, gst) in zip(want[:-1], got[:-1]):
             tc.assertEqual(gst, st)
-            tc.assertEqual(inst - t0, k * bit_ticks, f"bit {k} edge exact to 0 ticks")
+            tc.assertEqual(inst - t0, k * bit_ticks, f"bit {k} edge on the tick grid")
         # Final SE0 -> J edge
         k_end, st_end = want[-1]
         inst_end, gst_end = got[-1]
         tc.assertEqual(gst_end, st_end)
         if exact_eop:
-            tc.assertEqual(inst_end - t0, k_end * bit_ticks, "EOP end exact to 0 ticks")
+            tc.assertEqual(inst_end - t0, k_end * bit_ticks, "EOP end on the tick grid")
         else:
             # SE0 release at event_t; J scheduled 4H after release_t & ~255 -> within 1 clock
             diff = k_end * bit_ticks - (inst_end - t0)
@@ -102,7 +102,7 @@ class UsbTxTest(unittest.TestCase):
                           for i, p in enumerate(sent)], "sigrok")
 
     def test_1_5mbit_from_50mhz(self):
-        """Default configuration: 1.5 Mbit/s at 50 MHz (78 ppm, every bit edge exact to 0 ticks)."""
+        """Default configuration: 1.5 Mbit/s at 50 MHz (78 ppm, every bit edge on the tick grid)."""
         bench = Bench()
         prog = bench.load(0, (HERE / "usb_tx.asm").read_text())
         h = prog.config()["x"]

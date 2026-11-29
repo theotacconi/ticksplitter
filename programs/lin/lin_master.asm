@@ -7,7 +7,7 @@
 ;   bytes (data + checksum), [15] 1: the master sends the response, whose n bytes follow, one a
 ;   word (bits 7:0); 0: a slave sends it and the program receives it.
 ; RX FIFO: the received bytes (bits 15:8). The host computes the checksum (a sum with carry).
-; Every transmitted edge (break, sync, PID, master response) is placed exact to 0 ticks with zero
+; Every transmitted edge (break, sync, PID, master response) is placed on the tick grid with zero
 ; drift; receiver anchors each byte to its start edge E and tolerates +-2 % slave rate error with
 ; zero or positive response and inter-byte spaces.
 .unit 4

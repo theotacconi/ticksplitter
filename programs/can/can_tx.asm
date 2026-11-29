@@ -5,7 +5,7 @@
 ; Override unit and y for any rate (minimum bit >= 8 clocks, H >= 1024 ticks).
 ; The PAU stuffs (after 5 equal bits), computes the CRC15 and monitors every bit up to the CRC
 ; delimiter: on a lost arbitration or bit error it goes quiet at once. Every transmitted bit edge
-; is placed exact to 0 ticks with zero drift. The host starts a frame on an idle bus.
+; is placed on the tick grid with zero drift. The host starts a frame on an idle bus.
 ; TX FIFO: N = bits from SOF to the end of the data field, then those bits MSB first, 16 a word.
 ; Result: IRQ 0 sent and acknowledged, IRQ 1 no ACK, IRQ 2 arbitration lost or bit error.
 .unit 2

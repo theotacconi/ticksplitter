@@ -8,7 +8,7 @@
 ; Cold reset: RST low for 1.5 ETU (558 card clocks >= 400), then high; half-duplex characters on
 ; I/O (start, 8 data LSB first, even parity, 2 ETU guard = 12 ETU/character).
 ; Promises: transmitted I/O edges, 12 ETU back-to-back guard time, and 10.5..12.0 ETU error signals
-; exact to 0 ticks with zero drift; RX anchored on start-bit falling edge E (ignoring rising edges
+; on the tick grid with zero drift; RX anchored on start-bit falling edge E (ignoring rising edges
 ; and blanking edges for 0.5 ETU after stop/error-signal releases); card error signals at
 ; 11 ETU cause retransmission 2 ETU after release; zero late writes and zero event overruns.
 ; RX FIFO: data in bits 7:0, parity in bit 8, bit 15 = parity error (signalled and repeated).

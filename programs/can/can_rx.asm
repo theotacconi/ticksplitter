@@ -2,7 +2,7 @@
 ; CAN 2.0A frame receiver. RX = in_base = tick_a (1), TX = set_base (0, timed output, to ACK).
 ; Y = half-bit duration H in 4-tick units (U = 2; default: 1 Mbit/s at 50 MHz, Y = 1600, 0 ppm;
 ; minimum bit >= 18 clocks, H >= 2304 ticks).
-; The PAU unstuffs and checks the CRC15; on a good CRC the ACK pulse is placed exact to 0 ticks
+; The PAU unstuffs and checks the CRC15; on a good CRC the ACK pulse is placed on the tick grid
 ; in width (2H) within CAN's ACK window, tolerating >= +-0.75 % sender oscillator error.
 ; RX FIFO, per frame: SOF, ID, RTR, IDE, r0 (bits 14:0); DLC (bits 3:0); one data byte a word
 ; (bits 7:0). Then IRQ 0 and an ACK if the CRC is right, IRQ 1 if not.

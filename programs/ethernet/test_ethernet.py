@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """10BASE-T at 50 MHz (H = 640 ticks = 2.5 clocks, 0 ppm) and reference clock rates. Transmitter
-judged by tick-exact Manchester checks (every half-bit edge and 250 ns TP_IDL exact to 0 ticks,
+judged by tick-exact Manchester checks (every half-bit edge and 250 ns TP_IDL on the tick grid,
 TD- the exact complement of TD+) and by a reference Manchester receiver: preamble and SFD, frame
 bits, FCS against zlib.crc32; 500-byte frame preloaded in the 253-word TX FIFO (FIFO_SPLIT 31)
 and 1518-byte frame streamed by an SPI-speed host at 50 MHz and 60 MHz. Receiver at 50 MHz
@@ -131,7 +131,7 @@ def check_tx_ticks(tc, bench, fs, half_ticks=HALF_50, tp_idl_ticks=3200):
         tc.assertEqual(seg[0], (t0 - 256, 0, 1))
         for (dt, st), (inst, gp, gn) in zip(want[1:], seg[1:]):
             tc.assertEqual((gp, gn), st)
-            tc.assertEqual(inst - t0, dt, f"edge at +{dt} ticks exact to 0 ticks")
+            tc.assertEqual(inst - t0, dt, f"edge at +{dt} ticks on the tick grid")
 
 
 # ---------------------------------------------------------------------------------- transmitter
@@ -165,7 +165,7 @@ class EthernetTx(unittest.TestCase):
         self.assertEqual(bytes(data[-4:]), zlib.crc32(f).to_bytes(4, "little"), "FCS")
 
     def test_frames_50mhz_exact(self):
-        """Default 50 MHz 10BASE-T (H = 640 ticks, 0 ppm): every edge and TP_IDL exact to 0 ticks."""
+        """Default 50 MHz 10BASE-T (H = 640 ticks, 0 ppm): every edge and TP_IDL on the tick grid."""
         fs = frames(seeded(4), (60, 64, 100))
         bench, _, prog = tx_setup()
         self.assertEqual(prog.config()["pau_half"], HALF_50, "10 Mbit/s at 50 MHz is 0 ppm")

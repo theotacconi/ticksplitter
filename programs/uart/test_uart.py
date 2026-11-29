@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """UART transmitter and receiver judged by the reference UART devices: random bytes back to
-back; TX at integer, fractional and standard baud rates (115200 baud, 8 ppm; every edge exact
-to 0 ticks with zero drift), RX with a transmitter 3 % fast or slow and with framing errors,
+back; TX at integer, fractional and standard baud rates (115200 baud, 8 ppm; every edge on
+the tick grid with zero drift), RX with a transmitter 3 % fast or slow and with framing errors,
 and over random settings inside what it promises (rates from 8 to 320 clocks/bit, the
 transmitter up to 3 % off, edges off by up to 1/16 bit, gaps from none, the bytes with the
-longest runs). Full duplex on one SM through the PAU: both directions at once, TX edges exact
-to 0 ticks at integer and fractional rates, a framing error. Autobaud: the rate learned from a
+longest runs). Full duplex on one SM through the PAU: both directions at once, TX edges on the
+tick grid at integer and fractional rates, a framing error. Autobaud: the rate learned from a
 leading 0x55 via timed input A, then random bytes back to back from 12 clocks/bit to 115200 baud
 (including sub-clock edges measured to <= 18 ticks). Every line, sent or received, is read by
 sigrok's UART decoder as well: the same bytes."""
@@ -56,7 +56,7 @@ class UartTxTest(unittest.TestCase):
         self.assertFalse(bench.chip.sms[0].late, "every timed edge on time")
         self.assertEqual(sigrok_bytes(bench, 0, actual_bit), data, "sigrok")
 
-        # Tick-level check: every single edge of the entire back-to-back stream exact to 0 ticks
+        # Tick-level check: every single edge of the entire back-to-back stream on the tick grid
         line = [b for d in data for b in [0] + [d >> i & 1 for i in range(8)] + [1]]
         want_edges = [(i, line[i]) for i in range(len(line)) if (i == 0 or line[i] != line[i - 1])]
         got = bench.ticks(0)
@@ -65,7 +65,7 @@ class UartTxTest(unittest.TestCase):
         for (k, lv), (inst, glv) in zip(want_edges, got):
             self.assertEqual(glv, lv)
             self.assertEqual(inst - t0, k * actual_bit_ticks,
-                             f"bit {k} edge exact to 0 ticks (zero drift)")
+                             f"bit {k} edge on the tick grid (zero drift)")
 
     def test_integer_rate(self):
         self.check(24.0, max_ppm=0)                      # 2.083 Mbaud at 50 MHz
@@ -164,7 +164,7 @@ class UartDuplexTest(unittest.TestCase):
                 t_start = inst
             else:
                 self.assertEqual((inst - t_start) % bit_ticks, 0,
-                                 "in-frame TX edge exact to 0 ticks")
+                                 "in-frame TX edge on the tick grid")
 
     def test_both_directions_at_once(self):
         rnd = seeded(11)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ISO/IEC 7816-3 smart-card reader against a reference card (T = 0, direct convention,
-F = 372, D = 1): 5 MHz card clock on SM 1 (0 ppm, every edge exact to 0 ticks) and reader on
+F = 372, D = 1): 5 MHz card clock on SM 1 (0 ppm, every edge on the tick grid) and reader on
 SM 0, or the reader alone on one SM with the card clock from the board's microcontroller (74.4 us ETU, 0 ppm, every transmitted I/O edge, 12 ETU guard time, and 10.5..12.0 ETU
-error signal exact to 0 ticks); cold reset (RST low >= 400 card clocks), answer to reset, T = 0
+error signal on the tick grid); cold reset (RST low >= 400 card clocks), answer to reset, T = 0
 command header and card answer (procedure byte, data, 90 00), every bit sampled by the card at
 0.2, 0.5 and 0.8 ETU, guard times of 12 ETU between characters and 16 between directions. Error
 signalling both ways: a card character with wrong parity signalled by the reader at 10.5 ETU and
@@ -72,11 +72,11 @@ class Iso7816(unittest.TestCase):
         self.assertFalse(bench.chip.sms[0].overrun)
         self.assertFalse(bench.chip.sms[1].late)
 
-        # Every CLK edge is exact to 0 ticks (5 MHz, zero drift)
+        # Every CLK edge is on the tick grid (5 MHz, zero drift)
         clk_edges = bench.ticks(CLK)
         self.assertGreater(len(clk_edges), 10_000)
         self.assertTrue(all(b[0] - a[0] == CLK_HALF_TICKS for a, b in zip(clk_edges, clk_edges[1:])),
-                        "every CLK half-period exact to 0 ticks")
+                        "every CLK half-period on the tick grid")
 
         # Reader's error signal on ATR[2]: exact 1.5 ETU low (10.5..12.0 ETU after card's start edge)
         atr_edges = bench.ticks(IO)[:tx_start_edges]
@@ -86,9 +86,9 @@ class Iso7816(unittest.TestCase):
                       if atr_edges[i][1] == 0 and atr_edges[i + 1][1] == 1
                       and abs((atr_edges[i + 1][0] - atr_edges[i][0]) - 3 * ETU_TICKS // 2) < 512]
         self.assertEqual(len(err_pulses), 1)
-        self.assertEqual(err_pulses[0][1], 3 * ETU_TICKS // 2, "reader error signal exact 1.5 ETU to 0 ticks")
+        self.assertEqual(err_pulses[0][1], 3 * ETU_TICKS // 2, "reader error signal 1.5 ETU on the tick grid")
 
-        # Reader's transmitted header bytes: every bit edge exact to 0 ticks, back-to-back bytes 12 ETU apart
+        # Reader's transmitted header bytes: every bit edge on the tick grid, back-to-back bytes 12 ETU apart
         tx_edges = bench.ticks(IO)[tx_start_edges:]
         idx = 0
         # Bytes 0, 1, 2, 3 (rejected by card), 3 (repeated), 4
@@ -100,12 +100,12 @@ class Iso7816(unittest.TestCase):
             starts.append(t0)
             for (off, lv), (inst, glv) in zip(want, got):
                 self.assertEqual(glv, lv)
-                self.assertEqual(inst - t0, off, f"header tx {k} edge exact to 0 ticks")
+                self.assertEqual(inst - t0, off, f"header tx {k} edge on the tick grid")
             idx += len(want)
             if k == 3:                                   # skip the card's error signal (falling + rising)
                 idx += 2
         for a, b in ((0, 1), (1, 2), (2, 3), (4, 5)):    # accepted back-to-back bytes: exact 12 ETU
-            self.assertEqual(starts[b] - starts[a], 12 * ETU_TICKS, "12 ETU guard exact to 0 ticks")
+            self.assertEqual(starts[b] - starts[a], 12 * ETU_TICKS, "12 ETU guard on the tick grid")
 
         line = sigrok_uart(bench, IO, 3720, parity="even")    # an ETU: 372 card clocks of 10
         self.assertEqual(line[:4], ["3B", "02", "14", "Parity error"], "sigrok: the ATR's bad parity")

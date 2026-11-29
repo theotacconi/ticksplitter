@@ -5,7 +5,7 @@ inside a frame; CRC-16/MODBUS checked on the chip (good and corrupted frames); a
 fast or slow; random settings inside that (rates from 32 to 240 clocks/bit, jitter, gaps, frames
 from 3.5 characters apart); a framing error. A slave on one SM (modbus_slave.asm): it receives the
 request, checks its CRC, and sends the reply the host queued before the request arrived after the
-request's 3.5 characters of silence, with DE around it and every TX and DE edge exact to 0 ticks
+request's 3.5 characters of silence, with DE around it and every TX and DE edge on the tick grid
 in the model with zero drift; a request for another address gets no reply.
 sigrok's UART decoder reads the same characters on every line, and its Modbus decoder the slave's
 requests and replies, each with a CRC it finds correct."""
@@ -156,7 +156,7 @@ def slave(requests, replies):
 
 
 def check_reply_ticks(tc, bench, answer, bit_ticks):
-    """Every TX edge and DE edge of the reply is exact to 0 ticks with zero drift."""
+    """Every TX edge and DE edge of the reply is on the tick grid with zero drift."""
     tx_edges = bench.ticks(TX)
     line = [b for d in answer for b in [0] + [d >> i & 1 for i in range(8)] + [1, 1]]
     want = [(k, line[k]) for k in range(len(line)) if (k == 0 or line[k] != line[k - 1])]
@@ -164,7 +164,7 @@ def check_reply_ticks(tc, bench, answer, bit_ticks):
     t0 = tx_edges[0][0]
     for (k, lv), (inst, glv) in zip(want, tx_edges):
         tc.assertEqual(glv, lv)
-        tc.assertEqual(inst - t0, k * bit_ticks, f"TX bit {k} edge exact to 0 ticks")
+        tc.assertEqual(inst - t0, k * bit_ticks, f"TX bit {k} edge on the tick grid")
     de_edges = bench.ticks(DE)
     tc.assertEqual([(lv) for _, lv in de_edges], [1, 0])
     tc.assertEqual(de_edges[0][0], t0 - bit_ticks, "DE rises 1 bit before start bit (0 ticks)")

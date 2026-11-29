@@ -2,7 +2,7 @@
 ; 10BASE-T transmitter: TD+ = out_base = set_base (0), TD- = TD+ + 1 (1), both timed outputs
 ; (set_count 2). Manchester via the PAU at 10 Mbit/s from 50 MHz (H = 640 ticks = 2.5 clocks =
 ; 50 ns, 0 ppm; override pau_half for other clock rates, e.g. 512 at 40 MHz, 768 at 60 MHz).
-; Every Manchester half-bit edge and TP_IDL (250 ns = 3200 ticks at 50 MHz) is exact to 0 ticks.
+; Every Manchester half-bit edge and TP_IDL (250 ns = 3200 ticks at 50 MHz) is on the tick grid.
 ; TX FIFO: N = number of 16-bit words after the SFD, then those words (destination address to
 ; payload, LSB first, even byte count). The host sets IRQ 0 once a frame is loaded (253-word TX
 ; FIFO with FIFO_SPLIT 31: up to 504 bytes fit before start; longer frames up to 1518 bytes
