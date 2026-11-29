@@ -724,6 +724,181 @@ class UsbRx(Device):
                              "data": body, "crc_ok": crc_ok})
 
 
+def crc5_usb(value: int) -> int:
+    """CRC5 of a token's 11 bits (address, endpoint), as sent after them (LSB first)."""
+    crc = 0x1F
+    for i in range(11):
+        crc = ((crc << 1) ^ 0x05 if (crc >> 4 & 1) ^ (value >> i & 1) else crc << 1) & 0x1F
+    crc ^= 0x1F
+    return sum((crc >> (4 - k) & 1) << k for k in range(5))      # its MSB goes first
+
+
+def usb_token_states(pid: int, addr: int, endp: int = 0) -> list[str]:
+    """Line states of a low-speed token packet: SYNC, PID, address, endpoint, CRC5, EOP, J."""
+    v = addr | endp << 7
+    v |= crc5_usb(v) << 11
+    bits = [b >> i & 1 for b in (0x80, pid) for i in range(8)] + [v >> i & 1 for i in range(16)]
+    states, level, ones = [], J, 0
+    for b in bits:
+        for bit in [b] + ([0] if b and ones == 5 else []):
+            ones = ones + 1 if bit else 0
+            level = level if bit else (K if level == J else J)
+            states.append(level)
+    return states + [SE0, SE0, J]
+
+
+class UsbHost(Device):
+    """A low-speed USB host on D- / D+, written from the USB 2.0 specification: it waits for the
+    device's pull-up on D- (pin `connect` high: the device's soft connect), sends a reset, then
+    runs `script(host)`, a generator over the transactions below. It drives the bus only while
+    it sends (a packet ends with 1 bit time of J, then released: the pull-up keeps J). A device
+    answer must start 2 to 7.5 bit times after the host's EOP (`turnarounds`, in bit times) and
+    end with an SE0 of 1.875 to 2.25 bit times (1.25 to 1.5 us; `eops`); a missing answer is a
+    timeout after 16 bit times. NAKed INs are tried again after `retry` bit times."""
+
+    ACK, NAK, DATA0, DATA1, SETUP, IN, OUT = 0xD2, 0x5A, 0xC3, 0x4B, 0x2D, 0x69, 0xE1
+
+    def __init__(self, dm: int, dp: int, bit: int, connect: int, script, retry: int = 40,
+                 max_naks: int = 1000) -> None:
+        super().__init__()
+        self.dm, self.dp, self.bit, self.connect = dm, dp, bit, connect
+        self.retry, self.max_naks = retry, max_naks
+        self.turnarounds: list[float] = []
+        self.eops: list[float] = []
+        self.naks = 0
+        self.done = False
+        self.t, self.levels = 0, 0
+        self._sched: list[tuple[int, str | None]] = []
+        self._rx: UsbRx | None = None
+        self._gen = self._main(script)
+        self._wait = None
+
+    def _state(self, levels: int) -> str:
+        return {(1, 0): J, (0, 1): K, (0, 0): SE0, (1, 1): SE1}[(_bit(levels, self.dm), _bit(levels, self.dp))]
+
+    def tick(self, t: int, levels: int) -> None:
+        self.t, self.levels = t, levels
+        if self._rx:
+            self._rx.tick(t, levels)
+            s = self._state(levels)
+            if self._k_at is None and s == K:
+                self._k_at = t
+            if self._k_at is not None and s == SE0:
+                self._se0 = self._se0 if self._se0 is not None else t
+            if self._se0 is not None and self._se0_end is None and s == J:
+                self._se0_end = t
+        while self._sched and self._sched[0][0] <= t + 1:
+            s = self._sched.pop(0)[1]
+            self.drive = {} if s is None else {self.dm: int(s in (J, SE1)), self.dp: int(s in (K, SE1))}
+        while not self.done and (self._wait is None or self._wait()):
+            try:
+                self._wait = self._gen.send(None)
+            except StopIteration:
+                self.done = True
+
+    # ------------------------------------------------------------------ line level
+    def send(self, states: list[str]):
+        t0 = self.t + 1
+        self._sched += [(t0 + k * self.bit, s) for k, s in enumerate(states)]
+        end = t0 + len(states) * self.bit
+        self._sched.append((end, None))
+        self._eop_end = end - self.bit                         # SE0 -> J
+        yield lambda: self.t + 1 >= end
+
+    def idle(self, bits: int):
+        end = self.t + bits * self.bit
+        yield lambda: self.t >= end
+
+    def listen(self):
+        """The device's answer: a packet dict (UsbRx), or None after 16 bit times."""
+        self._rx, self._k_at, self._se0, self._se0_end = UsbRx(self.dm, self.dp, self.bit), None, None, None
+        deadline = self._eop_end + 16 * self.bit
+        yield lambda: self._rx.packets or (self._k_at is None and self.t > deadline)
+        rx, self._rx = self._rx, None
+        for e in rx.errors:
+            self.error(self.t, f"device packet: {e}")
+        if not rx.packets:
+            return None
+        self.turnarounds.append((self._k_at - self._eop_end) / self.bit)
+        if self._se0_end is not None:
+            self.eops.append((self._se0_end - self._se0) / self.bit)
+        yield from self.idle(2)                                 # inter-packet delay
+        return rx.packets[0]
+
+    # ------------------------------------------------------------------ transactions
+    def handshake(self, pid: int):
+        yield from self.send(usb_states(pid, [])[:16] + [SE0, SE0, J])
+
+    def setup(self, addr: int, data: list[int]):
+        yield from self.send(usb_token_states(self.SETUP, addr))
+        yield from self.idle(2)
+        yield from self.send(usb_states(self.DATA0, data))
+        p = yield from self.listen()
+        if not p or p["pid"] != self.ACK:
+            self.error(self.t, f"SETUP not ACKed: {p}")
+
+    def data_in(self, addr: int, toggle: int):
+        """An IN transaction, tried again while NAKed: the payload, ACKed."""
+        for _ in range(self.max_naks):
+            yield from self.send(usb_token_states(self.IN, addr))
+            p = yield from self.listen()
+            if p and p["pid"] == self.NAK:
+                self.naks += 1
+                yield from self.idle(self.retry)
+                continue
+            if not p or p["pid"] not in (self.DATA0, self.DATA1) or not p["crc_ok"]:
+                self.error(self.t, f"IN: no data packet with a good CRC16: {p}")
+                return None
+            if p["pid"] != (self.DATA1 if toggle else self.DATA0):
+                self.error(self.t, f"IN: DATA{1 - toggle} for DATA{toggle}")
+            yield from self.handshake(self.ACK)
+            return p["data"][:-2]
+        self.error(self.t, "IN: NAKed too long")
+        return None
+
+    def data_out(self, addr: int, toggle: int, payload: list[int]):
+        yield from self.send(usb_token_states(self.OUT, addr))
+        yield from self.idle(2)
+        yield from self.send(usb_states(self.DATA1 if toggle else self.DATA0, payload))
+        p = yield from self.listen()
+        if not p or p["pid"] != self.ACK:
+            self.error(self.t, f"OUT not ACKed: {p}")
+
+    def control_in(self, addr: int, setup: list[int]):
+        """A control read: SETUP, IN packets to a short one or wLength, status OUT."""
+        yield from self.setup(addr, setup)
+        length, data, toggle = setup[6] | setup[7] << 8, [], 1
+        while True:
+            p = yield from self.data_in(addr, toggle)
+            if p is None:
+                return None
+            data += p
+            toggle ^= 1
+            if len(p) < 8 or len(data) >= length:
+                break
+        yield from self.data_out(addr, 1, [])
+        return data
+
+    def control_out(self, addr: int, setup: list[int], payload: list[int] = ()):
+        """A control write: SETUP, OUT packets of the payload, status IN (zero length)."""
+        yield from self.setup(addr, setup)
+        for k in range(0, len(payload), 8):
+            yield from self.data_out(addr, (k // 8 + 1) % 2, list(payload[k:k + 8]))
+        p = yield from self.data_in(addr, 1)
+        if p != []:
+            self.error(self.t, f"status stage: {p} for a zero-length DATA1")
+
+    def keepalive(self):
+        yield from self.send([SE0, SE0, J])
+
+    def _main(self, script):
+        yield lambda: _bit(self.levels, self.connect) and self._state(self.levels) == J
+        yield from self.idle(10)
+        yield from self.send([SE0] * 20 + [J])                # a (short) bus reset
+        yield from self.idle(10)
+        yield from script(self)
+
+
 # ---------------------------------------------------------------------------------- Manchester
 
 class ManchesterRx(Device):
