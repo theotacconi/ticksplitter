@@ -199,10 +199,11 @@ bit, the program memory, HOST_IRQ, the FIFOs; protocols looped back through the 
 then the chip against the Pico's own UART, SPI and I2C peripherals (hardware written by other
 people), with a logic analyzer whose sigrok decoders must read on the wires what each check sent.
 
-Five demos run on this board, filmed live beside what the chip measured
-([video](https://youtu.be/A99StiRTD74), explained in [board/DEMO.md](board/DEMO.md)): an infrared
+Six demos run on this board, filmed live beside what the chip measured
+([video](https://youtu.be/clk2Zd6cd1s), explained in [board/DEMO.md](board/DEMO.md)): an infrared
 remote decoded and an LED ring driven by the one SM, a cable's delay, a Pico's latency, a UART's
-margin and a PC enumerating the board as a USB device (below). The heated cable shows a steady measurement, not the reference line's correction:
+margin, a PC enumerating the board as a USB device, and a PC's Ethernet port linking up on
+its pulses (below). The heated cable shows a steady measurement, not the reference line's correction:
 its edges fall at every phase of the clock, where even an uncorrected scale averages out of the
 mean. Converting the raw codes with the reference live and frozen (`board/correction.py`) parted
 the two as the scale predicts, but the FPGA's uneven carry-chain taps moved both. The correction

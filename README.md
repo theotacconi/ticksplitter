@@ -4,7 +4,7 @@
 
 It is built on the IHP 130 nm CMOS5L process through [Tiny Tapeout](https://tinytapeout.com).
 
-**See it work:** a [4-minute video](https://youtu.be/A99StiRTD74) of the design on an FPGA decoding an infrared remote, measuring a cable's 21 ns delay steady to 0.02 ns, catching two flip-flops inside a Raspberry Pi Pico, finding how far off a UART can be and becoming a USB device that a PC enumerates. Each demo is explained in [board/DEMO.md](board/DEMO.md).
+**See it work:** a [5-minute video](https://youtu.be/clk2Zd6cd1s) of the design on an FPGA decoding an infrared remote, measuring a cable's 21 ns delay steady to 0.02 ns, catching two flip-flops inside a Raspberry Pi Pico, finding how far off a UART can be, becoming a USB device that a PC enumerates, and bringing a PC's Ethernet link up through a cut cable and two resistors. Each demo is explained in [board/DEMO.md](board/DEMO.md).
 
 > [!NOTE]
 > **How this was made.** The idea and the first, hand-drawn design are human; the chip then took shape over many design discussions with AI models, and AI agents wrote all of the code. Humans set the direction and decided what to change. Nothing is trusted because an AI wrote it: every part is checked by an independent judge (a runnable specification, reference devices written from the protocol standards, third-party decoders, formal proofs, gate-level simulation and an FPGA on the bench). [WRITEUP.md](WRITEUP.md) tells how.

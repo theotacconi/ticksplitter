@@ -1,6 +1,6 @@
 # The demo, explained
 
-The video: [youtu.be/A99StiRTD74](https://youtu.be/A99StiRTD74) (3 min 51 s).
+The video: [youtu.be/clk2Zd6cd1s](https://youtu.be/clk2Zd6cd1s) (4 min 44 s).
 
 Ticksplitter is a small programmable engine for signals: it reads them, writes them and
 measures them, and it does all three in **ticks of 1/256 of its clock**. Its programs don't
@@ -11,7 +11,7 @@ silicon on Tiny Tapeout. A clock cycle there is 37 ns, so a tick is **145 ps**.
 
 A **Raspberry Pi Pico 2 W** plays two roles. It is the **host**: the PC talks to the Pico over
 USB, and the Pico talks to the chip over SPI, loading its programs and reading what it
-measured. In three of the five demos it is also the **device the chip tests**.
+measured. In three of the six demos it is also the **device the chip tests**.
 
 Everything is live. `board/show.py` runs each demo on the board and streams what the chip
 measures to a page, while a webcam films the board. The video puts the two side by side,
@@ -171,7 +171,7 @@ In the video the page shows three things in sync with the webcam: each control r
 chip receives it, timed from the first; the PC kernel's own lines about the new device
 (`journalctl -k`); and what `lsusb` then reports. `board/show.py` runs it as its `usb` demo.
 
-## 6. A PC's Ethernet port (not in the video)
+## 6. A PC's Ethernet port
 
 The same idea with Ethernet: `python3 board/ethernet_link.py` loads `eth_tx.asm`, which, idle,
 sends a 10BASE-T link pulse every 16 ms; one pair of a cut Ethernet cable goes to two pins of the
@@ -179,6 +179,14 @@ Tang Nano through 50 Ω each ([WIRING.md, section 7](../fpga/tang_nano_20k/WIRIN
 reports the link up at 10 Mbit/s, half duplex, and down within a second of the program stopping
 ([captures/ethernet_link.txt](captures/ethernet_link.txt)). Sending frames needs the chip's 50 MHz:
 at 27 MHz a bit is 2.7 clocks, under what the PAU needs.
+
+A link pulse is 100 ns: 2.7 clocks at 27 MHz, so its edges are placed in ticks, not on clock
+edges. In the video `board/show.py`'s `ethernet` demo turns the pulses on for 12 s and off for 8,
+three times, and the page shows them beside the carrier the PC's port reports (from
+`/sys/class/net`, its speed from `ethtool`). The port there is a USB Ethernet adapter (ASIX
+AX88179A): the laptop's own Realtek ports, which linked in the afternoon, no longer did by the
+evening. The link came up within 1.7 s of the first pulse and went down within 0.3 s of the
+last, every time. Before the USB and Ethernet demos the video shows each cable, photographed.
 
 ## The numbers
 
@@ -188,8 +196,8 @@ at 27 MHz a bit is 2.7 clocks, under what the PAU needs.
 | Cable | 21.11 ns for 3.89 m of RG58 (0.61 c), within 0.02 ns while the delay lines slowed 8.6 % |
 | Latency | 34.9 ns; 20.3 ns with the synchronizer bypassed; spread 34.4 ns at a 30 MHz PIO |
 | UART margin | −5.40 % to +3.83 % of the real baud (923077), sampling 0.07 bit late |
-| Ethernet | a PC's 10BASE-T link up on the link pulses, down when they stop (twice) |
 | USB | enumerated by Linux in 0.35 s: 9 control requests, address 11, configuration 1, "Ticksplitter" in `lsusb`; the same on each replug |
+| Ethernet | a PC's 10BASE-T link up within 1.7 s of the first link pulse, down within 0.3 s of the last; three times out of three |
 
 ## Run it yourself
 
