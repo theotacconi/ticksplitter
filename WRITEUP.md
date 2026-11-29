@@ -208,6 +208,13 @@ mean. Converting the raw codes with the reference live and frozen (`board/correc
 the two as the scale predicts, but the FPGA's uneven carry-chain taps moved both. The correction
 is checked at gate level across the corners; raw mode is there to check it on silicon.
 
+A PC enumerates the board as a low-speed USB device. A cut USB cable, two 50 Ω resistors and a
+pull-up join the PC's port to two pins; `usb_dev.asm` on the one SM at 27 MHz receives every
+packet, checks its CRC16 and answers ACK, NAK or data within the 7.5 bit times USB allows, while
+the Pico relays the control requests to `programs/usb/usb_function.py` on the PC. Linux's own
+USB stack is the judge: it read the descriptors, set address 11, set configuration 1, and
+`lsusb` lists "Ticksplitter" ([board/captures/usb_enumeration.txt](board/captures/usb_enumeration.txt)).
+
 The board found what no simulation could: an open-drain line rising slowly through its pull-up
 crossed the FPGA's input threshold more than once, and the timed input, which sees every
 crossing, queued an extra edge pair; the I2C master took the early edge and declared arbitration

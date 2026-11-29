@@ -11,7 +11,7 @@ own USB stack is the judge: `lsusb -d 1209:0001` lists "Ticksplitter".
 
 Wiring (fpga/tang_nano_20k/WIRING.md, "6. A USB device"): a USB cable to the PC, its D-
 (white) to pio 6 (Tang Nano pin 42), D+ (green) to pio 7 (pin 48), each through about 50 ohm;
-1.5 kohm from D- to 3.3 V; 10 kohm from D+ to GND (against the FPGA pin's own pull-up); the
+1.5 kohm from D- to a Tang Nano 3V3 pin; 10 kohm from D+ to GND (against the FPGA pin's own pull-up); the
 cable's GND to GND; its 5 V not connected. Start the script, then plug the cable into the PC:
 the pull-up on D- tells the PC a low-speed device arrived. (The program also drives CONNECT,
 the pin after D+: with --base 3 a 1.5 kohm from pio 5 to D- connects and disconnects by itself;

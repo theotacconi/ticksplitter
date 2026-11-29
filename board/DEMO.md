@@ -152,6 +152,21 @@ at a time: 0.03 %. The sweep goes from −7 % to +7 % in steps of 0.25 %.
   faster sender ends the stop bit before that late sample, so the fast side gives way first,
   and gently: only the bytes whose start it found late fail.
 
+## 5. A PC's USB port (after the video)
+
+The chip becomes a **low-speed USB device**: a cut USB cable goes from a port of the PC to two
+pins of the Tang Nano (wiring: [WIRING.md, section 6](../fpga/tang_nano_20k/WIRING.md)), and
+`python3 board/usb_device.py` loads `usb_dev.asm` on the one SM. Plug the cable in and Linux
+enumerates it like any device: the script prints each request as it arrives, and
+`lsusb -d 1209:0001 -v` shows "Ticksplitter", "Low-speed USB device on one state machine".
+
+The split is the one USB itself suggests. Everything with a deadline happens in the chip: NRZI,
+bit stuffing, the CRC16 of each data packet, and the ACK, NAK or data answer within 7.5 bit times
+of the PC's packet (at 27 MHz a bit is exactly 18 clocks). What can wait milliseconds happens on
+the PC through the Pico: parsing the control requests and choosing the descriptors, which the
+chip NAKs the PC for until they are loaded. The first enumeration is in
+[captures/usb_enumeration.txt](captures/usb_enumeration.txt).
+
 ## The numbers
 
 | Demo | Measured |

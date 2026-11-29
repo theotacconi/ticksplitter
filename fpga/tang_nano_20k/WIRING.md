@@ -157,21 +157,28 @@ The chip becomes a low-speed USB device that the PC enumerates: `lsusb` lists it
 |---|---|---|---|
 | D- | the cable's white wire | about 50 Ω (two 100 Ω side by side) | Tang Nano pin 42, pio 6 |
 | D+ | the cable's green wire | about 50 Ω (two 100 Ω side by side) | Tang Nano pin 48, pio 7 |
-| the pull-up | D-, on the cable's side | 1.5 kΩ | Pico pin 36, 3V3(OUT) |
+| the pull-up | D-, on the cable's side | 1.5 kΩ (1 kΩ works too) | a Tang Nano 3V3 pin |
 | the pull-down | D+, on the cable's side | 10 kΩ | GND |
 | ground | the cable's black wire | | a GND pin |
 | 5 V | the cable's red wire | | **nothing**: tape it off |
 
 - **1.5 kΩ on D-** is what tells the PC "a low-speed device is here". **10 kΩ on D+** holds D+
   low against the FPGA pin's own pull-up.
+- **Each joint of a cut cable**: the conductor is often copper tinsel on a textile core, with
+  textile filler beside it; cut the filler, twist the tinsel around a jumper's pin, heat-shrink.
+  Cheap cables do not always keep the colors: a continuity tester settles which wire is which.
 - **Start `python3 board/usb_device.py`, then plug the cable into the PC**, into a port of the
   PC itself, not a hub with a USB keyboard or mouse on it. The script prints each request as
   the PC sends it; then `lsusb -d 1209:0001 -v` shows the device, and `dmesg` the PC's view.
 - `python3 board/usb_device.py --echo` (pyusb, as root or with a udev rule) also sends 12
   bytes from the PC through the chip and reads them back.
 
-Nothing on the PC side: `dmesg` shows it. "device descriptor read/64, error -71": the wires,
-the 1.5 kΩ, the ground. "-110" (timeout): the script was not running when the cable went in.
+Nothing on the PC side: `dmesg` shows it. "Cannot enable. Maybe the USB cable is bad?": D- is
+not pulled up to 3.3 V; `PINS_IN` bit 6 reads 0 with the cable in (1 without it, from the FPGA's
+own weak pull-up), so the 1.5 kΩ does not reach a 3.3 V supply. "device descriptor read/64,
+error -71": the wires, the ground. "-110" (timeout): the script was not running when the cable
+went in; the kernel retries, and the retry finds it running. The first enumeration on this board
+is in [board/captures/usb_enumeration.txt](../../board/captures/usb_enumeration.txt).
 
 ## Every wire of the demo
 
@@ -214,5 +221,5 @@ needs only the bridge and the demo parts.
 - [ ] A breadboard's power rails can be split in the middle: bridge the halves you use.
 - [ ] The analyzer's GND on a GND pin.
 - [ ] The cable through 50 Ω, its far end only on pin 31, its shield on GND at both ends.
-- [ ] USB: 1.5 kΩ D- to 3.3 V, 10 kΩ D+ to GND, the 5 V wire not connected, the script started before plugging.
+- [ ] USB: 1.5 kΩ D- to the Tang Nano's 3V3, 10 kΩ D+ to GND, the 5 V wire not connected, the script started before plugging.
 - [ ] `build.sh load`, LED 5 blinking, then `bringup.py` all `ok`.

@@ -1,0 +1,69 @@
+# A PC enumerates the Tang Nano 20K build as a low-speed USB device (2026-11-29)
+# usb_dev.asm on SM 0 at 27 MHz; board/usb_device.py; wiring: fpga/tang_nano_20k/WIRING.md, section 6
+
+## board/usb_device.py
+usb_dev.asm on SM 0: D- pio 6, D+ pio 7; plug the cable into the PC
+  GET_DESCRIPTOR device, 64 bytes
+  SET_ADDRESS 11
+  GET_DESCRIPTOR device, 18 bytes
+  GET_DESCRIPTOR configuration, 9 bytes
+  GET_DESCRIPTOR configuration, 18 bytes
+  GET_DESCRIPTOR string 0, 255 bytes
+  GET_DESCRIPTOR string 2, 255 bytes
+  GET_DESCRIPTOR string 1, 255 bytes
+  SET_CONFIGURATION 1
+configured at address 11: lsusb -d 1209:0001 -v
+
+## the PC's kernel (journalctl -k), the device's lines
+# The cable went in before the script had loaded the program: the first attempt timed out
+# (-110); the kernel's retry, at 14:23:40, found the program running and enumerated.
+2026-11-29T14:23:08+01:00 usb 1-2: new low-speed USB device number 34 using xhci_hcd
+2026-11-29T14:23:24+01:00 usb 1-2: device descriptor read/64, error -110
+2026-11-29T14:23:29+01:00 xhci_hcd 0000:07:00.3: Event dma 0x0000000175d8c000 for ep 0 status 4 not part of TD at 0000000175d8c0c0 - 0000000175d8c0e0
+2026-11-29T14:23:35+01:00 xhci_hcd 0000:07:00.3: Event dma 0x0000000175d8c000 for ep 0 status 4 not part of TD at 0000000175d8c0f0 - 0000000175d8c110
+2026-11-29T14:23:40+01:00 usb 1-2: device descriptor read/64, error -110
+2026-11-29T14:23:40+01:00 usb 1-2: new low-speed USB device number 35 using xhci_hcd
+2026-11-29T14:23:40+01:00 usb 1-2: New USB device found, idVendor=1209, idProduct=0001, bcdDevice= 1.00
+2026-11-29T14:23:40+01:00 usb 1-2: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2026-11-29T14:23:40+01:00 usb 1-2: Product: Low-speed USB device on one state machine
+2026-11-29T14:23:40+01:00 usb 1-2: Manufacturer: Ticksplitter
+
+## lsusb -d 1209:0001 -v
+
+Bus 001 Device 035: ID 1209:0001 Generic pid.codes Test PID
+Negotiated speed: Low Speed (1Mbps)
+Device Descriptor:
+  bLength                18
+  bDescriptorType         1
+  bcdUSB               1.10
+  bDeviceClass          255 Vendor Specific Class
+  bDeviceSubClass         0 [unknown]
+  bDeviceProtocol         0 
+  bMaxPacketSize0         8
+  idVendor           0x1209 Generic
+  idProduct          0x0001 pid.codes Test PID
+  bcdDevice            1.00
+  iManufacturer           1 Ticksplitter
+  iProduct                2 Low-speed USB device on one state machine
+  iSerial                 0 
+  bNumConfigurations      1
+  Configuration Descriptor:
+    bLength                 9
+    bDescriptorType         2
+    wTotalLength       0x0012
+    bNumInterfaces          1
+    bConfigurationValue     1
+    iConfiguration          0 
+    bmAttributes         0x80
+      (Bus Powered)
+    MaxPower              100mA
+    Interface Descriptor:
+      bLength                 9
+      bDescriptorType         4
+      bInterfaceNumber        0
+      bAlternateSetting       0
+      bNumEndpoints           0
+      bInterfaceClass       255 Vendor Specific Class
+      bInterfaceSubClass      0 [unknown]
+      bInterfaceProtocol      0 
+      iInterface              0 
