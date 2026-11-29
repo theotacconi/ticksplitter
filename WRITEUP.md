@@ -5,6 +5,21 @@ in [MANUAL.md](MANUAL.md), [sim/model/ISA.md](sim/model/ISA.md) and
 [sim/model/HOST.md](sim/model/HOST.md). This page says what is new, how it was built and,
 mostly, how it was checked, with the commands to check it again.*
 
+## For judges, in five minutes
+
+| Claim | Where it is checked | Its judge | Check it |
+|---|---|---|---|
+| Edges are placed and measured in ticks of 1/256 of a clock, in standard cells | the delay lines on the hardened netlist with each corner's routed delays, and on four chips with random mismatch: every edge within about a tap of the fit | OpenSTA's delays; the fit uses no knowledge of the design | Through the pins |
+| 24 protocols and a logic analyzer are programs, each on the chip's one state machine | 135 tests, [programs/README.md](programs/README.md) | devices written from the protocols' specifications; sigrok's decoders for 17 | `python3 programs/report.py` |
+| The chip is a USB device | a host written from the USB specification enumerates `usb_dev.asm`: descriptors, address, strings, configuration, a vendor round trip; and on the board, a PC | the USB rules; on the board, the PC's own USB stack | `python3 -m unittest programs/usb/test_usb.py` |
+| The RTL is the model | every program test and random programs run with the RTL beside the model, compared every clock; the harnesses are mutation-tested; they reach 93 % of the RTL's lines and 96 % of its branches | the documents the model implements | The RTL against the model |
+| A program cannot touch a pin outside its mask; the FIFOs lose nothing | proved by k-induction for every program and input | SymbiYosys | Formal proofs |
+| It is buildable | the official Tiny Tapeout flow and its precheck pass on GitHub: setup +0.91 ns in the slow corner, hold +0.13 ns in the fast one | Tiny Tapeout's own flow | `gds.yaml` |
+
+What it does not claim is under [Limits](#limits-and-open-questions): what only silicon can tell
+(the lines' real taps, the clock's jitter, the pads), and how it will be measured
+([On silicon, first](#on-silicon-first)).
+
 ## In one paragraph
 
 Ticksplitter is a programmable I/O chip for serial protocols, in the family of the RP2040's PIO,
@@ -36,8 +51,8 @@ stuffing, CRCs, clock recovery, bus monitoring) whose bit time is also in ticks.
   lines by 8.6 %; a Raspberry Pi Pico answers an edge in 34.9 ns, and 20.3 ns with its input
   synchronizer bypassed: its two flip-flops, seen from outside. Placed edges sweep a UART's baud
   in steps of 0.03 % to find the window its receiver reads (-5.40 % to +3.83 % for the Pico's).
-- **A protocol is still a program.** 24 protocols and a logic analyzer run as programs of 3 to 161
-  instructions, each tested on its pins against a reference device. `learn.py` writes receivers
+- **A protocol is still a program.** 24 protocols and a logic analyzer run as programs of 6 to 161
+  instructions, each on one state machine, tested on its pins against a reference device. `learn.py` writes receivers
   for lines it has only seen recorded (four families: asynchronous serial, self-clocked frames,
   clocked lines, pulse-width codes).
 
@@ -90,7 +105,7 @@ clear, the side that broke them was fixed.
 
 Each program is tested by reference devices (`test/shared/devices.py`) written from the
 protocols' specifications, not from the emulator: a CAN node, an I2C target and controller, a
-USB host, a Manchester receiver, an ISO 7816 card... (126 tests). For 17 protocols the pins are
+USB host, a Manchester receiver, an ISO 7816 card... (135 tests). For 17 protocols the pins are
 also decoded by sigrok, whose decoders were written by another project and never saw this one;
 the test passes only if sigrok reads the same data. Tests draw from fixed seeds and
 `TICKSPLITTER_SEED` remixes them.
@@ -107,6 +122,12 @@ HOST_IRQ and (periodically) every register must match:
 | `top_lockstep.py` | the Tiny Tapeout top through its pads, a bit-banged SPI master | pads and every MISO word |
 | `programs.py` | every program test, with the RTL in the bench | pads, IRQ, reads, registers |
 
+Together they reach 93 % of the RTL's lines and 96 % of its branches (the state machine 98 % and
+99 %, the PAU 93 % and 98 %), measured by Verilator (`test/lockstep/coverage.py`). What they miss
+is mostly the Tiny Tapeout top's copy of the chip, which only the pad-level bench drives, and
+corners of the PAU. Toggle coverage is 71 %: the delay lines' thousands of tap bits move only as
+far as the edges the benches place reach.
+
 ### Testing the tests
 
 A harness that passes may simply not look. Each harness change is checked by **mutation**: a
@@ -120,7 +141,13 @@ exposed two more disagreements, both now fixed.
 ### Formal proofs
 
 SymbiYosys proves by k-induction that the FIFOs pass every word once, in order, unchanged, with any
-SRAM that keeps its contract (`test/formal/fifo.sby`). A Yosys equivalence check proves the chip
+SRAM that keeps its contract (`test/formal/fifo.sby`), and that a state machine never touches a
+pin outside its `PIN_MASK`, whatever the program, the host's writes or the inputs: no latch or
+direction write, no timed edge, no PAU drive (`test/formal/sm_pins.sby`; a write already queued
+keeps the mask it was issued under). Induction closes with invariants on what waits to be
+written, in seconds; copies of the RTL that drop the mask from any one of the four paths fail
+it. This is the property the fuzz once caught broken on a single seed (below): now it is
+proved for every program. A Yosys equivalence check proves the chip
 behaves the same with the host's write data on a 2-clock path as on a 1-clock one, which the timing
 constraints rely on (`test/formal/host_wdata_top.ys`).
 
@@ -139,11 +166,26 @@ entry add a fixed latency per edge polarity, so they fit one per polarity (and a
 placers) and check every edge against the fit. This run found three silicon bugs that STA, the
 lockstep and cocotb on the line models could not see (below).
 
+Real buffers also differ from each other at random. `gl_sdf.py --mismatch` gives every buffer of
+every line its own delay, each edge's scaled by 1 + N(0, 5 %), and the same two tests ran on four
+such chips (typical corner):
+
+| | input edges, worst off the fit | input lines' scale | placed edges, worst off the fit | placers' scale |
+|---|---|---|---|---|
+| no mismatch | 35 ps | 0.944 | 50 ps | 1.027 |
+| 4 chips with mismatch | 26 to 100 ps | 0.933 to 0.954 | 49 to 64 ps | 1.023 to 1.027 |
+
+An input tap is 87 ps and a placer's 58 ps: mismatch keeps every edge within about one tap of
+the fit. What it moves is the input lines' scale against the reference line, which is already
+5.6 % off without it (the layout's, Limits); on one chip of the four it went past the test's
+6 % bound (0.933). The placers have a gain a host can trim; the input lines do not, so their
+scale is what silicon must measure (On silicon, first: 2).
+
 ### Physical design
 
-Hardened locally with LibreLane on IHP sg13cmos5l (the flow Tiny Tapeout uses; the run is longer
-than GitHub's limit). Signed off at 20 ns, setup and hold, in the slow (1.08 V, 125 C: +0.98 ns),
-typical and fast corners; detailed-route DRC, LVS, antenna, slew and capacitance all clean; the
+Hardened with LibreLane on IHP sg13cmos5l by Tiny Tapeout's own flow (tt-gds-action, PDK
+89d42ee), on GitHub and locally, with its precheck: 45 548 cells, 14.8 mW. Signed off at 20 ns,
+setup and hold, in the slow (1.08 V, 125 C: +0.91 ns), typical and fast (hold +0.13 ns) corners; detailed-route DRC, LVS, antenna, slew and capacitance all clean; the
 PDK's KLayout DRC deck on the GDS: no violations. [KNOWLEDGE.md](KNOWLEDGE.md) records what
 closing timing took (timing-driven placement, products from registers, the delay lines'
 constraints, a hold race in the encoders that is real but clears itself).
@@ -207,9 +249,11 @@ current directory.
 | every program test with the RTL in the bench | `cd test/lockstep && ../../scripts/dev.sh python3 programs.py` | ~1 hour |
 | the Tiny Tapeout top through its pads | `cd test/lockstep && ../../scripts/dev.sh python3 top_lockstep.py --runs 10 --cycles 20000` | minutes |
 | the FIFOs, proved | `cd test/formal && ../../scripts/dev.sh sby -f fifo.sby` | a minute |
+| a state machine keeps to its pin mask, proved | `cd test/formal && ../../scripts/dev.sh sby -f sm_pins.sby prove` | a minute |
 | the host's 2-clock write path, proved | `cd test/formal && ../../scripts/dev.sh yosys -q -s host_wdata_top.ys` | seconds |
 | the top through its pins (cocotb) | `cd test && ../scripts/dev.sh make -B` | a minute |
 | the same on the hardened netlist, routed delays per corner | `python3 test/gl_sdf.py <final dir> <PDK_ROOT>`, then `make GATES=yes GL_SDF=1` | ~1 hour |
+| the timed tests on a chip with random mismatch | `python3 test/gl_sdf.py --mismatch 0.05 1`, then `make GATES=yes GL_SDF=1 CORNER=typ_mm1 COCOTB_TEST_FILTER=test_timed_` | 10 minutes |
 
 Random data comes from fixed seeds, so a failure repeats. `TICKSPLITTER_SEED=<n>` mixes in a new
 one, for data no test was written with; the lockstep benches take `--seed`. On GitHub,
@@ -244,6 +288,25 @@ delegated to AI agents, with the human answering only for physical wiring:
 The method mattered more than the models: a runnable specification, independent judges for every
 check, mutation tests for the judges, and a board.
 
+## On silicon, first
+
+What simulation cannot settle is measured on the first chips, in this order, with the board's
+host driver (`board/`) unchanged:
+
+1. **Bring-up**: SPI, IMEM, FIFOs, HOST_IRQ (`board/bringup.py`), then the loopbacks.
+2. **The lines' raw codes**: `TICK_CFG[0] = 1` makes every timed input event carry its line's
+   code (bank and tap) instead of a fine time. An input edge swept across the clock in small
+   steps from a delayed copy of the clock gives each tap's width: the lines' real INL, their
+   mismatch, and the reference line's length (REF_RISE, REF_FALL) against simulation's.
+3. **The placers' gain**: a placed edge looped into a timed input at fractions 0 to 255 gives
+   the placers' taps per reference tap; written to `TICK_CFG[15:6]` per chip (the reset value is
+   the routed layout's, 770).
+4. **Per-polarity latency and pin skew**: one edge to two pins through equal wires
+   (`board/cable.py`'s zero) gives each pin's offset and each polarity's; the host subtracts them,
+   as the tests' fit does.
+5. **The clock**: the same measurements with the demo board's clock and with a clean external
+   one separate the clock's jitter from the lines' noise.
+
 ## Limits and open questions
 
 - One state machine, not two: the peer IRQs and shared pins of several SMs are modelled and tested
@@ -259,5 +322,31 @@ check, mutation tests for the judges, and a board.
   1.01 of an edge's travel (their first taps are slower than the reference's), up to ~0.5 ns, and
   each line's own taps add about one tap of INL. So "to a tick" is the resolution; the accuracy
   is a tap or two for placed edges and up to a few percent of the travel for measured ones.
+- **The clock's jitter is in every tick.** A placed edge is a delay after a clock edge, and a
+  measured one an offset from it, so the clock's own jitter adds to both. Two edges close in
+  time share most of it; edges far apart carry the clock's long-term wander. On the Tiny Tapeout
+  demo board the clock comes from the RP2350, not a crystal oscillator; its jitter is not known
+  here and may exceed a tick. A clean clock takes it out (On silicon, first: 5).
+- **Rising and falling edges travel differently.** In the routed netlist the input path's
+  latency differs by about 80 ps between polarities and the placers' by about 125 ps (typical
+  corner): the tests fit one latency per polarity. The pads and Tiny Tapeout's shared I/O mux
+  add their own asymmetry and a different delay per pin, outside the netlist; a host calibrates
+  them per pin and polarity (On silicon, first: 4).
+- **Mismatch.** Random variation of each buffer's delay (5 % per buffer and edge, the
+  `--mismatch` option of `test/gl_sdf.py`) leaves the residuals at a tap or two; what grows is
+  the gain between the reference line and the input lines, which is the layout's and present
+  without mismatch too (see Through the pins).
+- **Reset and three constraints, argued rather than timed.** The pad's `rst_n` reaches the
+  flip-flops unsynchronized: at its release every SM is stopped and the delay lines' first
+  samples reach nothing, so a flip-flop that leaves reset a clock late changes nothing. The
+  outputs carry a false path (the placers' lines are delays by design); it also covers MISO,
+  which the host samples at most every 6 clocks, 3 clocks after it changes. The encoders'
+  flip-flops have a hold uncertainty of 0.05 ns, not 0.25 ns: their race is real, and their own
+  path clears it by about 0.25 ns in the fast corner; the full margin made the repair add 4 ns of
+  delay, past the slow corner's budget (`src/tick.sdc`).
+- **Common mode.** The model and the RTL were written by the same agents from the same
+  documents, so a misreading of a document could be in both. The judges that do not share it:
+  the reference devices written from the protocols' specifications, sigrok's decoders, the
+  Pico's peripherals and the FPGA, and the USB host written from the USB specification.
 - The lines set the slowest clock: on fast silicon the placers span a clock down to ~50 MHz and
   the inputs a half clock down to ~38 MHz (34 and 25 MHz typical).
