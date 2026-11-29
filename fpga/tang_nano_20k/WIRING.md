@@ -148,6 +148,31 @@ after the cable.
 - **Soldering**: the cable's centre conductor and its shield each to a jumper with a male pin,
   at both ends; tape or heat shrink over the joints so the shield cannot touch the centre.
 
+## 6. A USB device
+
+The chip becomes a low-speed USB device that the PC enumerates: `lsusb` lists it as
+"Ticksplitter". Cut a USB-A cable (or use a USB-A plug breakout); inside are four wires.
+
+| Wire | From | Through | To |
+|---|---|---|---|
+| D- | the cable's white wire | about 50 Ω (two 100 Ω side by side) | Tang Nano pin 42, pio 6 |
+| D+ | the cable's green wire | about 50 Ω (two 100 Ω side by side) | Tang Nano pin 48, pio 7 |
+| the pull-up | D-, on the cable's side | 1.5 kΩ | Pico pin 36, 3V3(OUT) |
+| the pull-down | D+, on the cable's side | 10 kΩ | GND |
+| ground | the cable's black wire | | a GND pin |
+| 5 V | the cable's red wire | | **nothing**: tape it off |
+
+- **1.5 kΩ on D-** is what tells the PC "a low-speed device is here". **10 kΩ on D+** holds D+
+  low against the FPGA pin's own pull-up.
+- **Start `python3 board/usb_device.py`, then plug the cable into the PC**, into a port of the
+  PC itself, not a hub with a USB keyboard or mouse on it. The script prints each request as
+  the PC sends it; then `lsusb -d 1209:0001 -v` shows the device, and `dmesg` the PC's view.
+- `python3 board/usb_device.py --echo` (pyusb, as root or with a udev rule) also sends 12
+  bytes from the PC through the chip and reads them back.
+
+Nothing on the PC side: `dmesg` shows it. "device descriptor read/64, error -71": the wires,
+the 1.5 kΩ, the ground. "-110" (timeout): the script was not running when the cable went in.
+
 ## Every wire of the demo
 
 The bridge, the demo parts, the timing wires and the cable, as in the demo video. Ground is one
@@ -189,4 +214,5 @@ needs only the bridge and the demo parts.
 - [ ] A breadboard's power rails can be split in the middle: bridge the halves you use.
 - [ ] The analyzer's GND on a GND pin.
 - [ ] The cable through 50 Ω, its far end only on pin 31, its shield on GND at both ends.
+- [ ] USB: 1.5 kΩ D- to 3.3 V, 10 kΩ D+ to GND, the 5 V wire not connected, the script started before plugging.
 - [ ] `build.sh load`, LED 5 blinking, then `bringup.py` all `ok`.
