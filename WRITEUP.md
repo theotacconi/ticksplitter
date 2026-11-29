@@ -217,7 +217,8 @@ USB stack is the judge: it read the descriptors, set address 11, set configurati
 
 A PC's Ethernet port brings a 10BASE-T link up on the board. `eth_tx.asm`, idle, sends a link
 pulse every 16 ms; through two 50 Ω resistors into one pair of a cut Ethernet cable, a Realtek
-port reports "Link is Up - 10Mbps/Half", and "Link is Down" when the program stops, every time
+port reports "Link is Up - 10Mbps/Half", and "Link is Down" when the program stops, every time;
+in the video a USB Ethernet adapter does the same, three times out of three
 ([board/captures/ethernet_link.txt](board/captures/ethernet_link.txt)). At 27 MHz a 100 ns pulse is
 2.7 clocks, placed in ticks; frames need the chip's 50 MHz, which the tests cover.
 

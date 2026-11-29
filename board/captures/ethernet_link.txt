@@ -12,3 +12,19 @@
 ## board/ethernet_link.py, the second start
 eth_tx.asm on SM 0: TD+ pio 6, TD- pio 7, a link pulse every 15.8 ms; watching enp5s0
     0.8 s  enp5s0: link up: Speed: 10Mb/s, Duplex: Half, Link detected: yes
+
+## Later the same evening: a USB Ethernet adapter (ASIX AX88179A, cdc_ncm driver) on a USB-C hub
+# The Realtek ports no longer brought a link up, before or after a reboot, on either pair; plugged
+# into the adapter, the same cable and wiring did at once. This is the take in the demo video
+# (board/show.py, its ethernet demo: the pulses on for 12 s, off for 8 s; the port's carrier from
+# /sys/class/net, its speed from ethtool, which reports no duplex for this driver).
+   0.1 s  the chip: link pulses on
+   1.8 s  enp7s0f4u1u4c2: carrier 1; ethtool: Speed: 10Mb/s, Duplex: Unknown! (255), Link detected: yes
+  12.1 s  the chip: link pulses off
+  12.4 s  enp7s0f4u1u4c2: carrier 0
+  20.1 s  the chip: link pulses on
+  21.2 s  enp7s0f4u1u4c2: carrier 1; ethtool: Speed: 10Mb/s, Duplex: Unknown! (255), Link detected: yes
+  32.1 s  the chip: link pulses off
+  32.3 s  enp7s0f4u1u4c2: carrier 0
+  40.1 s  the chip: link pulses on
+  41.2 s  enp7s0f4u1u4c2: carrier 1; ethtool: Speed: 10Mb/s, Duplex: Unknown! (255), Link detected: yes

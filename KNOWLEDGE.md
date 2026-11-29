@@ -179,6 +179,10 @@ What each program had to get right (programs/*/test_*.py hold the details):
 - 10BASE-T frames on the Tang Nano at 27 MHz are impossible: 100 ns is 2.7 clocks, under the
   PAU's 4-clock bit. Link pulses are not: timed edges place the 100 ns, and a Realtek port
   (r8169) brought its link up at 10/Half through 50 ohm per wire, no ground, both pins idle low.
+  Hours later the same Realtek ports stayed down, even after a reboot, while a USB adapter
+  (AX88179A) linked at once on the same wiring: try a second PHY before blaming the cable. A DC
+  check helps: one pin low, the other an input with its pull-up, reads 0 when the pair is joined
+  through the port's winding (it did through the AX88179A, not through the Realtek ports).
 - A USB D- pull-up must reach a real 3.3 V rail: from a wrong Pico pin D- read 0 with the cable
   in (the host's 15 kohm won) and Linux logged "Cannot enable. Maybe the USB cable is bad?". The board demo of USB runs at 27 MHz exactly (18 clocks a bit, H = 2304).
 - 10BASE-T: Manchester with complement, CRC-32, 253-word FIFO, 60 MHz for RX (above).

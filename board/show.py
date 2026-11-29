@@ -283,7 +283,9 @@ def run_ethernet(args, stop, send, on_s=12.0, off_s=8.0):
                 now = ethernet_link.carrier(i)
                 if now != up[i]:
                     up[i] = now
-                    send({"link": now, "iface": i, "speed": ethernet_link.speed(i) if now else ""})
+                    speed = ethernet_link.speed(i) if now else ""
+                    send({"link": now, "iface": i, "speed": speed,       # what the port reports, as read
+                          "kernel": f"{i}: carrier {int(now)}" + (f" · {speed}" if speed else "")})
             time.sleep(0.05)
     finally:
         kernel.terminate()
