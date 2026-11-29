@@ -162,6 +162,8 @@ The chip becomes a low-speed USB device that the PC enumerates: `lsusb` lists it
 | ground | the cable's black wire | | a GND pin |
 | 5 V | the cable's red wire | | **nothing**: tape it off |
 
+<img src="photo_usb_cable.jpg" alt="The cut USB cable of the demo: white, green and black wires joined to jumpers, the red one cut short" width="300">
+
 - **1.5 kΩ on D-** is what tells the PC "a low-speed device is here". **10 kΩ on D+** holds D+
   low against the FPGA pin's own pull-up.
 - **Each joint of a cut cable**: the conductor is often copper tinsel on a textile core, with
@@ -193,6 +195,8 @@ and the 10 kΩ.
 | green (TD-) | about 50 Ω (two 100 Ω side by side) | Tang Nano pin 48, pio 7 |
 | every other wire | | **nothing**: cut short, insulated |
 
+<img src="photo_ethernet_cable.jpg" alt="The cut Ethernet cable of the demo: white-green and green soldered to two jumpers" width="420">
+
 - **No ground**: the PC's port is transformer coupled. Idle, the program holds both pins low, so
   no current flows through the transformer.
 - **Start `python3 board/ethernet_link.py`, then plug the cable into a free Ethernet port of the
@@ -200,6 +204,10 @@ and the 10 kΩ.
   when one reports carrier, with its speed and duplex; `dmesg` shows "Link is Up - 10Mbps/Half".
 - **No link**: try the orange pair (white-orange and orange) in the same places. A port without
   automatic MDI-X receives on only one of the two, depending on how the plug is wired.
+- **Still no link: try another port, of another make.** On this board the laptop's Realtek ports
+  linked in the afternoon and stopped linking hours later, even after a reboot; a USB Ethernet
+  adapter (ASIX AX88179A) on the same cable linked at once, and is the one in the video.
+- **Patch cable wires are stranded**: twisted onto a jumper's pin they lose contact; solder them.
 
 ## Every wire of the demo
 
