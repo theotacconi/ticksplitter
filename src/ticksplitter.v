@@ -586,6 +586,11 @@ module ticksplitter #(
     // bits the arithmetic drops by design
     wire _unused = &{1'b0, tpins, dv_left[27], mg_acc[13:0]};
 
+`ifdef FORMAL
+    // the properties of the proof being run: test/formal/<proof>.vh, read as ticksplitter_props.vh
+    `include "ticksplitter_props.vh"
+`endif
+
 endmodule
 
 `default_nettype wire

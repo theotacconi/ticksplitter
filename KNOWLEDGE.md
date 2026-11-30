@@ -9,6 +9,9 @@ fact names where it was measured; the commits are in this repository's history.
 
 - `src/` changes only to fix a bug, in this order: a failing test or a counterexample first, then
   the fix, the full regression (Testing in AGENT.md), a gds run. No new hardware feature.
+- Properties are not hardware: a proof's properties live in `test/formal/<proof>.vh`, read into a
+  module's scope by its one `include` under `ifdef FORMAL` (ts_sm.v, ticksplitter.v); adding one
+  touches no `src/` file.
 - `ISA.md` and `HOST.md` change only to clarify their text. An ISA or host-interface change, or a
   hardware feature, is a proposal for the user, with its cost and benefit, not a commit.
 - Every bug found from the freeze on goes in `docs/bugs.md`: what, the method that found it, the

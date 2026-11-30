@@ -1,4 +1,4 @@
-# A state machine never touches a pin outside PIN_MASK (ts_sm.v, `ifdef FORMAL): no latch or
+# A state machine never touches a pin outside PIN_MASK (sm_pins.vh, in ts_sm.v's scope): no latch or
 # direction write, no timed-output edge, no PAU drive, from reset with every input free.
 #   sby -f sm_pins.sby prove    k-induction, with the queue's invariants: every reachable
 #                               state, for good (seconds)
@@ -27,4 +27,5 @@ opt -fast
 
 [files]
 ../../src/ts_sm.v
+ts_sm_props.vh sm_pins.vh
 ../../src/pau.v
