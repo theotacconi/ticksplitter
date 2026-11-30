@@ -43,7 +43,10 @@ answer starts with r:
                          synchronizer (the answer time of board/latency.py)
     g <mask> <values> -> r <levels>: GP8-GP15 (bit k: GP8 + k, hex) outputs where mask is 1, at
                          those values, the others inputs; the levels of all eight, read back
-    x                 -> r: all of them off, GP0, GP1 and GP8-GP15 inputs again (as after a
+    m <addr> [<value>] -> r <word>: value written to that address in one store (hex: SIO's
+                         GPIO_OUT_SET moves GP8-GP15 in one cycle, IC_SDA_HOLD), the word there
+                         read back after it
+    x               -> r: all of them off, GP0, GP1 and GP8-GP15 inputs again (as after a
                          reset), so that they do not drive the chip's pins in the other checks
 """
 
@@ -219,6 +222,13 @@ def peripherals():
                 Pin(8 + k, Pin.IN) for k in range(8)]
         return "r %02x" % sum(p.value() << k for k, p in enumerate(pins))
 
+    def word(a):
+        import machine
+        addr = int(a[0], 16)
+        if len(a) > 1:
+            machine.mem32[addr] = int(a[1], 16)
+        return "r %08x" % (machine.mem32[addr] & 0xFFFFFFFF)
+
     def off(a):
         i2c_off()
         echo_off()
@@ -229,7 +239,7 @@ def peripherals():
             Pin(n, Pin.IN)
         return "r"
 
-    return {"x": off, "e": echo, "g": gpio, "pv": version, "u": uart, "ut": uart_send,
+    return {"x": off, "e": echo, "g": gpio, "m": word, "pv": version, "u": uart, "ut": uart_send,
             "ur": uart_read, "v": uart0, "vr": uart0_read, "s": spi, "sx": spi_transfer,
             "t": target, "tw": target_write, "tm": target_memory,
             "c": controller, "cw": controller_write, "cr": controller_read, "cwr": controller_write_read}
