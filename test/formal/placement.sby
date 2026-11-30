@@ -1,0 +1,30 @@
+# Placement guarantee (placement.vh, in ts_sm.v's scope): a timed write on time to a timed
+# output leaves in its clock with its delay and level, or sets `late`; any program, any host.
+#   sby -f placement.sby prove    k-induction: every reachable state, for good
+#   sby -f placement.sby cover    the covers: an exact edge from a full queue, a late one, a
+#                                 level overwritten at the same instant
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 8
+cover: mode cover
+cover: depth 24
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -DFORMAL ts_sm.v pau.v
+prep -top ts_sm
+memory_map
+opt -fast
+splitnets -driver
+opt -fast
+
+[files]
+../../src/ts_sm.v
+ts_sm_props.vh placement.vh
+../../src/pau.v

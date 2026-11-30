@@ -118,5 +118,14 @@ jobs:
       - name: A state machine never touches a pin outside PIN_MASK
         run: cd test/formal && sby -f sm_pins.sby prove
 
+      - name: A timed write leaves in its clock with its delay and level, or late
+        run: cd test/formal && sby -f placement.sby prove && sby -f placement.sby cover
+
+      - name: A timed output's edge takes its select and level at the next edge
+        run: cd test/formal && sby -f placer.sby prove1 && sby -f placer.sby prove2 && sby -f placer.sby cover
+
       - name: The host's write data has the two clocks signoff.sdc gives it
         run: cd test/formal && yosys -q -s host_wdata_top.ys
+
+      - name: Each proof rejects its planted bugs
+        run: python3 test/formal/mutants.py

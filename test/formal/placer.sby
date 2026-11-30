@@ -1,0 +1,38 @@
+# The placers (placer.vh, in ticksplitter.v's scope): a timed output's edge from an SM leaves at
+# the next edge with the select place(delay, G) and its level; the SMs and FIFOs cut, so any SM.
+#   sby -f placer.sby prove1   one SM, as the chip     sby -f placer.sby prove2   two SMs
+#   sby -f placer.sby cover
+[tasks]
+prove1 prove
+prove2 prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 3
+cover: mode cover
+cover: depth 8
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -DFORMAL ticksplitter.v ts_sm.v pau.v fifo.v
+prove1: chparam -set N_SM 1 ticksplitter
+prove2: chparam -set N_SM 2 ticksplitter
+cover: chparam -set N_SM 1 ticksplitter
+prep -top ticksplitter
+cutpoint ticksplitter/t:ts_sm ticksplitter/t:fifo
+flatten
+memory_map
+opt -fast
+
+[files]
+../../src/ticksplitter.v
+ticksplitter_props.vh placer.vh
+../../src/ts_sm.v
+../../src/pau.v
+../../src/fifo.v
+
+[file ts_sm_props.vh]
+// none: the SMs are cut
