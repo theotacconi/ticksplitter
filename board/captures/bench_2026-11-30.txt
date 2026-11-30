@@ -1,0 +1,63 @@
+# The bench before an unattended run of the roadmap (2026-11-30)
+# Tang Nano 20K, RTL of de60b8b (1 SM) at 27 MHz; a Pico 2 W (RP2350) as bridge and peripherals;
+# wiring: the bridge and the peripherals' wires of board/README.md, ~5 kohm pull-ups on SCL and SDA
+# to the Pico's 3V3(OUT); nothing else connected. Checks 2-7: python3 board/bench_check.py.
+# A tick of 27 MHz is 145 ps.
+
+## 1. The laptop
+PASS  container       scripts/dev.sh runs: Yosys 0.69+173, nextpnr-himbaechel 0.11.1, gowin_pack, sby, iverilog, Verilator, cocotb 2.0.1
+FAIL  build.sh load   fpga/tang_nano_20k/build.sh load on the laptop: exit 127, "yosys: command not found" (the FPGA tools are only in the container)
+                      not blocking: built in the container, loaded by openFPGALoader on the laptop without sudo, as bench_check.py does
+                      fix, if build.sh load must work as written: install oss-cad-suite on the laptop and put its bin/ on PATH;
+                      else: scripts/dev.sh fpga/tang_nano_20k/build.sh, then openFPGALoader -b tangnano20k fpga/tang_nano_20k/build/tang_top.fs
+PASS  usb access      the Tang Nano's FT2232 (0403:6010): openFPGALoader --detect and load without sudo (uaccess ACL for theo);
+                      the Pico's /dev/ttyACM0 group dialout, theo in it
+PASS  pico            MicroPython 1.29.0 on a Pico 2 W (RP2350, SYSINFO 0x20004927), machine.I2CTarget present;
+                      :main.py byte for byte board/pico/main.py (copied today with the new m command)
+PASS  tools           sigrok-cli 0.7.2; Python 3.14.10: test/model/test_*.py, test_devices.py, test_learn.py, board/test_board.py all pass on the laptop
+                      not installed: pyusb (only board/usb_device.py --echo needs it); no logic analyzer on USB (peripherals.py --sigrok cannot run)
+PASS  git push        git push --dry-run: "Everything up-to-date", no prompt (gh credential helper, keyring)
+PASS  sleep, updates  on AC (now): never suspends (sleep-inactive-ac-type 'nothing'), screen never blanks (idle-delay 0);
+                      on battery: suspends after 900 s; lid closed: suspend (HandleLidSwitch), ignored while docked (an external monitor
+                      is attached, gsd-power holds the lid switch); no dnf-automatic; GNOME Software downloads updates
+                      (download-updates true) but installs them only at a reboot someone chooses; dnf-makecache only refreshes metadata
+                      keep: the charger in, the external monitor attached or the lid open, theo logged in at the seat (logging out drops
+                      the FT2232's uaccess ACL; the Pico's port stays open through dialout)
+
+## 2. The FPGA
+PASS  fpga            built in the container in 490 s, max frequency 39.07 MHz (27 MHz needed); loaded; ID 0x1154, PADS_BIDIR ok;
+                      REF_RISE 181.3 taps, REF_FALL 169.7 taps a half clock
+                      LED 5 not seen (nothing here looks at the board): the ID read back stands for it
+
+## 3. The bridge: board/bringup.py
+PASS  bridge          id, ref, lines, imem, irq, echo, uart: all ok
+
+## 4. Every wire alone, then the Pico's peripherals: board/peripherals.py
+PASS  wires           GP10-GP15, GP8, GP9 <-> pio 0-7: each wire alone, both levels, in its direction(s), the others opposite
+PASS  peripherals     uart_out, uart_in (9600 to 3 Mbaud), autobaud, spi (250-900 kHz), i2c and i2c_target (100, 400 kHz), learn:
+                      31250 8N1 863.98 clocks a bit, 57600 8E1 468.78, 250000 8O1 107.93
+
+## 5. The pad loopback: board/loopback.py
+PASS  loopback        duplex, spi (4 modes), can, edges: all ok
+
+## 6. The pull-ups
+PASS  pullups         SCL and SDA read 1 by the chip and the Pico with both released; the Pico's own pulls on GP14 and GP15 off;
+                      the rise after the chip lets each go (open drain) is 128 ns (SCL) and 129 ns (SDA) later than when it drives it
+                      high, 127-129 ns in four runs: an RC of ~5 kohm and some 35 pF; the FPGA's and the Pico's weak pull-ups alone
+                      (tens of kohm) would take microseconds
+
+## 7. What the roadmap needs that no script covered
+PASS  pad_edges       pulses of 20-200 clocks driven on each of pio 0-7 (the Pico's pin an input), timed back on the same pad by
+                      channel A: widths within 24 ticks (3.5 ns) of those placed, pio 0-7: -12 -16 -20 -16 -16 -20 -20 -24 ticks
+                      (the rise seen later than the fall, by 2-3.5 ns)
+PASS  pico_edges      GP8-GP15 rise in one store to SIO GPIO_OUT_SET (main.py's new m command), fall in one to GPIO_OUT_CLR;
+                      the chip's pins released; channel A on pio 0, B on each of pio 1-7: every pin sees both edges; skew from pio 0
+                      (rise/fall, ticks) -8/-20 -17/+6 -14/+0 +0/+0 -1/-2 +0/+1 +0/+17; one edge each: over four runs the worst
+                      pin was 43, 30, 24 and 20 ticks off (6.2 ns at most)
+PASS  sda_hold        the Pico's I2C1 controller (machine.I2C): IC_SDA_HOLD 0x0000002e; a write while enabled is ignored (reads
+                      0x0000002e), with IC_ENABLE = 0 it takes (0x00000038 read back); then restored: write it with the I2C disabled,
+                      as the Pico SDK does
+
+## Summary
+READY: every check of 2-7 passes; of the laptop's, only build.sh load as written fails, and nothing depends on it.
+board/bench_check.py runs 2-7 in about 8 s (plus about 8 min when a source is newer than the bitstream and it rebuilds).
