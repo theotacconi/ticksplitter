@@ -124,10 +124,10 @@ def line_figure() -> None:
 def out_figure() -> None:
     p: list[str] = []
     # the instant, split in two
-    p.append(text(348, 20, "instant = 31.25 ns = 400 ticks = 1 × 256 + 144", TEXT, 11, "middle", 700))
+    p.append(text(348, 20, "instant = 11.25 ns = 144 ticks = 0 × 256 + 144", TEXT, 11, "middle", 700))
     ax, bx, by = 252, 352, 32
     p.append(rect(ax, by, 96, 24, BG, PURPLE, rx=3))
-    p.append(text(ax + 48, by + 16, "clock 1", PURPLE, 11, "middle", 700))
+    p.append(text(ax + 48, by + 16, "clock 0", PURPLE, 11, "middle", 700))
     p.append(rect(bx, by, 96, 24, BG, GREEN, rx=3))
     p.append(text(bx + 48, by + 16, "tick 144", GREEN, 11, "middle", 700))
     p.append(text(ax - 8, by + 37, "upper bits: which clock edge", PURPLE, 9.5, "end"))
@@ -137,7 +137,7 @@ def out_figure() -> None:
     fx = 34
     p.append(line(ax, by + 12, fx + 26, by + 12, PURPLE, 1.4))
     p += arrow(fx + 26, by + 12, fx + 26, ry - 15, PURPLE)
-    for k, s_ in enumerate(("launch at", "rising edge 1", "(20 ns)")):
+    for k, s_ in enumerate(("launch at", "rising edge 0", "(0 ns)")):
         p.append(text(fx + 26, ry + 30 + 12 * k, s_, PURPLE, 9.5, "middle"))
     p.append(rect(fx, ry - 15, 52, 30, BG, PURPLE, rx=3))
     p.append(text(fx + 26, ry + 4, "FF", PURPLE, 11, "middle", 700))
@@ -174,11 +174,11 @@ def out_figure() -> None:
     # the pin
     p += arrow(xo, my1, xo, my1 + 26, GREEN)
     p.append(text(xo, my1 + 42, "PIN", GREEN, 11, "middle", 700))
-    p.append(text(xo, my1 + 58, f"changes at 20 ns + 144 × {TICK_PS} ps = 31.25 ns", GREEN, 10.5, "middle"))
+    p.append(text(xo, my1 + 58, f"changes at 0 ns + 144 × {TICK_PS} ps = 11.25 ns", GREEN, 10.5, "middle"))
     still(318, "Placing an output edge",
-          "The instant 31.25 ns is 400 ticks: clock 1 and 144 ticks. A flip-flop launches the new "
-          "level at rising edge 1 (20 ns) into a row of buffers; a multiplexer whose select input "
-          "is 144 connects tap 144 to the pin, which changes at 31.25 ns.", p, "readme_out.svg")
+          "The instant 11.25 ns is 144 ticks: clock 0 and 144 ticks. A flip-flop launches the new "
+          "level at rising edge 0 (0 ns) into a row of buffers; a multiplexer whose select input "
+          "is 144 connects tap 144 to the pin, which changes at 11.25 ns.", p, "readme_out.svg")
 
 
 # ------------------------------------------------------------------------------ input
