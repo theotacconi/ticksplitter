@@ -195,6 +195,12 @@ fact names where it was measured; the commits are in this repository's history.
   products merge. Limit found: an SM stopped 2^23 clocks (168 ms) with a write queued sees it
   on time again (clocks compare over half the 24-bit wrap); the write leaves 2^24 clocks later.
   Cut modules (`cutpoint`) need their contract assumed, and proved on their side (sm_pins.vh).
+- **Input guarantee, proved in three pieces** (`tick_in.sby`, `delivery.sby`, `events.sby`): the
+  line cut, its banks assumed to be what a model of edges says (multiclock, a step a half clock,
+  TH taps a half from anyconst 92..218), and the model's own lemma that a bank shows at most one
+  edge more than the last. An edge 1 tap before a freeze is seen in the next half (the level is
+  a majority of taps 0..2), with k = TH: the instant stays right. Events are lost silently only
+  by design: while the SM is stopped (not receiving) or while its PAU uses the channel.
 - **Mismatch at gate level** (`gl_sdf.py --mismatch 0.05 SEED`): each delay-line buffer's arcs
   scaled by 1 + N(0, 5 %) per edge. Residuals stay a tap or two; the input lines' gain against the
   reference (already 0.944 typical, no mismatch) moves by about 1 %, past the test's 6 % bound on
