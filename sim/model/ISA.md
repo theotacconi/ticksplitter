@@ -172,14 +172,15 @@ right, from bit `count - 1` down when shifting left (this order applies to the P
 - **IN**: shifts `count` bits of the source into the ISR; `isr_count += count` (max 16).
   `IN PINS` reads the PAU RX queue instead of the pins while the PAU receiver is on (see PAU).
   - `@t = 1`: valid on `IN PINS` (when PAU RX is off; see Sampling `@t`). Ignored when PAU RX is
-    on; reserved (NOP) on all other sources.
+    on (and `+` with it: `T` is kept); reserved (NOP) on all other sources.
   - Auto (autopush): after the shift, if `isr_count >= push threshold`, pushes the ISR to the RX
     FIFO (ISR and count cleared); on a full RX FIFO it stalls until there is room, then pushes.
 - **OUT**: shifts `count` bits out of the OSR into the destination; `osr_count += count` (max 16).
   `OUT PC` jumps to `value[7:0]` (0..255). `OUT PINS` feeds the PAU TX queue instead of the pins
   while the PAU transmitter is on.
   - `@t = 1`: valid on `OUT PINS` (when PAU TX is off) and `OUT PINDIRS` (see Timed writes).
-    Ignored on `OUT PINS` when PAU TX is on; reserved (NOP) on all other destinations.
+    Ignored on `OUT PINS` when PAU TX is on (and `+` with it: `T` is kept); reserved (NOP) on all
+    other destinations.
   - Auto (autopull): if `osr_count >= pull threshold` when the OUT issues, it stalls until the TX
     FIFO has a word, loads it into the OSR (count cleared) and issues again on the next clock.
     After the shift, if `osr_count >= pull threshold` and the TX FIFO has a word, the OSR is
@@ -255,7 +256,8 @@ Three kinds selected by `Kind [11:10]` (`11` reserved: NOP). Bit `[12]` is `U` (
     channel A while RX is on or TX is on with the monitor, channel B while `EXT = 1` and TX or RX
     is on.
 - **Wait condition** (`Kind = 10`, level wait):
-  - When `U = 1` (`until t`), clears the timeout flag on the first clock the WAIT issues.
+  - When `U = 1` (`until t`), clears the timeout flag on the first clock the WAIT issues, before
+    the condition is read: a condition on the flag reads it as 0.
   - If programmable condition `Slot` (`COND0..COND3`) equals `Pol`, completes; else if `U = 1` and
     `passed = 1`, completes and sets the timeout flag; else stalls.
 
@@ -304,7 +306,8 @@ Three kinds selected by `Kind [11:10]` (`11` reserved: NOP). Bit `[12]` is `U` (
 | `101..111` | reserved | - | NOP |
 
 `@t = 1` with `Dest` = `X` or `Y` is reserved (NOP). `+` (`@t+`) requires `@t = 1` (else reserved:
-NOP) and advances `T` by `S << U` after the write takes `T` (see `@t+`).
+NOP) and advances `T` by `S << U` after the write takes `T` (see `@t+`); on `PAU_CTL` it does so
+whether or not the write turns TX on.
 
 ## Conditions
 
@@ -321,8 +324,8 @@ The condition is the selected signal, inverted when `Inv = 1`.
 |---|---|---|
 | `000` | GPIO pin (`gpio_in`) | pin 0..15 |
 | `001` | pin `(in_base + Index) mod 16` | 0..15 |
-| `010` | IRQ flag | 0..7 |
-| `011` | peer IRQ flag | 0..7 |
+| `010` | IRQ flag | 0..7 (8..15 read flag `Index - 8`) |
+| `011` | peer IRQ flag | 0..7 (8..15 read flag `Index - 8`) |
 | `100` | bit of X | 0..15 |
 | `101` | bit of Y | 0..15 |
 | `110` | SM status | below |
