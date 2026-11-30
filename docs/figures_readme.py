@@ -3,8 +3,9 @@ edge placed by it, an input edge measured with it, and the calibration.
 
 Schematic rather than timing diagrams: the line is drawn on the same time axis as the clock, so
 where the edge is in the line is also when it is. Each figure animates by itself (SMIL, no
-script, as GitHub shows a README's images) and holds on every step with a caption, so it reads
-without pausing. The interactive versions, with sliders, are in the blog article.
+script, as GitHub shows a README's images) and holds on every step, so it reads without
+pausing. No title or caption inside: the text around it explains. The interactive versions,
+with sliders, are in the blog article.
 
     python3 docs/figures_readme.py
 """
@@ -25,13 +26,6 @@ class Fig(Figure):
 
     def svg(self) -> str:
         return super().svg().replace("</svg>", "\n".join(self.top) + "\n</svg>")
-
-
-def caption(s: str, sub: str | None = None, y: float = 24) -> list[str]:
-    out = [text(20, y, s, TEXT, 12, weight=700)]
-    if sub:
-        out.append(text(20, y + 17, sub, MUTED, 10.5))
-    return out
 
 
 class Axis:
@@ -120,12 +114,12 @@ def buffer(x: float, y: float, s: float, on: bool) -> list[str]:
 
 def line_figure() -> None:
     """One clock of line, 256 ticks; the edge crosses it, in slow motion in the middle."""
-    x0, x1, ly, lh = 60, 636, 84, 22
-    zy = 168                                  # zoom row
+    x0, x1, ly, lh = 60, 636, 40, 22
+    zy = 124                                  # zoom row
     n_zoom, z_first = 8, 124                  # ticks 124..131 shown big
     zx0, zx1 = 92, 604
     cell = (zx1 - zx0) / n_zoom
-    fig = Fig(W, 268, "A delay line",
+    fig = Fig(W, 224, "A delay line",
                  "An edge runs down a line of buffers that it crosses in one clock, 20 ns; in the "
                  "middle the figure slows down to show single steps of 78 ps, a 256th of the clock.")
     st = fig.static
@@ -140,9 +134,9 @@ def line_figure() -> None:
     st.append(line(zx0 - 14, zy + 18, zx1 + 10, zy + 18, DIM, 1.5))
     st += bracket(zx0 + 3 * cell, zx0 + 4 * cell, zy + 52, "1 tick = 20 ns / 256 = 78 ps", YELLOW, below=True)
 
-    def frame(front: float, cap: list[str], seconds: float) -> None:
+    def frame(front: float, seconds: float) -> None:
         """front: ticks the edge has travelled."""
-        parts = list(cap)
+        parts: list[str] = []
         parts += fill_line(x0, x1, ly, lh, front / 256)
         for k in range(n_zoom):
             parts += buffer(zx0 + k * cell + cell * 0.25, zy, 36, front >= z_first + k + 1)
@@ -150,17 +144,13 @@ def line_figure() -> None:
         parts.append(text(x1, ly + lh + 16, f"t = {ns:5.2f} ns", YELLOW, 11, "end", 700))
         fig.frame(parts, seconds)
 
-    fast = caption("An edge runs down a chain of buffers, each a little later than the one before.",
-                   "The line is as long as one clock: the edge crosses it in 20 ns.")
-    slow = caption("Slowed down: the edge moves one step at a time.",
-                   "Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.")
     for k in range(0, z_first + 1, 4):
-        frame(k, fast, 0.06)
+        frame(k, 0.06)
     for k in range(z_first, z_first + n_zoom + 1):
-        frame(k, slow, 0.6)
+        frame(k, 0.6)
     for k in range(z_first + n_zoom, 257, 4):
-        frame(k, fast, 0.06)
-    frame(256, fast, 1.2)
+        frame(k, 0.06)
+    frame(256, 1.2)
     fig.poster = 34
     fig.save("readme_line.svg")
 
@@ -172,9 +162,9 @@ def out_figure() -> None:
     ax = Axis(0, 46)
     instant, edge = 31.25, 20.0
     ticks = round((instant - edge) * 256 / 20)          # 144
-    clk_y, ff_y, pin_y = 62, 116, 196
+    clk_y, ff_y, pin_y = 26, 80, 160
     lx0, lx1 = ax.x(20), ax.x(40)
-    fig = Fig(W, 262, "Placing an output edge",
+    fig = Fig(W, 226, "Placing an output edge",
                  "The pin must change at 31.25 ns, between two clock edges. A flip-flop launches "
                  "the change at the clock edge before, 20 ns; it runs down the line, and a selector "
                  "set to tap 144 (11.25 ns) passes it to the pin, which changes at 31.25 ns.")
@@ -191,8 +181,8 @@ def out_figure() -> None:
     st += label(ax.left - 12, pin_y + 8, "PIN", "placed", GREEN)
     xs = ax.x(instant)
 
-    def frame(t: float | None, cap: list[str], seconds: float, sel=False, ghost=False) -> None:
-        parts = list(cap)
+    def frame(t: float | None, seconds: float, sel=False, ghost=False) -> None:
+        parts: list[str] = []
         parts.append(line(xs, clk_y - 6, xs, pin_y + 22, GREEN, 1, "3 3", 0.7))
         parts.append(text(xs - 5, pin_y + 30, "31.25 ns", GREEN, 10, "end", 700))
         if sel:
@@ -211,18 +201,13 @@ def out_figure() -> None:
             parts.append(text(ax.x(40) + 6, pin_y + 30, "clocked pin", MUTED, 9.5))
         fig.frame(parts, seconds)
 
-    frame(None, caption("The program wants the pin high at 31.25 ns, between two clock edges.",
-                        "A clocked pin could only change at 20 or at 40 ns."), 2.2)
-    frame(None, caption(f"31.25 ns = clock edge at 20 ns + 11.25 ns, and 11.25 ns = {ticks} ticks.",
-                        f"The selector is set to tap {ticks} of the line."), 2.2, sel=True)
-    cap = caption("At 20 ns a flip-flop launches the change into the line...",
-                  f"...and the selector passes it to the pin when it reaches tap {ticks}.")
+    frame(None, 2.2)
+    frame(None, 2.2, sel=True)
     t = edge
     while t < instant + 1:
-        frame(t, cap, 0.09 if t < instant - 1.5 else 0.25, sel=True)
+        frame(t, 0.09 if t < instant - 1.5 else 0.25, sel=True)
         t += 0.5
-    frame(instant + 1, caption("The pin changes at 31.25 ns, to a tick.",
-                               "A clocked pin would have waited for the next clock edge."), 3.2,
+    frame(instant + 1, 3.2,
           sel=True, ghost=True)
     fig.poster = len(fig.frames) - 1
     fig.save("readme_out.svg")
@@ -235,9 +220,9 @@ def in_figure() -> None:
     ax = Axis(0, 50)
     arrive, freeze = 26.0, 40.0
     ticks = round((freeze - arrive) * 256 / 20)          # 179
-    clk_y, in_y, ly = 62, 116, 170
+    clk_y, in_y, ly = 26, 80, 134
     lx0, lx1 = ax.x(arrive), ax.x(arrive + 20)
-    fig = Fig(W, 274, "Measuring an input edge",
+    fig = Fig(W, 238, "Measuring an input edge",
                  "An edge comes in on a pin at 26 ns and runs down a line. The clock edge at 40 ns "
                  "freezes the line: the edge got 179 ticks in, so it came 179 ticks (14 ns) before "
                  "that clock edge.")
@@ -249,8 +234,8 @@ def in_figure() -> None:
     st += label(ax.left - 12, ly + 12, "LINE", "fed by the pin", YELLOW)
     st += tap_line(lx0, lx1, ly, 22, 32)
 
-    def frame(t: float, cap: list[str], seconds: float, frozen=False, count=False) -> None:
-        parts = list(cap)
+    def frame(t: float, seconds: float, frozen=False, count=False) -> None:
+        parts: list[str] = []
         parts += ax.wave(in_y, 16, [(0, 0), (arrive, 1)], TEXT, t_end=min(t, ax.t1))
         parts += fill_line(lx0, lx1, ly, 22, (t - arrive) / 20)
         parts.append(line(ax.x(t), clk_y - 6, ax.x(t), ly + 28, YELLOW, 1, None, 0.5))
@@ -262,16 +247,12 @@ def in_figure() -> None:
             parts += bracket(lx0, ax.x(freeze), ly + 30, f"{ticks} ticks = 14 ns", YELLOW, below=True)
         fig.frame(parts, seconds)
 
-    cap = caption("An edge comes in on the pin at 26 ns and runs down the line...",
-                  "The chip only looks at its pins on clock edges: the next one is at 40 ns.")
     t = 20.0
     while t < freeze:
-        frame(t, cap, 0.5 if t < arrive else 0.09)
+        frame(t, 0.5 if t < arrive else 0.09)
         t += 0.5 if t >= arrive else 3
-    frame(freeze, caption("At the clock edge the line is frozen.",
-                          "Every tap keeps the level it had at 40 ns."), 2.2, frozen=True)
-    frame(freeze, caption(f"How far the edge got tells when it came: {ticks} ticks before the clock.",
-                          f"40 ns - {ticks} ticks = 26.0 ns: the input edge's instant."), 3.4,
+    frame(freeze, 2.2, frozen=True)
+    frame(freeze, 3.4,
           frozen=True, count=True)
     fig.poster = len(fig.frames) - 1
     fig.save("readme_in.svg")
@@ -284,17 +265,17 @@ def cal_figure() -> None:
     rows = [("FAST", "50 ps a buffer", 400, 80), ("TYPICAL", "68 ps a buffer", 294, 59),
             ("SLOW", "95 ps a buffer", 211, 42)]
     x0, x1 = 128, 548
-    fig = Fig(W, 268, "Calibration",
+    fig = Fig(W, 226, "Calibration",
                  "On a fast, a typical and a slow chip a clock holds 400, 294 and 211 buffers of a "
                  "reference line, and an edge 4 ns before the clock gets 80, 59 and 42 buffers into "
                  "the input line: the ratio, times 256, is the same 51 ticks on all three.")
     st = fig.static
-    st.append(text(x0, 66, "REFERENCE: one clock", BLUE, 10, weight=700))
-    st.append(text(x1 + 14, 66, "ticks", GREEN, 10, weight=700))
-    st.append(text(W - 22, 254, "each block: 10 buffers", MUTED, 9.5, "end"))
+    st.append(text(x0, 24, "REFERENCE: one clock", BLUE, 10, weight=700))
+    st.append(text(x1 + 14, 24, "ticks", GREEN, 10, weight=700))
+    st.append(text(W - 22, 212, "each block: 10 buffers", MUTED, 9.5, "end"))
 
     def row_y(i: int) -> float:
-        return 78 + i * 56
+        return 36 + i * 56
 
     for i, (name, sub, n, m) in enumerate(rows):
         y = row_y(i)
@@ -307,8 +288,8 @@ def cal_figure() -> None:
                 fig.top.append(rect(x0 + k * blk, yy - 0.5, blk, 13, "none", BG, width=1.2))
             k += 1
 
-    def frame(ref: float, inp: float, cap: list[str], seconds: float, result=False) -> None:
-        parts = list(cap)
+    def frame(ref: float, inp: float, seconds: float, result=False) -> None:
+        parts: list[str] = []
         for i, (name, sub, n, m) in enumerate(rows):
             y = row_y(i)
             blk = (x1 - x0) / (n / 10)
@@ -326,18 +307,13 @@ def cal_figure() -> None:
                 parts.append(text(x1 + 14, y + 22, f"{m}/{n} x 256 = {m / n * 256:.1f}", GREEN, 10.5, weight=700))
         fig.frame(parts, seconds)
 
-    c1 = caption("A buffer's delay depends on the chip, the voltage and the temperature.",
-                 "A reference line fed by the clock counts how many buffers one clock holds.")
     for s in range(0, 11):
-        frame(s / 10, 0, c1, 0.12)
-    frame(1, 0, c1, 1.4)
-    c2 = caption("The same input edge, 4 ns before the clock, reaches a different buffer on each chip...",
-                 "...in its own line (yellow).")
+        frame(s / 10, 0, 0.12)
+    frame(1, 0, 1.4)
     for s in range(0, 11):
-        frame(1, s / 10, c2, 0.12)
-    frame(1, 1, c2, 1.2)
-    frame(1, 1, caption("...but its share of a clock is the same: about 51 ticks, 4.0 ns, on every chip.",
-                        "Every instant, in and out, is computed with the reference count."), 3.6, result=True)
+        frame(1, s / 10, 0.12)
+    frame(1, 1, 1.2)
+    frame(1, 1, 3.6, result=True)
     fig.poster = len(fig.frames) - 1
     fig.save("readme_cal.svg")
 
