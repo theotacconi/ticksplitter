@@ -26,6 +26,10 @@ host.push(0, b"hello")
 - `listen.py`: from a logic analyzer's recording (or `--record`) to a receiver on SM 0 (below).
 - `peripherals.py`: the UART, autobaud, SPI, I2C and learning programs against the Pico's own
   peripherals (below).
+- `bench_check.py`: the whole bench in one line per check, before a session uses the board: the
+  FPGA rebuilt if stale and loaded, bringup, every wire, the peripherals, loopback, the I2C
+  pull-ups (their rise time), a timed input on every pio pin from the chip's own pad and from the
+  Pico's GP8-GP15 moved in one store, the Pico's IC_SDA_HOLD.
 - `test_board.py`: bring-up, loopback, listen, bridge and explain on the 1-SM model.
 - `explain.py`: what the learner saw and did with a recording, step by step (the widths
   measured, the leader, each frame's bits and time, the check, the timing, the machine code);
