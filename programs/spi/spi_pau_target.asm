@@ -6,7 +6,8 @@
 ;   driven while CS_N is low.
 ; TX FIFO: answers, byte in bits 15:8; 0xFF when empty. As in a hardware target's shift register,
 ;   a byte's answer is taken when the byte before it ends and waits there, its MSB on MISO, if the
-;   transfer ends first. RX FIFO: received bytes in bits 7:0. A byte cut by CS_N rising is dropped,
+;   transfer ends first; deselected, the PAU is off, so SCK clocking another target on the bus
+;   leaves it alone. RX FIFO: received bytes in bits 7:0. A byte cut by CS_N rising is dropped,
 ;   its answer used up.
 ; Mode 0 through the PAU puts each MISO bit out right after the sampling edge of the bit before it
 ; (2 clocks after channel B delivers the edge, ~4 clocks after SCK rises). SPI hardware sampling
@@ -30,14 +31,17 @@ cut:
     xnor x, x
 idle:
     set pindirs, 0          ; MISO released
-    wait 0 gpio 2           ; selected
-    flush a, b              ; drop any edges seen while CS_N was high
+deselected:
+    flush a, b              ; drop the edges of SCK and MOSI while CS_N is high (they may be
+    jmp gpio 2, deselected  ;   another target's), so none piles up
     set pindirs, 1
-    set pau_ctl, tx|rx      ; clears the RX queue when turning on; a waiting answer stays queued
+    set pau_ctl, tx|rx      ; clears the RX queue when turning on
     jmp x!=y, byte          ; none waited: take one
-    jmp bit
+    jmp send                ; the one that waited, back in the OSR
 byte:
     pull noblock            ; the answer, or X
+send:
+    mov isr, osr            ; a copy, while no bit of its byte is in (the bits shift it out)
     out pins, 8             ; queued: its MSB on MISO at once (CPHA 0)
     set x, 7
 bit:
@@ -49,4 +53,8 @@ bit:
     jmp byte
 held:
     jmp x!=y, cut           ; inside a byte
-    jmp idle                ; before it: its answer waits
+    pau tx_abort            ; before it: the PAU stops (SCK may clock another target) and its
+    set pau_ctl, 0          ;   answer waits in the OSR, from the copy
+    mov osr, isr
+    mov isr, null
+    jmp idle

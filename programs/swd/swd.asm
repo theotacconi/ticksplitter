@@ -57,7 +57,9 @@ ack:
     set pins, 0 @t
     set x, 1
     mov osr, x
-    out pindirs, 1 @t       ; drive SWDIO
+    time + 1.25ns           ; drive SWDIO from the clock edge after its level is placed
+    out pindirs, 1 @t       ;   (never with it: the level comes through its line)
+    time - 1.25ns
     pau crc_reset           ; X is 1 (2 data words)
 word:
     pull block
@@ -109,7 +111,9 @@ rd:
     set pins, 0 @t
     set x, 1
     mov osr, x
-    out pindirs, 1 @t       ; drive SWDIO
+    time + 1.25ns           ; drive SWDIO from the clock edge after its level is placed
+    out pindirs, 1 @t       ;   (never with it: the level comes through its line)
+    time - 1.25ns
 idle:
     mov osr, null
     out pins, 1 @t          ; one idle cycle, SWDIO low
@@ -125,7 +129,9 @@ fail:
     set pins, 0 @t
     set x, 1
     mov osr, x
-    out pindirs, 1 @t       ; drive SWDIO
+    time + 1.25ns           ; drive SWDIO from the clock edge after its level is placed
+    out pindirs, 1 @t       ;   (never with it: the level comes through its line)
+    time - 1.25ns
     jmp y 2, idle
     pull block              ; drop write data
     pull block

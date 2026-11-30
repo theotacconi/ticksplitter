@@ -4,7 +4,7 @@
 
 It is built on the IHP 130 nm CMOS5L process through [Tiny Tapeout](https://tinytapeout.com).
 
-**See it work:** a [5-minute video](https://youtu.be/clk2Zd6cd1s) of the design on an FPGA decoding an infrared remote, measuring a cable's 21 ns delay steady to 0.02 ns, catching two flip-flops inside a Raspberry Pi Pico, finding how far off a UART can be, becoming a USB device that a PC enumerates, and bringing a PC's Ethernet link up through a cut cable and two resistors. Each demo is explained in [board/DEMO.md](board/DEMO.md).
+**See it work:** a [5-minute video](https://youtu.be/clk2Zd6cd1s) of the design on an FPGA (which measures input edges in ticks; its outputs land on its clock) decoding an infrared remote, measuring a cable's 21 ns delay steady to 0.02 ns, catching two flip-flops inside a Raspberry Pi Pico, finding how far off a UART can be, becoming a USB device that a PC enumerates, and bringing a PC's Ethernet link up through a cut cable and two resistors. Each demo is explained in [board/DEMO.md](board/DEMO.md).
 
 > [!NOTE]
 > **How this was made.** The idea and the first, hand-drawn design are human; the chip then took shape over many design discussions with AI models, and AI agents wrote all of the code. Humans set the direction and decided what to change. Nothing is trusted because an AI wrote it: every part is checked by an independent judge (a runnable specification, reference devices written from the protocol standards, third-party decoders, formal proofs, gate-level simulation and an FPGA on the bench). [WRITEUP.md](WRITEUP.md) tells how.
@@ -91,7 +91,7 @@ On the Tiny Tapeout demo board, its RP2350 (or any SPI master) loads the program
 
 ## What it runs
 
-24 protocols and a logic analyzer, each running on the chip's one state machine and tested on its pins against a reference device written from the protocol's specification: CAN, LIN, I2C, SPI, UART, USB low speed (a device a PC enumerates), USB Power Delivery, 10BASE-T Ethernet (transmit and receive; a PC's port brings the link up), HDLC, Modbus, DALI, JTAG, SWD, 1-Wire, PS/2, I2S, WS2812B, NEC infrared, SENT, ISO 7816 smart cards, MIL-STD-1553B, SD cards, an MFM disk controller and a quadrature encoder. They are in [programs/](programs/README.md); a few of the tests also loop two programs into each other on a two-SM build.
+24 protocols and a logic analyzer, each running on the chip's one state machine and tested on its pins against a reference device written from the protocol's specification: CAN, LIN, I2C, SPI, UART, USB low speed (a device a PC enumerates; host software answers its requests), USB Power Delivery (its BMC line: messages received, 4b5b data sent), 10BASE-T Ethernet (frames sent and received at 50 MHz in simulation; on the FPGA, a PC's port brings the link up on its link pulses), HDLC, Modbus, DALI, JTAG, SWD, 1-Wire, PS/2, I2S, WS2812B, NEC infrared, SENT, ISO 7816 smart cards, MIL-STD-1553B, SD cards, an MFM disk controller and a quadrature encoder. They are in [programs/](programs/README.md); a few of the tests also loop two programs into each other on a two-SM build.
 
 It also goes the other way. Give [sim/learn/learn.py](sim/learn/learn.py) a recording of a line it has never seen, and it finds the line's settings (bit time, line code, CRC polynomial, clock pin, pulse widths) and writes a receiver for it.
 
@@ -102,7 +102,7 @@ It also goes the other way. Give [sim/learn/learn.py](sim/learn/learn.py) a reco
 | Process | IHP 130 nm CMOS5L, Tiny Tapeout, 8 x 4 tiles (1.72 x 0.71 mm) |
 | State machine | 1, with its own program memory (256 instructions) and FIFO memory |
 | Time | ticks of 1/256 clock; 2 timed outputs and 2 timed inputs on any pin, and a reference line |
-| Pins | 14: 8 bidirectional, 6 with separate input and output |
+| Pins | 14: 8 bidirectional, 5 with separate input and output, 1 output only |
 | Host interface | SPI, plus an interrupt line |
 | Clock | 50 MHz, signed off in every corner, down to 1.08 V and 125 °C |
 | Size | 46k standard cells and 2 SRAMs, about 15 mW |
@@ -123,7 +123,7 @@ The documents written for people are this page, [ARCHITECTURE.md](ARCHITECTURE.m
 The model, the assembler and the programs run in plain Python. The program tests also need `sigrok-cli` (a package on Fedora and Ubuntu): its protocol decoders read the pins as an independent judge.
 
 ```
-python3 -m pytest -q test/model                 # instruction set, assembler, chip model
+python3 -m unittest discover -s test/model      # instruction set, assembler, chip model
 python3 programs/report.py                      # every program against its reference device
 ```
 

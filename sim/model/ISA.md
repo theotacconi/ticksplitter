@@ -393,7 +393,8 @@ writes at instant `T` through the SM's 4-entry FIFO **timed-write queue**.
     rising clock edge strictly after the preceding entry's clock.
 - **Same-clock writes**: all consecutive queue head entries whose instant falls in the upcoming
   clock `[now + 256, now + 512)` pop together in FIFO order. Writes to different pins (or `PINS`
-  and `PINDIRS`) at the same instant `T` take effect together at `T`. Two writes to the same pin at
+  and `PINDIRS`) at the same instant `T` pop together, each taking effect as above (a timed
+  output's level at `T`, a `PINDIRS` write at the first clock edge at or after it). Two writes to the same pin at
   the exact same instant `T` coalesce with the later write winning. Two writes to the same timed
   output at different instants within the same clock cannot both fire in that clock: the second
   remains at the head, sets `late`, and applies at the next rising clock edge.
@@ -762,7 +763,8 @@ RX: PUSH -> front (4) -> SRAM ring -> OUT register -> host
 
 - **Chip resources**: per SM two timed input channels (A and B) and 2 timed outputs, plus 1
   reference line for the chip. The number of SMs is a build parameter (`HOST.md` `ID`): the Tiny
-  Tapeout chip has 1 (its area), the FPGA build 2.
+  Tapeout chip has 1 (its area), and so has the FPGA build, the same top; the model and the RTL
+  core take 1, 2 or 4.
 - **Peer**: SM `i` and SM `i XOR 1` are peers when both exist (0 and 1). Peer IRQ flags are the
   peer's own flags; an SM without a peer reads them as 0 and its writes to them are lost. Peers act
   in parallel: an SM reads its peer's flags as at the start of the clock, and its writes

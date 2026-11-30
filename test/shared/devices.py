@@ -670,7 +670,7 @@ class UsbRx(Device):
     times and be followed by J. `packets` gets dicts sync, pid, data (payload + CRC bytes), crc_ok;
     `skew` is the worst distance of an in-packet edge from a bit boundary."""
 
-    def __init__(self, dm: int, dp: int, bit: int) -> None:
+    def __init__(self, dm: int, dp: int, bit: float) -> None:
         super().__init__()
         self.dm, self.dp, self.bit = dm, dp, bit
         self.packets: list[dict] = []
@@ -692,8 +692,8 @@ class UsbRx(Device):
             if s != self._prev:
                 off = rel % self.bit
                 self.skew = max(self.skew, min(off, self.bit - off))
-            if rel % self.bit == self.bit // 2:
-                self._states.append(s)
+            if rel >= math.floor((len(self._states) + 0.5) * self.bit):    # a bit's middle (bit
+                self._states.append(s)                                      # may be fractional)
                 if s == "1":
                     self.error(t, "SE1 on the line")
                 if self._states[-3:] == [SE0, SE0, J]:
@@ -1321,12 +1321,18 @@ class SwdTarget(Device):
     target changes SWDIO one clock after a rising edge), sampled on rising edges for writes, then
     turnaround. Zeros between requests are idle cycles. `regs` maps (APnDP, A[3:2]) to values:
     a plain register file, the link layer only (what the registers mean, such as posted AP reads
-    or DP RESEND at 0x8, is the host's); `log` lists (read / write, APnDP, addr, value). Checks
-    request parity, start / stop / park, write parity."""
+    or DP RESEND at 0x8, is the host's); `log` lists (read / write, APnDP, addr, value). `acks`
+    gives the ACK of the first transactions in turn (OK = 0b001, WAIT = 0b010, FAULT = 0b100;
+    OK after them): after WAIT or FAULT a turnaround and no data phase (`log`: "wait" or
+    "fault", value None). Checks request parity, start / stop / park, write parity."""
 
-    def __init__(self, clk: int, dio: int, regs: dict | None = None) -> None:
+    OK, WAIT, FAULT = 0b001, 0b010, 0b100
+
+    def __init__(self, clk: int, dio: int, regs: dict | None = None, acks=()) -> None:
         super().__init__()
         self.clk, self.dio = clk, dio
+        self.acks = list(acks)
+        self._ack = self.OK
         self.regs = dict(regs or {})
         self.log: list[tuple] = []
         self._prev_clk = 0
@@ -1352,8 +1358,15 @@ class SwdTarget(Device):
                 if (q[0], q[6], q[7]) != (1, 0, 1) or sum(q[1:5]) % 2 != q[5]:
                     self.error(t, f"bad request {q}")
                 self._ap, self._rnw, self._addr = q[1], q[2], q[3] << 2 | q[4] << 3
-        elif r <= 11:                     # turnaround, then ACK OK = 1, 0, 0 (LSB first)
-            self.drive = {self.dio: [1, 0, 0][r - 9]}
+        elif r <= 11:                     # turnaround, then the ACK, LSB first (OK: 1, 0, 0)
+            if r == 9:
+                self._ack = self.acks.pop(0) if self.acks else self.OK
+            self.drive = {self.dio: self._ack >> (r - 9) & 1}
+        elif self._ack != self.OK:        # WAIT / FAULT: release at 12, turnaround 13, no data
+            self.drive = {}
+            if r == 13:
+                self.log.append(("wait" if self._ack == self.WAIT else "fault", self._ap, self._addr, None))
+                self._end()
         elif self._rnw:                   # read: data after 12..43, parity after 44, release at 45
             if r == 12:
                 v = self.regs.get((self._ap, self._addr), 0)

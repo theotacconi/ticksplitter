@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "sim" / "model"), str(HERE.parent / "test" / "shared")]
 from asm import assemble          # noqa: E402
 from bench import Bench           # noqa: E402
+from chip import Chip             # noqa: E402
 
 
 class Counted(unittest.TextTestResult):
@@ -48,10 +49,14 @@ for path in sorted(HERE.glob("*/test_*.py")):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     sms.clear()
+    Chip.hazards.clear()
     result = unittest.TextTestRunner(stream=io.StringIO(), resultclass=Counted).run(
         unittest.defaultTestLoader.loadTestsFromModule(module))
     passed = result.testsRun - len(result.failures) - len(result.errors)
     failed |= passed != result.testsRun
+    if +Chip.hazards:                       # where the placers differ from the model (sim/model/chip.py)
+        print(f"{path}: placer hazards {dict(+Chip.hazards)}", file=sys.stderr)
+        failed = True
     source = path.read_text()
     programs = ", ".join(f"`{p.name}` ({len(assemble(p.read_text()))})" for p in sorted(path.parent.glob("*.asm"))
                          if p.name in source or p.stem in source)
@@ -78,7 +83,11 @@ chip has one: a row marked **2** needs a build with two (the model, the RTL and 
 
 "On the tick grid" means the model puts the edge on the exact tick the program computed, with
 no rounding and no drift from bit to bit: it checks the program's arithmetic. On silicon each
-tick has the delay lines' error on top, a tap or two (`WRITEUP.md`, Limits).
+tick has the delay lines' error on top, a tap or two (`WRITEUP.md`, Limits). The placers have
+three patterns where silicon would differ from the model: placed edges on one pin in consecutive
+clocks, an untimed change the clock after a placed edge, and a direction turned on with a level
+change (`sim/model/chip.py`, `hazards`). The model counts them in every test, and this report
+fails unless there are none.
 
 | Protocol | Programs | SMs | Tests passed | What the tests check |
 |---|---|---|---|---|

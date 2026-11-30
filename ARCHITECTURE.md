@@ -648,7 +648,7 @@ them, in taps of 46 to 109 ps counted in 78 ps ticks, from ordinary standard cel
    [src/tick.sdc](src/tick.sdc) (`set_disable_timing` on the reference line's first tap,
    `set_false_path` on async latch inputs and delayed outputs) keep the chains untouched while
    the rest of the chip closes timing at 50 MHz across every corner (down to 1.08 V and 125 C,
-   0.95 ns of setup slack).
+   0.91 ns of setup slack).
 
 One physical detail matters on the board ([docs/info.md](docs/info.md),
 [KNOWLEDGE.md](KNOWLEDGE.md)): because a timed input watches the pad before the synchronizer,

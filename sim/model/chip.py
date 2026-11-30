@@ -9,6 +9,7 @@ calibration and raw mode), timed outputs, and the host SPI interface.
 
 from __future__ import annotations
 
+import collections
 import math
 from typing import Sequence
 
@@ -119,11 +120,26 @@ def header(op: int, sm: int = 0, addr: int = 0) -> int:
 class Chip:
     """Ticksplitter chip: SMs, shared pins, timed I/O, reference line, host registers."""
 
+    # What the placers do not do as the model does, counted over every chip (WRITEUP.md, Limits);
+    # programs/report.py requires none of them:
+    #   "back to back": placed edges (1..255 ticks into a clock) on one pin in two consecutive
+    #       clocks: the select changes between two non-zero values while the line still holds
+    #       the level before last, and the mux can glitch;
+    #   "held": a change on the clock, untimed, the clock after a placed edge on that pin: the
+    #       select is held for that clock (src/ticksplitter.v), so the change lands up to a
+    #       clock late;
+    #   "enable": a timed pin's direction turns on as its level changes on the clock: the enable
+    #       is on the clock, the level comes through the line, so the old level shows for the
+    #       line's delay (open drain: only when the level rises, a release).
+    hazards: collections.Counter = collections.Counter()
+
     def __init__(self, n_sm: int = 2, fifo_depth: int = 4, spi_word_clocks: int = 96,
                  pads: tuple[int, int, int] = TT_PADS, tap: float = TAP_TYP) -> None:
         """spi_word_clocks: clocks a 16-bit SPI word takes (SCLK = clk / 6: 96). pads: masks of
         the pins with an output pad, an input pad, and both on one bidirectional line. tap: tap
         delay of the ideal delay lines in ticks."""
+        self._placed_last: set[int] = set()     # pins with a placed edge last clock
+        self._levels_last = (0, 0)               # (latch value ^ PIN_INV, direction) last clock
         assert n_sm in (1, 2, 4), "1, 2 or 4 SMs (CTRL has 4 bits per field)"
         self.bus = PinBus()
         self.sms = [StateMachine(bus=self.bus, index=i, fifo_depth=fifo_depth, buffer=True)
@@ -358,6 +374,24 @@ class Chip:
                 self.edges_out.append((t_next, p, val0 >> p & 1, oe0 >> p & 1))
         cur_val, cur_oe = val0, oe0
 
+        placed, on_clock, timed = set(), set(), set()
+        for sm in self.sms:
+            placed |= {p for p, (pd, _) in sm._timed_edges.items() if pd}
+            placed |= {p for p, (pd, _) in sm._pau_edges.items() if pd}
+            on_clock |= {p for p, (pd, _) in sm._timed_edges.items() if not pd}
+            timed |= sm._timed_out_pins()
+        # the level each placer's line carries (latch ^ PIN_INV), changed on this clock
+        level, dirs = out0 ^ self.bus.inv_mask, self.bus.dirs
+        level_was, dirs_was = self._levels_last
+        moved = {p for p in timed if (level ^ level_was) >> p & 1}
+        Chip.hazards["back to back"] += len(placed & self._placed_last)
+        Chip.hazards["held"] += len((self._placed_last - placed - on_clock) & moved)
+        for p in timed & moved:
+            if (dirs & ~dirs_was) >> p & 1 and (not (self.bus.od_mask >> p & 1) or level >> p & 1):
+                Chip.hazards["enable"] += 1
+        self._placed_last = placed
+        out_end = out0
+
         # Intra-clock timed-output edges at exact instants t_next + d (1..255)
         for d in sorted(delays):
             for sm in self.sms:
@@ -380,6 +414,8 @@ class Chip:
                 if ((val_d >> p & 1), (oe_d >> p & 1)) != ((cur_val >> p & 1), (cur_oe >> p & 1)):
                     self.edges_out.append((t_d, p, val_d >> p & 1, oe_d >> p & 1))
             cur_val, cur_oe = val_d, oe_d
+            out_end = out_d
+        self._levels_last = (out_end ^ self.bus.inv_mask, dirs)
 
         for sm in self.sms:
             sm._timed_edges.clear()

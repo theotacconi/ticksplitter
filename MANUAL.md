@@ -24,7 +24,7 @@ Every encoding in the tables below is checked against the assembler by `test/mod
 
 A program runs on a **state machine** (SM): a tiny processor that executes one 16-bit instruction per clock from its own memory of 256 instructions. There is no cache, no bus to share and no interrupt: an instruction takes one clock, or it **stalls** (waits) for a reason you can read in the program, like an empty FIFO or an instant that hasn't come yet.
 
-The chip on Tiny Tapeout has one SM. The model and the FPGA build can have 2 or 4; a few features (peer IRQ flags) only matter then.
+The chip on Tiny Tapeout has one SM, and so has the FPGA build (the same top). The model, and the RTL core with `N_SM` changed in the top, can have 2 or 4; a few features (peer IRQ flags) only matter then.
 
 What a program can see and change:
 

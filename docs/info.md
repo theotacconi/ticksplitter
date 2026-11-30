@@ -19,7 +19,7 @@ Example programs (UART, Modbus RTU, SPI, I2C, USB low speed, USB Power Delivery 
 
 ### SPI host interface
 
-SPI mode 0, MSB first, sampled by the system clock: SCLK high and low phases of at least 3 `clk` cycles (SCLK <= `clk` / 6, 8.3 MHz at 50 MHz). CS_N falls at least 5 `clk` cycles (100 ns at 50 MHz) before the first SCLK edge and stays high at least 2 between transactions.
+SPI mode 0, MSB first, sampled by the system clock: SCLK high and low phases of at least 3 `clk` cycles (SCLK <= `clk` / 6, 8.3 MHz at 50 MHz), and MOSI stable at least 2 `clk` cycles (40 ns) before SCLK rises, which a mode 0 master that changes it as SCLK falls gives. CS_N falls at least 5 `clk` cycles (100 ns at 50 MHz) before the first SCLK edge and stays high at least 2 between transactions.
 
 A transaction is CS_N low, a 16-bit header `{Op[15:13], SM[12:11], 0[10:6], Addr[5:0]}`, any number of 16-bit data words, CS_N high. Addresses increment within a burst. MISO carries the read data during the data words of reads and the SM's STATUS register otherwise (during the header: the STATUS of the previous transaction's SM). The SM field is 0 on this chip.
 
@@ -53,7 +53,7 @@ The instruction set has 16 pin positions; pin k is `uio[k]`, pin 8 + k is `uo_ou
 
 ### Clock
 
-`clk` is 50 MHz (info.yaml), signed off at 20 ns, setup and hold, in every corner, from the slow one (1.08 V, 125 C: 0.98 ns of setup slack) to the fast one. At typical conditions (1.2 V, 25 C) the paths allow about 60 MHz. A tick is 1/256 of the clock period at any clock the delay lines span: the placers' 512 taps span a clock down to about 50 MHz on fast silicon (34 MHz typical), the inputs' 226 taps half a clock down to 38 MHz (25 MHz typical). The example programs give their times for 50 MHz, and the reference line measures the delay lines against the clock actually applied.
+`clk` is 50 MHz (info.yaml), signed off at 20 ns, setup and hold, in every corner, from the slow one (1.08 V, 125 C: 0.91 ns of setup slack) to the fast one. At typical conditions (1.2 V, 25 C) the paths allow about 60 MHz. A tick is 1/256 of the clock period at any clock the delay lines span: the placers' 512 taps span a clock down to about 50 MHz on fast silicon (34 MHz typical), the inputs' 226 taps half a clock down to 38 MHz (25 MHz typical). The example programs give their times for 50 MHz, and the reference line measures the delay lines against the clock actually applied.
 
 In a gate-level simulation of the routed layout with its delays, placed edges land within two taps (37 to 90 ps a tap over the corners) of their instants, after a fixed latency; the placers' gain (`TICK_CFG[15:6]`) can be trimmed per chip. Measured edges read within a few percent of their travel in the line (up to about 0.5 ns), plus about a tap.
 

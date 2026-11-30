@@ -9,9 +9,10 @@ configures and runs the state machines (SMs) and moves data over an SPI slave. I
 - Pins: `ui_in[0]` SCLK, `ui_in[1]` MOSI, `ui_in[2]` CS_N, `uo_out[0]` MISO.
 - Mode 0 (CPOL = 0, CPHA = 0), MSB first, sampled by the system clock: SCLK high and low phases
   of at least 3 `clk` cycles (`SCLK <= clk / 6`, 8.3 MHz at 50 MHz).
-- MOSI is stable at least 1 `clk` cycle (20 ns at 50 MHz) before SCLK rises. A mode 0 master
-  that changes MOSI as SCLK falls gives it half an SCLK period, 3 cycles or more; the chip's
-  timing relies on it (the written word is a 2-cycle path, `src/signoff.sdc`).
+- MOSI is stable at least 2 `clk` cycles (40 ns at 50 MHz) before SCLK rises: each line has its
+  own synchronizer, which may take a change in the clock it came or the next, and the written
+  word is a 2-cycle path (`src/signoff.sdc`). A mode 0 master that changes MOSI as SCLK falls
+  gives it half an SCLK period, 3 cycles or more.
 - CS_N falls at least 5 `clk` cycles (100 ns at 50 MHz) before the first SCLK edge: the slave
   sees the fall 2 or 3 clocks after it (synchronizer) and loads MISO's first bit a clock later,
   then the bit crosses the output pad. Closer, the header's MISO starts with a wrong bit, and an
@@ -139,7 +140,7 @@ Bits outside the fields above read 0.
 ## Pins
 
 The Tiny Tapeout chip implements 1 SM, 2 timed input channels (A and B) plus 1 reference line,
-and 2 timed outputs (edge placers); the FPGA build has 2 SMs (`ISA.md`, Multiple state machines). The 16 pin positions of `ISA.md` map to the Tiny Tapeout
+and 2 timed outputs (edge placers); so does the FPGA build, which is the same top (`ISA.md`, Multiple state machines). The 16 pin positions of `ISA.md` map to the Tiny Tapeout
 pads: pin `k` (0..7) is `uio[k]`, pin `8 + k` is `uo_out[k]` (output) and `ui_in[k]` (input), on
 the pads the host SPI does not use.
 

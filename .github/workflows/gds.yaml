@@ -1,8 +1,8 @@
 # Tiny Tapeout IHP SG13CMOS5L hardening (copied from TinyTapeout/ttihp-verilog-template, branch main, shuttle tag ttihp27a).
 # gds: LibreLane flow (3.1.0.dev4, the action's default for CMOS5L) via tt_tool --harden; precheck: TT KLayout DRC and
 # submission checks on the final GDS; viewer: 3D GDS viewer on GitHub Pages; signoff: scripts/tt_signoff.py
-# on the run logs, red on any DRC/LVS/antenna/cap error, negative hold slack, or slew violation or negative
-# setup slack in the typical or fast corner (the slow corner is reported);
+# on the run logs, red on any DRC/LVS/antenna/cap error, slew violation, or negative setup or hold slack, in
+# any corner (setup at src/signoff.sdc's 20 ns);
 # gl_test: the cocotb tests (test/) on the hardened gate-level netlist.
 name: gds
 

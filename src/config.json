@@ -77,7 +77,7 @@
   "//": "true): every OpenROAD step then runs on one thread. 4: a GitHub runner's cores.",
   "OPENROAD_THREADS": 4,
 
-  "//": "Memories: the SM's IMEM (src/imem_sram.v, 256 words, four pages) and FIFO SRAM",
+  "//": "Memories: the SM's IMEM (src/imem_sram.v, 256 words) and FIFO SRAM",
   "//": "(src/fifo_ram_sram.v), both IHP SRAM RM_IHPSG13_1P_256x16_c2_bm_bist (236.80 x 118.78 um);",
   "//": "views from the PDK (sg13cmos5l_sram is the SG13G2 SRAM library). Along the bottom of the",
   "//": "core, FS: their signal pins (bottom edge) face up, towards the logic, 20 um apart, the IMEM",
@@ -150,6 +150,7 @@
   "//": "(librelane_plugin_ticksplitter_place.py, flow/odb_seed.py) starts each SM's cells in its own half,",
   "//": "and the placement skips its initial one: uncrossed with AREA 0 and AREA 2 on this RTL and",
   "//": "the one before it. AREA 2: 0 overflows on both (AREA 0: 8 on this one).",
+  "//": "On 8x4 with one SM it still starts the delay lines apart, under the TT pins (odb_seed.py).",
   "SYNTH_STRATEGY": "AREA 2",
 
   "//": "SRAM pins: A_DOUT's max capacitance is 0.064 pF and an input's max slew 0.476 ns (typical),",

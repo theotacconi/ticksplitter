@@ -214,9 +214,6 @@ class UsbRxTest(unittest.TestCase):
         self.assertEqual([w >> 8 for w in bench.received[1]][2:-2], p)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 def serve(bench, host, fn, latency, limit):
     """Run usb_dev.asm on SM 0 with usb_function.py as the board's host, `latency` clocks a
@@ -246,7 +243,7 @@ class UsbDeviceTest(unittest.TestCase):
 
     def enumerate(self, latency=2000):
         bench = Bench(n_sm=1, pullups=1 << DM)
-        bench.load(0, (HERE / "usb_dev.asm").read_text(), pau_half=self.BIT * 128, x=self.BIT * 256)
+        bench.load(0, (HERE / "usb_dev.asm").read_text(), pau_half=round(self.BIT * 128), x=2 * round(self.BIT * 128))
         fn, got = UsbFunction(), {}
 
         def linux(h):                       # what Linux sends to a new low-speed device
@@ -265,7 +262,7 @@ class UsbDeviceTest(unittest.TestCase):
             got["echo"] = yield from h.control_in(7, [0xC0, 2, 0, 0, 0, 0, len(msg), 0])
 
         host = bench.add(UsbHost(DM, DP, self.BIT, self.CONNECT, linux))
-        serve(bench, host, fn, latency, 2_000_000)
+        serve(bench, host, fn, latency, round(2_000_000 * self.BIT / 18))
         return bench, host, fn, got
 
     def test_enumeration(self):
@@ -294,7 +291,7 @@ class UsbDeviceTest(unittest.TestCase):
         """A SETUP whose data packet has a wrong CRC16 gets no answer (the host times out and
         sends it again); then the request goes through."""
         bench = Bench(n_sm=1, pullups=1 << DM)
-        bench.load(0, (HERE / "usb_dev.asm").read_text(), pau_half=self.BIT * 128, x=self.BIT * 256)
+        bench.load(0, (HERE / "usb_dev.asm").read_text(), pau_half=round(self.BIT * 128), x=2 * round(self.BIT * 128))
         fn, got = UsbFunction(), {}
         setup = [0x80, 6, 0, 1, 0, 0, 18, 0]
 
@@ -307,8 +304,19 @@ class UsbDeviceTest(unittest.TestCase):
             got["dev"] = yield from h.control_in(0, setup)
 
         host = bench.add(UsbHost(DM, DP, self.BIT, self.CONNECT, script))
-        serve(bench, host, fn, 500, 200_000)
+        serve(bench, host, fn, 500, round(200_000 * self.BIT / 18))
         self.assertEqual(bench.errors(), [])
         self.assertIsNone(got["bad"], "no ACK for a wrong CRC16")
         self.assertEqual(got["dev"], DEVICE)
         self.assertEqual(fn.requests, [(0x80, 6, 0x100, 0, 18)], "the broken SETUP never reached the host")
+
+
+class UsbDevice50MHzTest(UsbDeviceTest):
+    """The same at the chip's 50 MHz: 33.33 clocks a bit, its edges on the tick grid (H = 4267
+    ticks, 78 ppm)."""
+
+    BIT, CONNECT = 50 / 1.5, 2
+
+
+if __name__ == "__main__":
+    unittest.main()

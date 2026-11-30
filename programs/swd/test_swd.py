@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """SWD host (1.6 MHz exact, fractional 31.25 clocks/cycle, timed SWCLK/SWDIO) against a reference
-ADIv5 target: DP / AP reads and writes, ACK, read parity, write parity computed on the chip, no
+ADIv5 target: DP / AP reads and writes, ACK (OK, WAIT and FAULT), read parity, write parity computed on the chip, no
 contention on SWDIO around the turnarounds, every SWCLK half-period exact to a tick (4000 ticks,
 0 ppm) across all transactions with no late writes. sigrok's SWD decoder reads the same requests,
 ACKs and data, with no parity error."""
@@ -61,6 +61,30 @@ class Swd(unittest.TestCase):
                          ["IDCODE", "OK", "0x0bc11477", "W AP4", "OK", "0xcafe1234", "R AP4", "OK",
                           "0xcafe1234", "W CTRL/STAT", "OK", "0x50000000", "R CTRL/STAT", "OK",
                           "0x50000000"], "sigrok")
+
+    def test_wait_and_fault(self):
+        """A write answered WAIT (its data dropped from the TX FIFO, no data phase) then sent
+        again, a read answered FAULT, then reads and writes go on."""
+        bench = Bench()
+        bench.load(0, (HERE / "swd.asm").read_text())
+        target = bench.add(SwdTarget(CLK, DIO, {(0, 0x0): DPIDR},
+                                     acks=[SwdTarget.WAIT, SwdTarget.OK, SwdTarget.FAULT]))
+        bench.send(0, write(1, 0x4, 0x12345678) + write(1, 0x4, 0x12345678) + [request(0, 1, 0x0)]
+                   + [request(1, 1, 0x4)])
+        bench.start(1)
+        bench.run(6000)
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late, "no late timed writes or samples")
+        self.assertEqual(target.log, [("wait", 1, 0x4, None), ("w", 1, 0x4, 0x12345678),
+                                      ("fault", 0, 0x0, None), ("r", 1, 0x4, 0x12345678)])
+        words = bench.received[0]
+        self.assertEqual([w >> 13 for w in words[:3]], [0b010, 0b001, 0b100], "ACKs WAIT, OK, FAULT")
+        self.assertEqual(words[3] >> 13, 0b001)
+        self.assertEqual(words[4] | words[5] << 16, 0x12345678)
+        self.assertEqual(len(words), 7)
+        clk_edges = [t for t, _ in bench.ticks(CLK)]
+        halves = [b - a for a, b in zip(clk_edges, clk_edges[1:])]
+        self.assertEqual(set(halves) - {HALF_TICKS}, set(), "exact 1.6 MHz SWCLK")
 
 
 if __name__ == "__main__":

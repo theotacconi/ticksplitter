@@ -10,8 +10,7 @@ slow included, at the sign-off clock: src/config.json names a SIGNOFF_SDC_FILE
 (src/signoff.sdc, 20 ns: 50 MHz), and its signoff_period is checked in every
 corner. Only a config without one falls back to CLOCK_PERIOD (typical corner,
 1.2 V, 25 C) and reports the slow corner's setup slack with the clock it allows.
-Max slew violations fail in the typical and fast corners; in the slow corner
-(nets detailed routing lengthened, with no repair after it) they are reported.
+Max slew violations fail in every corner, slow included.
 
 The SRAM pins have a buffer each (flow/odb_sram_buf.py): a long net never ends at an
 SRAM pin, whose limits (0.064 pF out, 0.476 ns slew in) the repair underestimates.
@@ -70,11 +69,8 @@ SLOW = "nom_slow_1p08V_125C"
 
 for key in sorted(k for k in metrics if k.startswith("design__max_slew_violation__count__corner:")):
     val = int(metrics[key])
-    if key.endswith(SLOW):
-        note = "info" if val else "ok"
-    else:
-        failed |= val > 0
-        note = "FAIL" if val else "ok"
+    failed |= val > 0
+    note = "FAIL" if val else "ok"
     print(f"  {key:60s} {val:10d}     {note}")
 for kind in ("setup", "hold"):
     for key in sorted(k for k in metrics if k.startswith(f"timing__{kind}__ws__corner:")):

@@ -42,7 +42,7 @@ fact names where it was measured; the commits are in this repository's history.
 - **Peers act in parallel**: flags written to the peer are seen from the next clock.
 - **Edges of conditions** compared what two strobes saw; the first strobe after a reset sees no
   edge (an edge from the reset state cost four condition multiplexers an SM).
-- **IMEM**: 256 words as four pages of 64 (JMP stays in its page, the host switches programs by
+- **IMEM**: 256 words, no pages (JMP's 8-bit target covers it; the host switches programs by
   writing PC). The 256x16 macro is 118.8 um tall vs 64.4 for 64x16: on 6x4 tiles that height,
   not the area, broke routing.
 - **Output pins that clock a device come from one flip-flop.** The PAU bit clock glitched on
@@ -101,8 +101,9 @@ fact names where it was measured; the commits are in this repository's history.
   `set_false_path -through` a latch's D equals `-to` in OpenSTA (no path continues through).
 - Run to run, with the same constraints, the worst slow-corner path moves by about 1 ns
   (ts12/ts13); judge an RTL change by pre-layout STA and the TNS, not one run's worst slack.
-- 10BASE-T RX needed 60 MHz (H = 3); at 50 MHz the Manchester decode at H = 2 broke on an edge
-  a clock late. It was the one protocol outside sign-off.
+- 10BASE-T RX once needed 60 MHz (H = 3 clocks); at 50 MHz the clock-grid Manchester decode at
+  H = 2 broke on an edge a clock late. With tick timestamps it runs at 50 MHz (H = 640 ticks,
+  2.5 clocks: `eth_rx.asm`).
 
 ## Physical design (8x4 tiles, 1.72 x 0.71 mm)
 
@@ -131,6 +132,15 @@ fact names where it was measured; the commits are in this repository's history.
   (G3c below) 549k, 54.8 %, still 0 DRC / LVS / antenna.
 
 ## Verification: what worked
+
+- Independent reviews (fresh Claude and Gemini sessions on a clone, 2026-11-30) found what the
+  suites did not: the open-drain enable, once placed, was a timed output port with no false path
+  (`src/tick.sdc` now covers `uio_oe`); `spi_pau_target.asm` shifted its waiting answer out on
+  another target's SCK (the PAU ignores CS_N: it is off while deselected, the answer kept in
+  the OSR, the edges flushed); the USB device had never run at 50 MHz, because the reference
+  receiver sampled only on integer bit times (`rel % bit == bit // 2`: a fractional bit never
+  matched, and the host waited forever). A test that only passes at the clock a board happens
+  to have is not a test of the chip.
 
 - **The model is the specification** (`sim/model/`), and the RTL matches it clock for clock:
   lockstep through Verilator (ctypes) and through a Python netlist of the Yosys-synthesized RTL;
@@ -313,7 +323,8 @@ What each program had to get right (programs/*/test_*.py hold the details):
   rest spread thin (`scripts/area_by_reg.py`: cell area by the registers it feeds). Everything
   but the SMs is ~303k (five tick lines 122k, calibration 70k with 8 offset multipliers 38.6k,
   FIFOs 44k, placers 46k). No trimming closes -250k with 2 SMs, so the Tiny Tapeout top has one
-  SM (372k with the stub, two SRAMs fewer: 67k more core); the model and the FPGA keep 2.
+  SM (372k with the stub, two SRAMs fewer: 67k more core); the model and the RTL core still take 1,
+  2 or 4 (the FPGA build is the top: 1).
 - The reference line is fed by the clock, so OpenROAD's CTS took every tap for a clock net and
   built 226 trees on it (678 buf_8: the line is then no line, and their wide-rule nets congested
   global routing). `set_sense -stop_propagation` on its input is accepted and ignored by CTS;
@@ -326,6 +337,11 @@ What each program had to get right (programs/*/test_*.py hold the details):
   both macros in the bottom left corner, global routing overflowed in a band beside them.
 - Edge placer: 512 taps (one clock in the fast corner is ~440), coarse every 16 then a 16-tap
   line, explicit mux2_1 trees (IHP's mux2 is an AOI with an internal select inverter: when both
-  inputs agree its output node floats briefly but never flips). Open question for gate-level
-  SDF: a select change moves through intermediate taps (mixed old/new bits) that can sit past
-  one clock of delay, where the line may hold an older level.
+  inputs agree its output node floats briefly but never flips). A select change moves through
+  intermediate taps (mixed old/new bits) that can sit past one clock of delay, where the line
+  may hold an older level: settled 2026-11-30 by keeping programs out of it. The model counts
+  placed edges on one pin in consecutive clocks, an untimed change the clock after a placed one
+  (the held select delays it), and a direction turned on with a level change on the clock
+  (`Chip.hazards`); `programs/report.py` fails on any. SWD had the third (its driver turned on
+  with the first bit's level when that bit fell on a clock edge): it now turns SWDIO on a clock
+  later.
