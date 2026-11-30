@@ -186,6 +186,15 @@ fact names where it was measured; the commits are in this repository's history.
   queue's masks and the deferred writes close it at depth 6 in seconds. Yosys's smt2 backend
   reported a false logic loop through `q_t` until `memory_map; splitnets -driver` ran first.
   `f_allowed` (every mask since the last reset) is needed: a queued write keeps its mask.
+- **Placement guarantee, proved** (`placement.sby`, `placer.sby`): watch one write, any one (a
+  free `f_pick`), and assert at the clock it leaves the queue. Induction needed the queue's own
+  facts as invariants (q_c links, h_late = head forced or past) and one about later writes at the
+  same instant. A property that let `late` excuse anything let a mutant through: leaving in its
+  clock must be exact, leaving later must set late. No solver proves place(a, G) = place(b, G)
+  from a = b under a condition (8 x 14 product, hours): assert the operand instead, and let the
+  products merge. Limit found: an SM stopped 2^23 clocks (168 ms) with a write queued sees it
+  on time again (clocks compare over half the 24-bit wrap); the write leaves 2^24 clocks later.
+  Cut modules (`cutpoint`) need their contract assumed, and proved on their side (sm_pins.vh).
 - **Mismatch at gate level** (`gl_sdf.py --mismatch 0.05 SEED`): each delay-line buffer's arcs
   scaled by 1 + N(0, 5 %) per edge. Residuals stay a tap or two; the input lines' gain against the
   reference (already 0.944 typical, no mismatch) moves by about 1 %, past the test's 6 % bound on
