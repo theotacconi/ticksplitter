@@ -242,6 +242,53 @@ def in_figure() -> None:
           "40 - 14 = 26 ns; in ticks, 206 x 256 / 294 = 179.", p, "readme_in.svg")
 
 
+# ------------------------------------------------------------------------------ reference line
+
+def ref_figure() -> None:
+    """The reference line: fed by the clock, frozen at each rising edge, the falling edge half a
+    clock old has got 147 buffers in, so a clock holds 294."""
+    p: list[str] = []
+    left, right, t0, t1 = 118, 600, -4.0, 24.0
+
+    def x(t: float) -> float:
+        return left + (t - t0) / (t1 - t0) * (right - left)
+
+    cy = 26
+    edges = [(t0, 0), (0, 1), (10, 0), (20, 1)]
+    pts, lv = [(x(t0), 0)], 0
+    for t, v in edges[1:]:
+        pts += [(x(t), lv), (x(t), v)]
+        lv = v
+    pts.append((x(t1), lv))
+    d = " ".join(f"{'M' if i == 0 else 'L'}{f(a)},{f(cy + (0 if v else 14))}" for i, (a, v) in enumerate(pts))
+    p.append(text(left - 12, cy + 11, "CLOCK", BLUE, 11, "end", 700))
+    p.append(f'<path d="{d}" fill="none" stroke="{BLUE}" stroke-width="1.8"/>')
+    for t, s_ in ((0, "rises"), (10, "falls"), (20, "rises")):
+        p.append(text(x(t), cy - 8, f"{t} ns: {s_}", BLUE, 9.5, "middle"))
+    p += bracket(x(10), x(20), cy + 34, "half a clock: 10 ns", YELLOW)
+    p.append(line(x(20), cy + 14, x(20), 136, BLUE, 1.5, "4 3"))
+    p.append(text(x(20) + 8, 100, "the line freezes", BLUE, 10, weight=700))
+    p.append(text(x(20) + 8, 112, "at this rising edge", BLUE, 10, weight=700))
+    ry = 158
+    items = [1, 2, 3, None, 145, 146, 147, 148, 149, None, 225, 226]
+    x0, x1 = 118, 600
+    rp, xs = row(x0, x1, ry, items, 147)
+    p.append(rect(x0 - 8, ry - 22, x1 - x0 + 16, 50, BG, BLUE, rx=5, width=1.8))
+    p += rp
+    p.append(text(x0 - 22, ry + 4, "CLOCK", BLUE, 11, "end", 700))
+    p += arrow(x0 - 18, ry, x0 - 9, ry, BLUE)
+    xk = xs[147] - 10
+    p.append(line(xk, ry + 28, xk, ry + 38, YELLOW, 1.2))
+    p.append(text(xk, ry + 50, "the falling edge got 147 buffers in: half a clock = 147 buffers",
+                  YELLOW, 10.5, "middle", 700))
+    p.append(text(xk, ry + 70, "buffers in a clock = 2 × 147 = 294", GREEN, 12, "middle", 700))
+    p.append(text(xk, ry + 88, "measured again every clock, averaged over 256 clocks", MUTED, 9.5, "middle"))
+    still(256, "The reference line",
+          "A line of buffers fed by the clock. The clock rises at 0 ns and falls at 10 ns; at the next "
+          "rising edge, 20 ns, the line is frozen, and the falling edge, half a clock old, has got "
+          "147 buffers in. Half a clock is 147 buffers, so a clock is 2 x 147 = 294.", p, "readme_ref.svg")
+
+
 # ------------------------------------------------------------------------------ calibration
 
 def cal_figure() -> None:
@@ -284,6 +331,7 @@ if __name__ == "__main__":
     line_figure()
     out_figure()
     in_figure()
+    ref_figure()
     cal_figure()
     for p in sorted(OUT.glob("readme_*.svg")):
         print(f"{p.relative_to(OUT.parent.parent)}  {p.stat().st_size // 1024} KB")

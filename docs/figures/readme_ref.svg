@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 256" width="696" height="256" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
+<title id="t">The reference line</title><desc id="d">A line of buffers fed by the clock. The clock rises at 0 ns and falls at 10 ns; at the next rising edge, 20 ns, the line is frozen, and the falling edge, half a clock old, has got 147 buffers in. Half a clock is 147 buffers, so a clock is 2 x 147 = 294.</desc>
+<rect x="0.5" y="0.5" width="695" height="255" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
+<text x="106" y="37" fill="#38bdf8" font-size="11" text-anchor="end" font-weight="700">CLOCK</text>
+<path d="M118,40 L186.86,40 L186.86,26 L359,26 L359,40 L531.14,40 L531.14,26 L600,26" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
+<text x="186.86" y="18" fill="#38bdf8" font-size="9.5" text-anchor="middle">0 ns: rises</text>
+<text x="359" y="18" fill="#38bdf8" font-size="9.5" text-anchor="middle">10 ns: falls</text>
+<text x="531.14" y="18" fill="#38bdf8" font-size="9.5" text-anchor="middle">20 ns: rises</text>
+<line x1="359" y1="60" x2="531.14" y2="60" stroke="#facc15" stroke-width="1.2"/>
+<line x1="359" y1="60" x2="359" y2="55" stroke="#facc15" stroke-width="1.2"/>
+<line x1="531.14" y1="60" x2="531.14" y2="55" stroke="#facc15" stroke-width="1.2"/>
+<text x="445.07" y="74" fill="#facc15" font-size="10.5" text-anchor="middle" font-weight="700">half a clock: 10 ns</text>
+<line x1="531.14" y1="40" x2="531.14" y2="136" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="539.14" y="100" fill="#38bdf8" font-size="10" text-anchor="start" font-weight="700">the line freezes</text>
+<text x="539.14" y="112" fill="#38bdf8" font-size="10" text-anchor="start" font-weight="700">at this rising edge</text>
+<rect x="110" y="136" width="498" height="50" rx="5" fill="#121316" stroke="#38bdf8" stroke-width="1.8"/>
+<line x1="118" y1="158" x2="600" y2="158" stroke="#334155" stroke-width="1.5"/>
+<line x1="118" y1="158" x2="389.08" y2="158" stroke="#facc15" stroke-width="2"/>
+<polygon points="128.08,148.5 128.08,167.5 148.08,158" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="138.08" y="181" fill="#facc15" font-size="9" text-anchor="middle">1</text>
+<polygon points="168.25,148.5 168.25,167.5 188.25,158" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="178.25" y="181" fill="#facc15" font-size="9" text-anchor="middle">2</text>
+<polygon points="208.42,148.5 208.42,167.5 228.42,158" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="218.42" y="181" fill="#facc15" font-size="9" text-anchor="middle">3</text>
+<rect x="240.5" y="152" width="36.17" height="12" rx="0" fill="#121316"/>
+<text x="258.58" y="162" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<polygon points="288.75,148.5 288.75,167.5 308.75,158" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="298.75" y="181" fill="#facc15" font-size="9" text-anchor="middle">145</text>
+<polygon points="328.92,148.5 328.92,167.5 348.92,158" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="338.92" y="181" fill="#facc15" font-size="9" text-anchor="middle">146</text>
+<polygon points="369.08,148.5 369.08,167.5 389.08,158" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="379.08" y="181" fill="#facc15" font-size="9" text-anchor="middle">147</text>
+<polygon points="409.25,148.5 409.25,167.5 429.25,158" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="419.25" y="181" fill="#64748b" font-size="9" text-anchor="middle">148</text>
+<polygon points="449.42,148.5 449.42,167.5 469.42,158" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="459.42" y="181" fill="#64748b" font-size="9" text-anchor="middle">149</text>
+<rect x="481.5" y="152" width="36.17" height="12" rx="0" fill="#121316"/>
+<text x="499.58" y="162" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<polygon points="529.75,148.5 529.75,167.5 549.75,158" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="539.75" y="181" fill="#64748b" font-size="9" text-anchor="middle">225</text>
+<polygon points="569.92,148.5 569.92,167.5 589.92,158" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="579.92" y="181" fill="#64748b" font-size="9" text-anchor="middle">226</text>
+<text x="96" y="162" fill="#38bdf8" font-size="11" text-anchor="end" font-weight="700">CLOCK</text>
+<line x1="100" y1="158" x2="109" y2="158" stroke="#38bdf8" stroke-width="1.4"/>
+<polygon points="102,154 102,162 109,158" fill="#38bdf8"/>
+<line x1="379.08" y1="186" x2="379.08" y2="196" stroke="#facc15" stroke-width="1.2"/>
+<text x="379.08" y="208" fill="#facc15" font-size="10.5" text-anchor="middle" font-weight="700">the falling edge got 147 buffers in: half a clock = 147 buffers</text>
+<text x="379.08" y="228" fill="#22c55e" font-size="12" text-anchor="middle" font-weight="700">buffers in a clock = 2 × 147 = 294</text>
+<text x="379.08" y="246" fill="#64748b" font-size="9.5" text-anchor="middle">measured again every clock, averaged over 256 clocks</text>
+</svg>
