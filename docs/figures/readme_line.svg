@@ -1,0 +1,1188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 268" width="696" height="268" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
+<title id="t">A delay line</title><desc id="d">An edge runs down a line of buffers that it crosses in one clock, 20 ns; in the middle the figure slows down to show single steps of 78 ps, a 256th of the clock.</desc>
+<rect x="0.5" y="0.5" width="695" height="267" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
+<rect x="60" y="84" width="576" height="22" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<line x1="69" y1="101" x2="69" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="78" y1="101" x2="78" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="87" y1="101" x2="87" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="96" y1="101" x2="96" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="105" y1="101" x2="105" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="114" y1="101" x2="114" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="123" y1="101" x2="123" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="132" y1="101" x2="132" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="141" y1="101" x2="141" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="150" y1="101" x2="150" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="159" y1="101" x2="159" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="168" y1="101" x2="168" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="177" y1="101" x2="177" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="186" y1="101" x2="186" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="195" y1="101" x2="195" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="204" y1="101" x2="204" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="213" y1="101" x2="213" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="222" y1="101" x2="222" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="231" y1="101" x2="231" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="240" y1="101" x2="240" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="249" y1="101" x2="249" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="258" y1="101" x2="258" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="267" y1="101" x2="267" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="276" y1="101" x2="276" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="285" y1="101" x2="285" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="294" y1="101" x2="294" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="303" y1="101" x2="303" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="312" y1="101" x2="312" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="321" y1="101" x2="321" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="330" y1="101" x2="330" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="339" y1="101" x2="339" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="348" y1="101" x2="348" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="357" y1="101" x2="357" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="366" y1="101" x2="366" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="375" y1="101" x2="375" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="384" y1="101" x2="384" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="393" y1="101" x2="393" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="402" y1="101" x2="402" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="411" y1="101" x2="411" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="420" y1="101" x2="420" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="429" y1="101" x2="429" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="438" y1="101" x2="438" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="447" y1="101" x2="447" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="456" y1="101" x2="456" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="465" y1="101" x2="465" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="474" y1="101" x2="474" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="483" y1="101" x2="483" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="492" y1="101" x2="492" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="501" y1="101" x2="501" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="510" y1="101" x2="510" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="519" y1="101" x2="519" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="528" y1="101" x2="528" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="537" y1="101" x2="537" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="546" y1="101" x2="546" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="555" y1="101" x2="555" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="564" y1="101" x2="564" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="573" y1="101" x2="573" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="582" y1="101" x2="582" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="591" y1="101" x2="591" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="600" y1="101" x2="600" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="609" y1="101" x2="609" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="618" y1="101" x2="618" y2="106" stroke="#334155" stroke-width="1.0"/>
+<line x1="627" y1="101" x2="627" y2="106" stroke="#334155" stroke-width="1.0"/>
+<text x="52" y="99" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">IN</text>
+<line x1="60" y1="76" x2="636" y2="76" stroke="#38bdf8" stroke-width="1.2"/>
+<line x1="60" y1="76" x2="60" y2="81" stroke="#38bdf8" stroke-width="1.2"/>
+<line x1="636" y1="76" x2="636" y2="81" stroke="#38bdf8" stroke-width="1.2"/>
+<text x="348" y="70" fill="#38bdf8" font-size="10.5" text-anchor="middle" font-weight="700">the whole line: one clock, 20 ns = 256 ticks</text>
+<line x1="78" y1="186" x2="614" y2="186" stroke="#334155" stroke-width="1.5"/>
+<line x1="284" y1="220" x2="348" y2="220" stroke="#facc15" stroke-width="1.2"/>
+<line x1="284" y1="220" x2="284" y2="215" stroke="#facc15" stroke-width="1.2"/>
+<line x1="348" y1="220" x2="348" y2="215" stroke="#facc15" stroke-width="1.2"/>
+<text x="316" y="234" fill="#facc15" font-size="10.5" text-anchor="middle" font-weight="700">1 tick = 20 ns / 256 = 78 ps</text>
+<g opacity="0"><animate attributeName="opacity" values="1;0" keyTimes="0;0.00575" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  0.00 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.00575;0.01149" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="8" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="69" y1="81" x2="69" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  0.31 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.01149;0.01724" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="17" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="78" y1="81" x2="78" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  0.62 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.01724;0.02299" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="26" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="87" y1="81" x2="87" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  0.94 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.02299;0.02874" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="35" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="96" y1="81" x2="96" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  1.25 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.02874;0.03448" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="44" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="105" y1="81" x2="105" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  1.56 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.03448;0.04023" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="53" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="114" y1="81" x2="114" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  1.88 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.04023;0.04598" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="62" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="123" y1="81" x2="123" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  2.19 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.04598;0.05172" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="71" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="132" y1="81" x2="132" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  2.50 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.05172;0.05747" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="80" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="141" y1="81" x2="141" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  2.81 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.05747;0.06322" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="89" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="150" y1="81" x2="150" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  3.12 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.06322;0.06897" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="98" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="159" y1="81" x2="159" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  3.44 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.06897;0.07471" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="107" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="168" y1="81" x2="168" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  3.75 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.07471;0.08046" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="116" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="177" y1="81" x2="177" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  4.06 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.08046;0.08621" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="125" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="186" y1="81" x2="186" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  4.38 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.08621;0.09195" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="134" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="195" y1="81" x2="195" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  4.69 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.09195;0.09770" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="143" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="204" y1="81" x2="204" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  5.00 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.09770;0.10345" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="152" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="213" y1="81" x2="213" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  5.31 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.10345;0.10920" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="161" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="222" y1="81" x2="222" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  5.62 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.10920;0.11494" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="170" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="231" y1="81" x2="231" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  5.94 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.11494;0.12069" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="179" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="240" y1="81" x2="240" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  6.25 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.12069;0.12644" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="188" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="249" y1="81" x2="249" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  6.56 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.12644;0.13218" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="197" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="258" y1="81" x2="258" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  6.88 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.13218;0.13793" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="206" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="267" y1="81" x2="267" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  7.19 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.13793;0.14368" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="215" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="276" y1="81" x2="276" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  7.50 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.14368;0.14943" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="224" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="285" y1="81" x2="285" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  7.81 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.14943;0.15517" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="233" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="294" y1="81" x2="294" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  8.12 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.15517;0.16092" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="242" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="303" y1="81" x2="303" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  8.44 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.16092;0.16667" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="251" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="312" y1="81" x2="312" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  8.75 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.16667;0.17241" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="260" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="321" y1="81" x2="321" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  9.06 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.17241;0.17816" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="269" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="330" y1="81" x2="330" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  9.38 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.17816;0.18391" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="278" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="339" y1="81" x2="339" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  9.69 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.18391;0.24138" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">Slowed down: the edge moves one step at a time.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.</text>
+<rect x="61" y="85" width="278" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="339" y1="81" x2="339" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  9.69 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.24138;0.29885" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">Slowed down: the edge moves one step at a time.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.</text>
+<rect x="61" y="85" width="280.25" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="341.25" y1="81" x2="341.25" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  9.77 ns</text>
+</g>
+<g opacity="1"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.29885;0.35632" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">Slowed down: the edge moves one step at a time.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.</text>
+<rect x="61" y="85" width="282.5" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="343.5" y1="81" x2="343.5" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  9.84 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.35632;0.41379" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">Slowed down: the edge moves one step at a time.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.</text>
+<rect x="61" y="85" width="284.75" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="345.75" y1="81" x2="345.75" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t =  9.92 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.41379;0.47126" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">Slowed down: the edge moves one step at a time.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.</text>
+<rect x="61" y="85" width="287" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="348" y1="81" x2="348" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 10.00 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.47126;0.52874" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">Slowed down: the edge moves one step at a time.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.</text>
+<rect x="61" y="85" width="289.25" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="350.25" y1="81" x2="350.25" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 10.08 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.52874;0.58621" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">Slowed down: the edge moves one step at a time.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.</text>
+<rect x="61" y="85" width="291.5" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="352.5" y1="81" x2="352.5" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 10.16 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.58621;0.64368" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">Slowed down: the edge moves one step at a time.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.</text>
+<rect x="61" y="85" width="293.75" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="354.75" y1="81" x2="354.75" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#121316" fill-opacity="1" stroke="#64748b" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 10.23 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.64368;0.70115" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">Slowed down: the edge moves one step at a time.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">Each step is a tick, a 256th of the clock: 78 ps instead of 20 ns.</text>
+<rect x="61" y="85" width="296" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="357" y1="81" x2="357" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 10.31 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.70115;0.70690" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="296" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="357" y1="81" x2="357" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 10.31 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.70690;0.71264" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="305" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="366" y1="81" x2="366" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 10.62 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.71264;0.71839" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="314" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="375" y1="81" x2="375" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 10.94 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.71839;0.72414" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="323" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="384" y1="81" x2="384" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 11.25 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.72414;0.72989" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="332" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="393" y1="81" x2="393" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 11.56 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.72989;0.73563" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="341" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="402" y1="81" x2="402" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 11.88 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.73563;0.74138" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="350" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="411" y1="81" x2="411" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 12.19 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.74138;0.74713" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="359" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="420" y1="81" x2="420" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 12.50 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.74713;0.75287" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="368" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="429" y1="81" x2="429" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 12.81 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.75287;0.75862" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="377" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="438" y1="81" x2="438" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 13.12 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.75862;0.76437" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="386" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="447" y1="81" x2="447" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 13.44 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.76437;0.77011" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="395" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="456" y1="81" x2="456" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 13.75 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.77011;0.77586" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="404" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="465" y1="81" x2="465" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 14.06 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.77586;0.78161" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="413" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="474" y1="81" x2="474" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 14.38 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.78161;0.78736" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="422" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="483" y1="81" x2="483" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 14.69 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.78736;0.79310" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="431" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="492" y1="81" x2="492" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 15.00 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.79310;0.79885" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="440" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="501" y1="81" x2="501" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 15.31 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.79885;0.80460" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="449" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="510" y1="81" x2="510" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 15.62 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.80460;0.81034" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="458" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="519" y1="81" x2="519" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 15.94 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.81034;0.81609" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="467" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="528" y1="81" x2="528" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 16.25 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.81609;0.82184" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="476" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="537" y1="81" x2="537" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 16.56 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.82184;0.82759" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="485" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="546" y1="81" x2="546" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 16.88 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.82759;0.83333" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="494" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="555" y1="81" x2="555" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 17.19 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.83333;0.83908" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="503" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="564" y1="81" x2="564" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 17.50 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.83908;0.84483" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="512" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="573" y1="81" x2="573" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 17.81 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.84483;0.85057" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="521" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="582" y1="81" x2="582" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 18.12 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.85057;0.85632" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="530" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="591" y1="81" x2="591" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 18.44 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.85632;0.86207" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="539" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="600" y1="81" x2="600" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 18.75 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.86207;0.86782" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="548" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="609" y1="81" x2="609" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 19.06 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.86782;0.87356" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="557" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="618" y1="81" x2="618" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 19.38 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.87356;0.87931" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="566" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="627" y1="81" x2="627" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 19.69 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.87931;0.88506" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="575" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="636" y1="81" x2="636" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 20.00 ns</text>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1" keyTimes="0;0.88506" calcMode="discrete" dur="10.440s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">An edge runs down a chain of buffers, each a little later than the one before.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The line is as long as one clock: the edge crosses it in 20 ns.</text>
+<rect x="61" y="85" width="575" height="20" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="636" y1="81" x2="636" y2="109" stroke="#facc15" stroke-width="2"/>
+<polygon points="108,168 108,204 140.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="172,168 172,204 204.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="236,168 236,204 268.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="300,168 300,204 332.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="364,168 364,204 396.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="428,168 428,204 460.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="492,168 492,204 524.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<polygon points="556,168 556,204 588.4,186" fill="#facc15" fill-opacity="0.85" stroke="#facc15" stroke-width="1.2"/>
+<text x="636" y="122" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">t = 20.00 ns</text>
+</g>
+<rect x="338" y="80" width="20" height="30" rx="2" fill="none" stroke="#e0e0e0" stroke-width="1.0"/>
+<path d="M339,110 L92,160 M357,110 L604,160" stroke="#64748b" stroke-width="1" stroke-dasharray="3 3" fill="none"/>
+</svg>

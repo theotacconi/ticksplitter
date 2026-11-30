@@ -1,0 +1,493 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 262" width="696" height="262" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
+<title id="t">Placing an output edge</title><desc id="d">The pin must change at 31.25 ns, between two clock edges. A flip-flop launches the change at the clock edge before, 20 ns; it runs down the line, and a selector set to tap 144 (11.25 ns) passes it to the pin, which changes at 31.25 ns.</desc>
+<rect x="0.5" y="0.5" width="695" height="261" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
+<line x1="118" y1="56" x2="118" y2="224" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="118" y="238" fill="#64748b" font-size="9.5" text-anchor="middle">0 ns</text>
+<line x1="238.87" y1="56" x2="238.87" y2="224" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="238.87" y="238" fill="#64748b" font-size="9.5" text-anchor="middle">10 ns</text>
+<line x1="359.74" y1="56" x2="359.74" y2="224" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="359.74" y="238" fill="#64748b" font-size="9.5" text-anchor="middle">20 ns</text>
+<line x1="480.61" y1="56" x2="480.61" y2="224" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="480.61" y="238" fill="#64748b" font-size="9.5" text-anchor="middle">30 ns</text>
+<line x1="601.48" y1="56" x2="601.48" y2="224" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="601.48" y="238" fill="#64748b" font-size="9.5" text-anchor="middle">40 ns</text>
+<text x="106" y="70" fill="#38bdf8" font-size="11" text-anchor="end" font-weight="700">CLOCK</text>
+<text x="106" y="83" fill="#64748b" font-size="9.5" text-anchor="end">50 MHz</text>
+<path d="M118,62 L238.87,62 L238.87,78 L359.74,78 L359.74,62 L480.61,62 L480.61,78 L601.48,78 L601.48,62 L674,62" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
+<text x="106" y="124" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">LINE</text>
+<text x="106" y="137" fill="#64748b" font-size="9.5" text-anchor="end">after the FF</text>
+<rect x="359.74" y="116" width="241.74" height="18" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
+<line x1="367.29" y1="129" x2="367.29" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="374.85" y1="129" x2="374.85" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="382.4" y1="129" x2="382.4" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="389.96" y1="129" x2="389.96" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="397.51" y1="129" x2="397.51" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="405.07" y1="129" x2="405.07" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="412.62" y1="129" x2="412.62" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="420.17" y1="129" x2="420.17" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="427.73" y1="129" x2="427.73" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="435.28" y1="129" x2="435.28" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="442.84" y1="129" x2="442.84" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="450.39" y1="129" x2="450.39" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="457.95" y1="129" x2="457.95" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="465.5" y1="129" x2="465.5" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="473.05" y1="129" x2="473.05" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="480.61" y1="129" x2="480.61" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="488.16" y1="129" x2="488.16" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="495.72" y1="129" x2="495.72" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="503.27" y1="129" x2="503.27" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="510.83" y1="129" x2="510.83" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="518.38" y1="129" x2="518.38" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="525.93" y1="129" x2="525.93" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="533.49" y1="129" x2="533.49" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="541.04" y1="129" x2="541.04" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="548.6" y1="129" x2="548.6" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="556.15" y1="129" x2="556.15" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="563.71" y1="129" x2="563.71" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="571.26" y1="129" x2="571.26" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="578.82" y1="129" x2="578.82" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="586.37" y1="129" x2="586.37" y2="134" stroke="#334155" stroke-width="1.0"/>
+<line x1="593.92" y1="129" x2="593.92" y2="134" stroke="#334155" stroke-width="1.0"/>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#121316" stroke="#a78bfa" stroke-width="1.0"/>
+<text x="330.74" y="129" fill="#a78bfa" font-size="10.5" text-anchor="middle" font-weight="700">FF</text>
+<line x1="347.74" y1="125" x2="359.74" y2="125" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="106" y="204" fill="#22c55e" font-size="11" text-anchor="end" font-weight="700">PIN</text>
+<text x="106" y="217" fill="#64748b" font-size="9.5" text-anchor="end">placed</text>
+<g opacity="0"><animate attributeName="opacity" values="1;0" keyTimes="0;0.20657" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">The program wants the pin high at 31.25 ns, between two clock edges.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">A clocked pin could only change at 20 or at 40 ns.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<path d="M118,212 L118.12,212 L118.12,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L118.12,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.20657;0.41315" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">31.25 ns = clock edge at 20 ns + 11.25 ns, and 11.25 ns = 144 ticks.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">The selector is set to tap 144 of the line.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<path d="M118,212 L118.12,212 L118.12,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L118.12,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.41315;0.42160" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<line x1="359.74" y1="56" x2="359.74" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L359.74,212 L359.74,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L359.74,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.42160;0.43005" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="5.04" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="365.78" y1="113" x2="365.78" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="365.78" y1="56" x2="365.78" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L365.78,212 L365.78,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L365.78,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.43005;0.43850" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="11.09" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="371.83" y1="113" x2="371.83" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="371.83" y1="56" x2="371.83" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L371.83,212 L371.83,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L371.83,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.43850;0.44695" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="17.13" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="377.87" y1="113" x2="377.87" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="377.87" y1="56" x2="377.87" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L377.87,212 L377.87,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L377.87,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.44695;0.45540" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="23.17" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="383.91" y1="113" x2="383.91" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="383.91" y1="56" x2="383.91" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L383.91,212 L383.91,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L383.91,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.45540;0.46385" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="29.22" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="389.96" y1="113" x2="389.96" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="389.96" y1="56" x2="389.96" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L389.96,212 L389.96,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L389.96,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.46385;0.47230" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="35.26" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="396" y1="113" x2="396" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="396" y1="56" x2="396" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L396,212 L396,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L396,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.47230;0.48075" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="41.3" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="402.04" y1="113" x2="402.04" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="402.04" y1="56" x2="402.04" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L402.04,212 L402.04,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L402.04,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.48075;0.48920" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="47.35" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="408.09" y1="113" x2="408.09" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="408.09" y1="56" x2="408.09" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L408.09,212 L408.09,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L408.09,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.48920;0.49765" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="53.39" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="414.13" y1="113" x2="414.13" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="414.13" y1="56" x2="414.13" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L414.13,212 L414.13,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L414.13,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.49765;0.50610" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="59.43" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="420.17" y1="113" x2="420.17" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="420.17" y1="56" x2="420.17" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L420.17,212 L420.17,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L420.17,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.50610;0.51455" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="65.48" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="426.22" y1="113" x2="426.22" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="426.22" y1="56" x2="426.22" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L426.22,212 L426.22,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L426.22,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.51455;0.52300" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="71.52" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="432.26" y1="113" x2="432.26" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="432.26" y1="56" x2="432.26" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L432.26,212 L432.26,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L432.26,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.52300;0.53146" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="77.57" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="438.3" y1="113" x2="438.3" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="438.3" y1="56" x2="438.3" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L438.3,212 L438.3,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L438.3,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.53146;0.53991" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="83.61" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="444.35" y1="113" x2="444.35" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="444.35" y1="56" x2="444.35" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L444.35,212 L444.35,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L444.35,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.53991;0.54836" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="89.65" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="450.39" y1="113" x2="450.39" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="450.39" y1="56" x2="450.39" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L450.39,212 L450.39,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L450.39,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.54836;0.55681" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="95.7" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="456.43" y1="113" x2="456.43" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="456.43" y1="56" x2="456.43" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L456.43,212 L456.43,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L456.43,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.55681;0.56526" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="101.74" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="462.48" y1="113" x2="462.48" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="462.48" y1="56" x2="462.48" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L462.48,212 L462.48,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L462.48,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.56526;0.57371" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="107.78" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="468.52" y1="113" x2="468.52" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="468.52" y1="56" x2="468.52" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L468.52,212 L468.52,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L468.52,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.57371;0.58216" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="113.83" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="474.57" y1="113" x2="474.57" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="474.57" y1="56" x2="474.57" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L474.57,212 L474.57,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L474.57,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.58216;0.60563" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="119.87" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="480.61" y1="113" x2="480.61" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="480.61" y1="56" x2="480.61" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L480.61,212 L480.61,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L480.61,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.60563;0.62911" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="125.91" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="486.65" y1="113" x2="486.65" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="486.65" y1="56" x2="486.65" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L486.65,212 L486.65,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L486.65,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.62911;0.65258" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="131.96" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="492.7" y1="113" x2="492.7" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="492.7" y1="56" x2="492.7" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L492.7,212 L492.7,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L492.7,212" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.65258;0.67606" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="138" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="498.74" y1="113" x2="498.74" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="498.74" y1="56" x2="498.74" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L495.72,212 L495.72,196 L498.74,196 L498.74,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L495.72,212 L495.72,196 L498.74,196" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.67606;0.69953" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">At 20 ns a flip-flop launches the change into the line...</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">...and the selector passes it to the pin when it reaches tap 144.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="144.04" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="504.78" y1="113" x2="504.78" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="504.78" y1="56" x2="504.78" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L495.72,212 L495.72,196 L504.78,196 L504.78,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L495.72,212 L495.72,196 L504.78,196" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+</g>
+<g opacity="1"><animate attributeName="opacity" values="0;1" keyTimes="0;0.69953" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
+<text x="20" y="24" fill="#e0e0e0" font-size="12" text-anchor="start" font-weight="700">The pin changes at 31.25 ns, to a tick.</text>
+<text x="20" y="41" fill="#64748b" font-size="10.5" text-anchor="start">A clocked pin would have waited for the next clock edge.</text>
+<line x1="495.72" y1="56" x2="495.72" y2="218" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
+<text x="490.72" y="226" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
+<rect x="488.72" y="140" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<line x1="495.72" y1="134" x2="495.72" y2="140" stroke="#22c55e" stroke-width="1.5"/>
+<line x1="495.72" y1="152" x2="495.72" y2="194" stroke="#22c55e" stroke-width="1.5"/>
+<text x="507.72" y="150" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
+<rect x="313.74" y="112" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
+<rect x="360.74" y="117" width="147.07" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
+<line x1="507.8" y1="113" x2="507.8" y2="137" stroke="#facc15" stroke-width="2"/>
+<line x1="507.8" y1="56" x2="507.8" y2="218" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M118,212 L495.72,212 L495.72,196 L507.8,196 L507.8,212 L118,212 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
+<path d="M118,212 L495.72,212 L495.72,196 L507.8,196" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+<path d="M118,212 L601.48,212 L601.48,196 L674,196" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="4 3"/>
+<text x="607.48" y="226" fill="#64748b" font-size="9.5" text-anchor="start">clocked pin</text>
+</g>
+
+</svg>
