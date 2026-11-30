@@ -99,6 +99,91 @@ def bracket(x0: float, x1: float, y: float, s: str, color: str) -> list[str]:
             text((x0 + x1) / 2, y + 14, s, color, 10.5, "middle", 700)]
 
 
+# ------------------------------------------------------------------------------ simple figures
+
+def wave_path(xs: list[tuple[float, int]], y: float, h: float, color: str) -> str:
+    """A digital signal through (x, level) corners: level changes are vertical."""
+    pts, lv = [(xs[0][0], xs[0][1])], xs[0][1]
+    for x, v in xs[1:]:
+        pts += [(x, lv), (x, v)]
+        lv = v
+    d = " ".join(f"{'M' if i == 0 else 'L'}{f(a)},{f(y + (0 if v else h))}" for i, (a, v) in enumerate(pts))
+    return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="1.8"/>'
+
+
+def taps_figure() -> None:
+    """A delay line, high level: buffers in a row, a tap after each, the same edge a buffer
+    later at every tap."""
+    p: list[str] = []
+    colors = [YELLOW, BLUE, GREEN, PURPLE]
+    ry, x0, x1 = 40, 110, 520
+    n = 3
+    slot = (x1 - x0) / (n + 1)
+    p.append(text(x0 - 14, ry + 4, "IN", YELLOW, 11, "end", 700))
+    p.append(line(x0 - 8, ry, x1 + 60, ry, DIM, 1.5))
+    taps = [x0 - 2]
+    for k in range(n):
+        bx = x0 + k * slot + slot * 0.35
+        p += buffer(bx, ry, 22, None, TEXT)
+        taps.append(bx + 22 + slot * 0.25)
+    p.append(rect(x1 + 10, ry - 8, 40, 16, BG))
+    p.append(text(x1 + 30, ry + 4, "···", MUTED, 13, "middle", 700))
+    for k, x in enumerate(taps[1:], 1):
+        p.append(f'<circle cx="{f(x)}" cy="{ry}" r="2.5" fill="{colors[k]}"/>')
+        p.append(line(x, ry, x, ry + 26, colors[k], 1.2))
+        p.append(text(x, ry + 40, f"tap {k}", colors[k], 10.5, "middle", 700))
+    # the same edge at each tap, one buffer later each
+    left, right, t_in, d = 110, 640, 160, 70
+    y0, step, h = 96, 34, 16
+    for k in range(n + 1):
+        y = y0 + k * step
+        name = "IN" if k == 0 else f"TAP {k}"
+        p.append(text(left - 14, y + 12, name, colors[k], 11, "end", 700))
+        p.append(line(left, y + h, right, y + h, DIM, 0.6))
+        e = t_in + k * d
+        p.append(wave_path([(left, 0), (e, 1), (right, 1)], y, h, colors[k]))
+        if k:
+            p.append(line(e - d, y - step + h, e - d, y + h, MUTED, 1, "2 3"))
+            p += arrow(e - d + 2, y + h - 4, e - 3, y + h - 4, MUTED, 1)
+    yb = y0 + n * step + h + 22
+    p.append(text((t_in + t_in + n * d) / 2, yb + 2, "each tap: the same edge, one buffer delay later (tens of ps)",
+                  TEXT, 10.5, "middle"))
+    still(int(yb + 14), "A delay line",
+          "An edge enters a row of buffers; every buffer's output is a tap. The same edge appears at "
+          "tap 1, tap 2 and tap 3, each one buffer delay later than the one before.", p, "readme_taps.svg")
+
+
+def ticks_figure() -> None:
+    """Out: a pin changes a set number of ticks after a clock edge. In: an input edge read as a
+    number of ticks before a clock edge."""
+    p: list[str] = []
+    left, right, t0, t1 = 118, 640, -4.0, 46.0
+
+    def x(t: float) -> float:
+        return left + (t - t0) / (t1 - t0) * (right - left)
+
+    cy, oy, iy, h = 30, 92, 168, 16
+    p.append(text(left - 12, cy + 12, "CLOCK", BLUE, 11, "end", 700))
+    p.append(wave_path([(x(t0), 0), (x(0), 1), (x(10), 0), (x(20), 1), (x(30), 0), (x(40), 1), (x(t1), 1)],
+                       cy, h, BLUE))
+    for t in (0, 20, 40):
+        p.append(text(x(t), cy - 8, f"{t} ns", BLUE, 9.5, "middle"))
+        p.append(line(x(t), cy + h, x(t), iy + h + 6, BLUE, 1, "3 3", 0.5))
+    out_t, in_t = 11.25, 26.0
+    p.append(text(left - 12, oy + 12, "OUT", GREEN, 11, "end", 700))
+    p.append(text(left - 12, oy + 25, "you set", MUTED, 9.5, "end"))
+    p.append(wave_path([(x(t0), 0), (x(out_t), 1), (x(t1), 1)], oy, h, GREEN))
+    p += bracket(x(0), x(out_t), oy + h + 10, "144 ticks after the edge", GREEN)
+    p.append(text(left - 12, iy + 12, "IN", YELLOW, 11, "end", 700))
+    p.append(text(left - 12, iy + 25, "you read", MUTED, 9.5, "end"))
+    p.append(wave_path([(x(t0), 0), (x(in_t), 1), (x(t1), 1)], iy, h, YELLOW))
+    p += bracket(x(in_t), x(40), iy + h + 10, "179 ticks before the edge", YELLOW)
+    still(int(iy + h + 40), "Ticks out and in",
+          "Out: a program sets an output to change 144 ticks (11.25 ns) after a rising clock edge. In: "
+          "an input edge at 26 ns is read as 179 ticks (14 ns) before the next rising clock edge.",
+          p, "readme_ticks.svg")
+
+
 # ------------------------------------------------------------------------------ the delay line
 
 def line_figure() -> None:
@@ -328,6 +413,8 @@ def cal_figure() -> None:
 
 
 if __name__ == "__main__":
+    taps_figure()
+    ticks_figure()
     line_figure()
     out_figure()
     in_figure()

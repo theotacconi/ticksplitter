@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 224" width="696" height="224" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
+<title id="t">Ticks out and in</title><desc id="d">Out: a program sets an output to change 144 ticks (11.25 ns) after a rising clock edge. In: an input edge at 26 ns is read as 179 ticks (14 ns) before the next rising clock edge.</desc>
+<rect x="0.5" y="0.5" width="695" height="223" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
+<text x="106" y="42" fill="#38bdf8" font-size="11" text-anchor="end" font-weight="700">CLOCK</text>
+<path d="M118,46 L159.76,46 L159.76,30 L264.16,30 L264.16,46 L368.56,46 L368.56,30 L472.96,30 L472.96,46 L577.36,46 L577.36,30 L640,30 L640,30" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
+<text x="159.76" y="22" fill="#38bdf8" font-size="9.5" text-anchor="middle">0 ns</text>
+<line x1="159.76" y1="46" x2="159.76" y2="190" stroke="#38bdf8" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.5"/>
+<text x="368.56" y="22" fill="#38bdf8" font-size="9.5" text-anchor="middle">20 ns</text>
+<line x1="368.56" y1="46" x2="368.56" y2="190" stroke="#38bdf8" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.5"/>
+<text x="577.36" y="22" fill="#38bdf8" font-size="9.5" text-anchor="middle">40 ns</text>
+<line x1="577.36" y1="46" x2="577.36" y2="190" stroke="#38bdf8" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.5"/>
+<text x="106" y="104" fill="#22c55e" font-size="11" text-anchor="end" font-weight="700">OUT</text>
+<text x="106" y="117" fill="#64748b" font-size="9.5" text-anchor="end">you set</text>
+<path d="M118,108 L277.21,108 L277.21,92 L640,92 L640,92" fill="none" stroke="#22c55e" stroke-width="1.8"/>
+<line x1="159.76" y1="118" x2="277.21" y2="118" stroke="#22c55e" stroke-width="1.2"/>
+<line x1="159.76" y1="118" x2="159.76" y2="113" stroke="#22c55e" stroke-width="1.2"/>
+<line x1="277.21" y1="118" x2="277.21" y2="113" stroke="#22c55e" stroke-width="1.2"/>
+<text x="218.49" y="132" fill="#22c55e" font-size="10.5" text-anchor="middle" font-weight="700">144 ticks after the edge</text>
+<text x="106" y="180" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">IN</text>
+<text x="106" y="193" fill="#64748b" font-size="9.5" text-anchor="end">you read</text>
+<path d="M118,184 L431.2,184 L431.2,168 L640,168 L640,168" fill="none" stroke="#facc15" stroke-width="1.8"/>
+<line x1="431.2" y1="194" x2="577.36" y2="194" stroke="#facc15" stroke-width="1.2"/>
+<line x1="431.2" y1="194" x2="431.2" y2="189" stroke="#facc15" stroke-width="1.2"/>
+<line x1="577.36" y1="194" x2="577.36" y2="189" stroke="#facc15" stroke-width="1.2"/>
+<text x="504.28" y="208" fill="#facc15" font-size="10.5" text-anchor="middle" font-weight="700">179 ticks before the edge</text>
+</svg>
