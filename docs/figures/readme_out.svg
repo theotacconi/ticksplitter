@@ -1,437 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 226" width="696" height="226" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
-<title id="t">Placing an output edge</title><desc id="d">The pin must change at 31.25 ns, between two clock edges. A flip-flop launches the change at the clock edge before, 20 ns; it runs down the line, and a selector set to tap 144 (11.25 ns) passes it to the pin, which changes at 31.25 ns.</desc>
-<rect x="0.5" y="0.5" width="695" height="225" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
-<line x1="118" y1="20" x2="118" y2="188" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
-<text x="118" y="202" fill="#64748b" font-size="9.5" text-anchor="middle">0 ns</text>
-<line x1="238.87" y1="20" x2="238.87" y2="188" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
-<text x="238.87" y="202" fill="#64748b" font-size="9.5" text-anchor="middle">10 ns</text>
-<line x1="359.74" y1="20" x2="359.74" y2="188" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
-<text x="359.74" y="202" fill="#64748b" font-size="9.5" text-anchor="middle">20 ns</text>
-<line x1="480.61" y1="20" x2="480.61" y2="188" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
-<text x="480.61" y="202" fill="#64748b" font-size="9.5" text-anchor="middle">30 ns</text>
-<line x1="601.48" y1="20" x2="601.48" y2="188" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
-<text x="601.48" y="202" fill="#64748b" font-size="9.5" text-anchor="middle">40 ns</text>
-<text x="106" y="34" fill="#38bdf8" font-size="11" text-anchor="end" font-weight="700">CLOCK</text>
-<text x="106" y="47" fill="#64748b" font-size="9.5" text-anchor="end">50 MHz</text>
-<path d="M118,26 L238.87,26 L238.87,42 L359.74,42 L359.74,26 L480.61,26 L480.61,42 L601.48,42 L601.48,26 L674,26" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
-<text x="106" y="88" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">LINE</text>
-<text x="106" y="101" fill="#64748b" font-size="9.5" text-anchor="end">after the FF</text>
-<rect x="359.74" y="80" width="241.74" height="18" rx="3" fill="#121316" stroke="#334155" stroke-width="1.0"/>
-<line x1="367.29" y1="93" x2="367.29" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="374.85" y1="93" x2="374.85" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="382.4" y1="93" x2="382.4" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="389.96" y1="93" x2="389.96" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="397.51" y1="93" x2="397.51" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="405.07" y1="93" x2="405.07" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="412.62" y1="93" x2="412.62" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="420.17" y1="93" x2="420.17" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="427.73" y1="93" x2="427.73" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="435.28" y1="93" x2="435.28" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="442.84" y1="93" x2="442.84" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="450.39" y1="93" x2="450.39" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="457.95" y1="93" x2="457.95" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="465.5" y1="93" x2="465.5" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="473.05" y1="93" x2="473.05" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="480.61" y1="93" x2="480.61" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="488.16" y1="93" x2="488.16" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="495.72" y1="93" x2="495.72" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="503.27" y1="93" x2="503.27" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="510.83" y1="93" x2="510.83" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="518.38" y1="93" x2="518.38" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="525.93" y1="93" x2="525.93" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="533.49" y1="93" x2="533.49" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="541.04" y1="93" x2="541.04" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="548.6" y1="93" x2="548.6" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="556.15" y1="93" x2="556.15" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="563.71" y1="93" x2="563.71" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="571.26" y1="93" x2="571.26" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="578.82" y1="93" x2="578.82" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="586.37" y1="93" x2="586.37" y2="98" stroke="#334155" stroke-width="1.0"/>
-<line x1="593.92" y1="93" x2="593.92" y2="98" stroke="#334155" stroke-width="1.0"/>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#121316" stroke="#a78bfa" stroke-width="1.0"/>
-<text x="330.74" y="93" fill="#a78bfa" font-size="10.5" text-anchor="middle" font-weight="700">FF</text>
-<line x1="347.74" y1="89" x2="359.74" y2="89" stroke="#a78bfa" stroke-width="1.5"/>
-<text x="106" y="168" fill="#22c55e" font-size="11" text-anchor="end" font-weight="700">PIN</text>
-<text x="106" y="181" fill="#64748b" font-size="9.5" text-anchor="end">placed</text>
-<g opacity="0"><animate attributeName="opacity" values="1;0" keyTimes="0;0.20657" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<path d="M118,176 L118.12,176 L118.12,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L118.12,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.20657;0.41315" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<path d="M118,176 L118.12,176 L118.12,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L118.12,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.41315;0.42160" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<line x1="359.74" y1="20" x2="359.74" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L359.74,176 L359.74,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L359.74,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.42160;0.43005" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="5.04" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="365.78" y1="77" x2="365.78" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="365.78" y1="20" x2="365.78" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L365.78,176 L365.78,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L365.78,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.43005;0.43850" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="11.09" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="371.83" y1="77" x2="371.83" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="371.83" y1="20" x2="371.83" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L371.83,176 L371.83,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L371.83,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.43850;0.44695" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="17.13" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="377.87" y1="77" x2="377.87" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="377.87" y1="20" x2="377.87" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L377.87,176 L377.87,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L377.87,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.44695;0.45540" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="23.17" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="383.91" y1="77" x2="383.91" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="383.91" y1="20" x2="383.91" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L383.91,176 L383.91,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L383.91,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.45540;0.46385" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="29.22" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="389.96" y1="77" x2="389.96" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="389.96" y1="20" x2="389.96" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L389.96,176 L389.96,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L389.96,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.46385;0.47230" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="35.26" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="396" y1="77" x2="396" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="396" y1="20" x2="396" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L396,176 L396,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L396,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.47230;0.48075" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="41.3" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="402.04" y1="77" x2="402.04" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="402.04" y1="20" x2="402.04" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L402.04,176 L402.04,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L402.04,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.48075;0.48920" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="47.35" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="408.09" y1="77" x2="408.09" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="408.09" y1="20" x2="408.09" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L408.09,176 L408.09,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L408.09,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.48920;0.49765" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="53.39" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="414.13" y1="77" x2="414.13" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="414.13" y1="20" x2="414.13" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L414.13,176 L414.13,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L414.13,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.49765;0.50610" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="59.43" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="420.17" y1="77" x2="420.17" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="420.17" y1="20" x2="420.17" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L420.17,176 L420.17,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L420.17,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.50610;0.51455" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="65.48" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="426.22" y1="77" x2="426.22" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="426.22" y1="20" x2="426.22" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L426.22,176 L426.22,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L426.22,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.51455;0.52300" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="71.52" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="432.26" y1="77" x2="432.26" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="432.26" y1="20" x2="432.26" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L432.26,176 L432.26,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L432.26,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.52300;0.53146" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="77.57" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="438.3" y1="77" x2="438.3" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="438.3" y1="20" x2="438.3" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L438.3,176 L438.3,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L438.3,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.53146;0.53991" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="83.61" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="444.35" y1="77" x2="444.35" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="444.35" y1="20" x2="444.35" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L444.35,176 L444.35,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L444.35,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.53991;0.54836" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="89.65" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="450.39" y1="77" x2="450.39" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="450.39" y1="20" x2="450.39" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L450.39,176 L450.39,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L450.39,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.54836;0.55681" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="95.7" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="456.43" y1="77" x2="456.43" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="456.43" y1="20" x2="456.43" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L456.43,176 L456.43,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L456.43,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.55681;0.56526" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="101.74" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="462.48" y1="77" x2="462.48" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="462.48" y1="20" x2="462.48" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L462.48,176 L462.48,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L462.48,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.56526;0.57371" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="107.78" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="468.52" y1="77" x2="468.52" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="468.52" y1="20" x2="468.52" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L468.52,176 L468.52,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L468.52,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.57371;0.58216" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="113.83" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="474.57" y1="77" x2="474.57" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="474.57" y1="20" x2="474.57" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L474.57,176 L474.57,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L474.57,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.58216;0.60563" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="119.87" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="480.61" y1="77" x2="480.61" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="480.61" y1="20" x2="480.61" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L480.61,176 L480.61,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L480.61,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.60563;0.62911" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="125.91" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="486.65" y1="77" x2="486.65" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="486.65" y1="20" x2="486.65" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L486.65,176 L486.65,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L486.65,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.62911;0.65258" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="131.96" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="492.7" y1="77" x2="492.7" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="492.7" y1="20" x2="492.7" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L492.7,176 L492.7,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L492.7,176" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.65258;0.67606" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="138" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="498.74" y1="77" x2="498.74" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="498.74" y1="20" x2="498.74" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L495.72,176 L495.72,160 L498.74,160 L498.74,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L495.72,176 L495.72,160 L498.74,160" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="0"><animate attributeName="opacity" values="0;1;0" keyTimes="0;0.67606;0.69953" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="144.04" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="504.78" y1="77" x2="504.78" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="504.78" y1="20" x2="504.78" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L495.72,176 L495.72,160 L504.78,160 L504.78,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L495.72,176 L495.72,160 L504.78,160" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-</g>
-<g opacity="1"><animate attributeName="opacity" values="0;1" keyTimes="0;0.69953" calcMode="discrete" dur="10.650s" repeatCount="indefinite"/>
-<line x1="495.72" y1="20" x2="495.72" y2="182" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7"/>
-<text x="490.72" y="190" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">31.25 ns</text>
-<rect x="488.72" y="104" width="14" height="12" rx="2" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
-<line x1="495.72" y1="98" x2="495.72" y2="104" stroke="#22c55e" stroke-width="1.5"/>
-<line x1="495.72" y1="116" x2="495.72" y2="158" stroke="#22c55e" stroke-width="1.5"/>
-<text x="507.72" y="114" fill="#22c55e" font-size="10" text-anchor="start" font-weight="700">selector: tap 144</text>
-<rect x="313.74" y="76" width="34" height="26" rx="3" fill="#a78bfa" fill-opacity="0.35"/>
-<rect x="360.74" y="81" width="147.07" height="16" rx="2" fill="#facc15" fill-opacity="0.85"/>
-<line x1="507.8" y1="77" x2="507.8" y2="101" stroke="#facc15" stroke-width="2"/>
-<line x1="507.8" y1="20" x2="507.8" y2="182" stroke="#facc15" stroke-width="1" stroke-opacity="0.5"/>
-<path d="M118,176 L495.72,176 L495.72,160 L507.8,160 L507.8,176 L118,176 Z" fill="#22c55e" fill-opacity="0.08" stroke="none"/>
-<path d="M118,176 L495.72,176 L495.72,160 L507.8,160" fill="none" stroke="#22c55e" stroke-width="1.8"/>
-<path d="M118,176 L601.48,176 L601.48,160 L674,160" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="4 3"/>
-<text x="607.48" y="190" fill="#64748b" font-size="9.5" text-anchor="start">clocked pin</text>
-</g>
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 318" width="696" height="318" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
+<title id="t">Placing an output edge</title><desc id="d">The instant 31.25 ns is 400 ticks: clock 1 and 144 ticks. A flip-flop launches the new level at rising edge 1 (20 ns) into a row of buffers; a multiplexer whose select input is 144 connects tap 144 to the pin, which changes at 31.25 ns.</desc>
+<rect x="0.5" y="0.5" width="695" height="317" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
+<text x="348" y="20" fill="#e0e0e0" font-size="11" text-anchor="middle" font-weight="700">instant = 31.25 ns = 400 ticks = 1 × 256 + 144</text>
+<rect x="252" y="32" width="96" height="24" rx="3" fill="#121316" stroke="#a78bfa" stroke-width="1.0"/>
+<text x="300" y="48" fill="#a78bfa" font-size="11" text-anchor="middle" font-weight="700">clock 1</text>
+<rect x="352" y="32" width="96" height="24" rx="3" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
+<text x="400" y="48" fill="#22c55e" font-size="11" text-anchor="middle" font-weight="700">tick 144</text>
+<text x="244" y="69" fill="#a78bfa" font-size="9.5" text-anchor="end">upper bits: which clock edge</text>
+<text x="456" y="69" fill="#22c55e" font-size="9.5" text-anchor="start">lowest 8 bits: which tap</text>
+<line x1="252" y1="44" x2="60" y2="44" stroke="#a78bfa" stroke-width="1.4"/>
+<line x1="60" y1="44" x2="60" y2="117" stroke="#a78bfa" stroke-width="1.4"/>
+<polygon points="56,110 64,110 60,117" fill="#a78bfa"/>
+<text x="60" y="162" fill="#a78bfa" font-size="9.5" text-anchor="middle">launch at</text>
+<text x="60" y="174" fill="#a78bfa" font-size="9.5" text-anchor="middle">rising edge 1</text>
+<text x="60" y="186" fill="#a78bfa" font-size="9.5" text-anchor="middle">(20 ns)</text>
+<rect x="34" y="117" width="52" height="30" rx="3" fill="#121316" stroke="#a78bfa" stroke-width="1.0"/>
+<text x="60" y="136" fill="#a78bfa" font-size="11" text-anchor="middle" font-weight="700">FF</text>
+<line x1="86" y1="132" x2="100" y2="132" stroke="#facc15" stroke-width="2"/>
+<line x1="100" y1="132" x2="600" y2="132" stroke="#334155" stroke-width="1.5"/>
+<line x1="100" y1="132" x2="360" y2="132" stroke="#facc15" stroke-width="2"/>
+<polygon points="112.73,122.5 112.73,141.5 132.73,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="122.73" y="116" fill="#facc15" font-size="9" text-anchor="middle">1</text>
+<polygon points="158.18,122.5 158.18,141.5 178.18,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="168.18" y="116" fill="#facc15" font-size="9" text-anchor="middle">2</text>
+<polygon points="203.64,122.5 203.64,141.5 223.64,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="213.64" y="116" fill="#facc15" font-size="9" text-anchor="middle">3</text>
+<rect x="238.36" y="126" width="41.45" height="12" rx="0" fill="#121316"/>
+<text x="259.09" y="136" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<polygon points="294.55,122.5 294.55,141.5 314.55,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="304.55" y="116" fill="#facc15" font-size="9" text-anchor="middle">143</text>
+<polygon points="340,122.5 340,141.5 360,132" fill="#22c55e" fill-opacity="0.9" stroke="#22c55e" stroke-width="1.2"/>
+<text x="350" y="116" fill="#facc15" font-size="9" text-anchor="middle">144</text>
+<polygon points="385.45,122.5 385.45,141.5 405.45,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="395.45" y="116" fill="#64748b" font-size="9" text-anchor="middle">145</text>
+<rect x="420.18" y="126" width="41.45" height="12" rx="0" fill="#121316"/>
+<text x="440.91" y="136" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<polygon points="476.36,122.5 476.36,141.5 496.36,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="486.36" y="116" fill="#64748b" font-size="9" text-anchor="middle">254</text>
+<polygon points="521.82,122.5 521.82,141.5 541.82,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="531.82" y="116" fill="#64748b" font-size="9" text-anchor="middle">255</text>
+<polygon points="567.27,122.5 567.27,141.5 587.27,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="577.27" y="116" fill="#64748b" font-size="9" text-anchor="middle">256</text>
+<line x1="134.73" y1="132" x2="134.73" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="134.73" cy="132" r="2" fill="#64748b"/>
+<line x1="180.18" y1="132" x2="180.18" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="180.18" cy="132" r="2" fill="#64748b"/>
+<line x1="225.64" y1="132" x2="225.64" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="225.64" cy="132" r="2" fill="#64748b"/>
+<line x1="316.55" y1="132" x2="316.55" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="316.55" cy="132" r="2" fill="#64748b"/>
+<line x1="362" y1="132" x2="362" y2="196" stroke="#22c55e" stroke-width="2"/>
+<circle cx="362" cy="132" r="2" fill="#22c55e"/>
+<line x1="407.45" y1="132" x2="407.45" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="407.45" cy="132" r="2" fill="#64748b"/>
+<line x1="498.36" y1="132" x2="498.36" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="498.36" cy="132" r="2" fill="#64748b"/>
+<line x1="543.82" y1="132" x2="543.82" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="543.82" cy="132" r="2" fill="#64748b"/>
+<line x1="589.27" y1="132" x2="589.27" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="589.27" cy="132" r="2" fill="#64748b"/>
+<text x="265.09" y="186" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<text x="446.91" y="186" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<polygon points="112,196 588,196 410,246 290,246" fill="#121316" stroke="#e0e0e0" stroke-width="1.4"/>
+<line x1="362" y1="196" x2="350" y2="246" stroke="#22c55e" stroke-width="2"/>
+<text x="222" y="230" fill="#e0e0e0" font-size="10.5" text-anchor="end" font-weight="700">MULTIPLEXER</text>
+<text x="222" y="243" fill="#64748b" font-size="9.5" text-anchor="end">256 inputs, 1 output</text>
+<line x1="448" y1="44" x2="664" y2="44" stroke="#22c55e" stroke-width="1.4"/>
+<line x1="664" y1="44" x2="664" y2="221" stroke="#22c55e" stroke-width="1.4"/>
+<line x1="664" y1="221" x2="499" y2="221" stroke="#22c55e" stroke-width="1.4"/>
+<polygon points="506,217 506,225 499,221" fill="#22c55e"/>
+<text x="658" y="215" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">select = 144</text>
+<line x1="350" y1="246" x2="350" y2="272" stroke="#22c55e" stroke-width="1.4"/>
+<polygon points="346,265 354,265 350,272" fill="#22c55e"/>
+<text x="350" y="288" fill="#22c55e" font-size="11" text-anchor="middle" font-weight="700">PIN</text>
+<text x="350" y="304" fill="#22c55e" font-size="10.5" text-anchor="middle">changes at 20 ns + 144 × 78 ps = 31.25 ns</text>
 </svg>

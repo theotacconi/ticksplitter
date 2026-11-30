@@ -253,6 +253,7 @@ def clock_grid() -> None:
         if k == 17:
             fig.poster = len(fig.frames)
         fig.frame(parts, hold)
+    fig.frames, fig.durations, fig.poster = [fig.frames[fig.poster]], [1.0], 0   # a still image
     fig.save("clock_grid.svg")
 
 
