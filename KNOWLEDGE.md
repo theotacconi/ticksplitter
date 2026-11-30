@@ -5,6 +5,18 @@ repeat. It started as a cycle-accurate PIO (tag `openpio-v3` in this history), a
 that time keep its names. Read the relevant section before an architectural, timing or physical choice. Each
 fact names where it was measured; the commits are in this repository's history.
 
+## RTL freeze (tag `rtl-freeze`)
+
+- `src/` changes only to fix a bug, in this order: a failing test or a counterexample first, then
+  the fix, the full regression (Testing in AGENT.md), a gds run. No new hardware feature.
+- `ISA.md` and `HOST.md` change only to clarify their text. An ISA or host-interface change, or a
+  hardware feature, is a proposal for the user, with its cost and benefit, not a commit.
+- Every bug found from the freeze on goes in `docs/bugs.md`: what, the method that found it, the
+  fix. Simulation models (`tick_line.v`) and programs are not the hardware, but their bugs go there
+  too.
+- One state machine on the chip, final: two did not fit 8x4 tiles (Ticksplitter area, below).
+  Concurrency is shown in firmware: one SM serving two protocols by scheduling.
+
 ## Architecture: decisions that held, and why
 
 - **The SM decides when, the PAU decides how a bit looks.** A fast serial protocol is a point
