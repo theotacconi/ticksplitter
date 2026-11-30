@@ -114,8 +114,10 @@ module tick_out #(
         end
     endgenerate
 
+    // d and sel change in the same step at the clock edge (on silicon d comes later, through
+    // the pin's mux): 1 fs, inertial, so the order a simulator takes them in makes no pulse
     assign f[0] = t[{1'b0, sel[8:4], 4'd0}];
-    assign q    = f[sel[3:0]];
+    assign #(1.0e-6) q = f[sel[3:0]];
 
 endmodule
 
