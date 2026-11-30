@@ -214,6 +214,10 @@ start:
     wait event a                    ; the next edge on the line
     jmp event_level, start          ; a rising edge: not a start bit
     time event + y                  ; T = the start bit's middle
+    time + 256ticks                 ; one clock more, for the pin to reach the SM
+    wait until t
+    jmp in_base 0, false_start      ; high again at its middle: a glitch, not a start bit
+    time - 256ticks
 bit:
     time + x                        ; the next bit's middle
     in pins, 1 @t                   ; sample it there
@@ -231,6 +235,9 @@ bit:
 good:
     push noblock
 .wrap
+false_start:
+    flush a
+    jmp start
 ```
 
 - `time event + y` anchors the whole frame to the start bit's edge, to a tick: the samples land at the bit centres even if the sender is 3 % off.

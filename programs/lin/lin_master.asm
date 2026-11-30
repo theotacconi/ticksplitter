@@ -2,11 +2,14 @@
 ; LIN 2.x master (commander). TX = set_base = out_base (0, timed output),
 ; RX = in_base = tick_a (1).
 ; Y = half-bit duration in 16-tick units (U = 4; default: 19200 baud at 50 MHz, Y = 20833,
-; 16 ppm; minimum bit >= 8 clocks, Y >= 64).
+; 16 ppm; minimum bit >= 16 clocks, Y >= 128: LIN goes to 20 kbaud, 2500 clocks a bit).
 ; TX FIFO: header word: [7:0] protected ID (ID and parity, from the host), [11:8] n = response
 ;   bytes (data + checksum), [15] 1: the master sends the response, whose n bytes follow, one a
 ;   word (bits 7:0); 0: a slave sends it and the program receives it.
 ; RX FIFO: the received bytes (bits 15:8). The host computes the checksum (a sum with carry).
+;   A byte that has not started 14 bits after the middle of the stop bit before it (the slave
+;   absent or short) ends the frame with a word 0x0001; the next header follows. A falling edge
+;   is a start bit if no edge follows it within half a bit (a glitch is not).
 ; Every transmitted edge (break, sync, PID, master response) is placed on the tick grid with zero
 ; drift; receiver anchors each byte to its start edge E and tolerates +-2 % slave rate error with
 ; zero or positive response and inter-byte spaces.
@@ -42,7 +45,8 @@ brk:
     mov osr, x
     set pins, 0 @t          ; sync start bit
 sbit:
-    time + y
+    wait until t            ; one bit ahead of the line, not four: the flushes keep up with
+    time + y                ;   the echoes
     time + y
     out pins, 1 @t
     flush a
@@ -55,6 +59,7 @@ sbit:
     mov osr, isr            ; protected ID (header bits 7:0)
     set pins, 0 @t          ; PID start bit
 idbit:
+    wait until t
     time + y
     time + y
     out pins, 1 @t
@@ -70,16 +75,38 @@ idbit:
     time + y                ; middle of PID stop bit (0.5 bit: past RX delay & rise glitch)
     mov isr, null
     jmp rnext
-rbyte:
-    wait event a after t    ; first edge strictly after T (drops own PID / prev stop edges)
-    jmp event_level, rbyte  ; ignore rising edges
-    time event + y          ; E + 0.5 bit (middle of start bit)
+rbyte:                      ; T = middle of the stop bit before (the PID's or a byte's)
+    wait until t
+    flush a                 ; drop own PID / prev stop edges
+rquiet:
+    mov osr, y              ; while waiting Y counts and the OSR holds the half bit
+    set y, 27               ; a start bit within 14 bits, else no (more) response
+rtmo:
+    time + osr
+rwait:
+    wait event a until t
+    jmp timeout, rtick
+    jmp event_level, rwait  ; ignore rising edges (and one past a glitch)
+    mov y, osr
+    time event + y          ; E + 0.5 bit: a start bit if no edge comes before
+    mov osr, null           ; the OSR counts the 8 bits
+    wait event a until t
+    jmp timeout, rbit
+    jmp rquiet              ; a glitch: wait again, from it
+rtick:
+    jmp y--, rtmo
+    mov y, osr
+    set x, 1                ; no response, or a short one: word 0x0001, then the next header
+    mov isr, x
+    push block
+    jmp start
 rbit:
     time + y
     time + y                ; middle of next data bit
     in pins, 1 @t           ; sample bit centre
     flush a                 ; drop data edge so ev_a never overruns
-    jmp !isr_full, rbit     ; 8 bits -> ISR[15:8]
+    out null, 1
+    jmp !osre, rbit         ; 8 bits -> ISR[15:8]
     push block
     time + y
     time + y                ; E + 9.5 bit (middle of stop bit)

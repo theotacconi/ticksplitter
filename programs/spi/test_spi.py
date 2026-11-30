@@ -6,7 +6,9 @@ exact to a tick (0 ppm) with no late writes. SPI target driven by the reference 
 1.78 MHz: random words both ways in multi-word transfers, 0xFF when the host has none, MISO
 released while CS_N is high, a word cut by CS_N dropped, IRQ 0 on RX FIFO overflow, 12-bit words
 by push_thresh alone; random settings inside what the target promises (SCK 0.625-1.78 MHz, CS_N
-timing, word lengths). sigrok's SPI decoder reads the same words both ways."""
+timing, word lengths). sigrok's SPI decoder reads the same words both ways.
+Not covered: CS_N held low across several bytes (the master frames each byte, which a flash or
+register read cannot use), words other than 8 bits."""
 import sys
 import unittest
 from pathlib import Path

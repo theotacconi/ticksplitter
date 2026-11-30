@@ -4,7 +4,8 @@
 ; 1 Mbit/s Manchester II at 50 MHz (.unit 8: 20 ns = 1 clock; half-bit 500 ns, sync 1500 + 1500 ns,
 ; 0 ppm). Every transmitted edge (sync, 16 data bits, odd parity, TXINH) is timed on cursor T
 ; (TX, TXB on timed outputs) with zero drift across back-to-back words; TX parity uses a 1-bit CRC.
-; Receiving uses channel A events on RX to find each sync's midpoint (14 us no-response timeout)
+; Receiving uses channel A events on RX to find each sync's midpoint (14 us no-response timeout;
+; a word not following the one before back to back ends the message)
 ; and arms the PAU's Manchester decoder (INV: 1553's 1 falls mid-bit, baud=1000000) 1.75 us after
 ; it, checking odd parity with the 1-bit CRC.
 ; Promises: RT +-1 % rate (measured +-5 %), +-100 ns zero-crossing jitter, 4..12 us response time,
@@ -98,8 +99,13 @@ more:
     flush a
     time + 1500ns
     jmp bit
+next:
+    time + 7000ns               ; the next word's sync midpoint is due at E + 20 us: wait to
+    time + 7000ns               ;   E + 22.74 us (words come back to back), then stop
+    time + 7000ns
 dword:
-    wait event a
+    wait event a until t
+    jmp timeout, done           ; fewer words than expected (a status word alone, say)
     jmp !event_level, dword     ; rising edge: middle of data sync
 word:
     time event + 1740ns         ; E + 87 clocks -> set pau_ctl at E + 89 (horizon = E + 1.75 us)
@@ -113,7 +119,7 @@ word:
     set pau_ctl, 0
     mov isr, status
     push block
-    jmp y--, dword
+    jmp y--, next
 done:
     mov isr, y
     push block

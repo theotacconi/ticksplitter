@@ -8,7 +8,11 @@ request, checks its CRC, and sends the reply the host queued before the request 
 request's 3.5 characters of silence, with DE around it and every TX and DE edge on the tick grid
 in the model with zero drift; a request for another address gets no reply.
 sigrok's UART decoder reads the same characters on every line, and its Modbus decoder the slave's
-requests and replies, each with a CRC it finds correct."""
+requests and replies, each with a CRC it finds correct.
+Not covered: characters with parity (8E1, the standard's default; these programs take 2 stop
+bits and no parity), dropping a frame with a gap of 1.5 to 3.5 characters inside, the fixed 750
+us / 1.75 ms times above 19200 baud; the slave takes the host's queued reply for each request
+in turn, so the host queues 0 for a request to another address."""
 import sys
 import unittest
 from pathlib import Path

@@ -10,7 +10,7 @@ mostly, how it was checked, with the commands to check it again.*
 | Claim | Where it is checked | Its judge | Check it |
 |---|---|---|---|
 | Edges are placed and measured in ticks of 1/256 of a clock, in standard cells | the delay lines on the hardened netlist with each corner's routed delays, and on four chips with random mismatch: every edge within about a tap of the fit | OpenSTA's delays; the fit uses no knowledge of the design | Through the pins |
-| 24 protocols and a logic analyzer are programs, each on the chip's one state machine | 146 tests, [programs/README.md](programs/README.md) | devices written from the protocols' specifications; sigrok's decoders for 17 | `python3 programs/report.py` |
+| 24 protocols and a logic analyzer are programs, each on the chip's one state machine | 153 tests, [programs/README.md](programs/README.md) | devices written from the protocols' specifications; sigrok's decoders for 17 | `python3 programs/report.py` |
 | The chip is a USB device | a host written from the USB specification enumerates `usb_dev.asm`: descriptors, address, strings, configuration, a vendor round trip; and on the board, a PC | the USB rules; on the board, the PC's own USB stack | `python3 -m unittest programs/usb/test_usb.py` |
 | The RTL is the model | every program test and random programs run with the RTL beside the model, compared every clock; the harnesses are mutation-tested; they reach 93 % of the RTL's lines and 96 % of its branches | the documents the model implements | The RTL against the model |
 | A program cannot touch a pin outside its mask; the FIFOs lose nothing | proved by k-induction for every program and input | SymbiYosys | Formal proofs |
@@ -120,7 +120,7 @@ clear, the side that broke them was fixed.
 
 Each program is tested by reference devices (`test/shared/devices.py`) written from the
 protocols' specifications, not from the emulator: a CAN node, an I2C target and controller, a
-USB host, a Manchester receiver, an ISO 7816 card... (146 tests). For 17 protocols the pins are
+USB host, a Manchester receiver, an ISO 7816 card... (153 tests). For 17 protocols the pins are
 also decoded by sigrok, whose decoders were written by another project and never saw this one;
 the test passes only if sigrok reads the same data. Tests draw from fixed seeds and
 `TICKSPLITTER_SEED` remixes them.
@@ -403,13 +403,15 @@ at 2.5 clocks a half bit, is the one that needs the ticks.
   latch caught mid-edge has half a clock to settle before the encoder's flip-flop, and a wrong
   tap there moves the code by one tap. Gate-level simulation drops the timing checks (the latches'
   setup is broken by design), so this is argued, not simulated.
-- **Three patterns a placer does not follow the model in**, all avoidable by the program: placed
+- **Four patterns a placer does not follow the model in**, all avoidable by the program: placed
   edges on one pin in consecutive clocks (the select changes while the line still holds the
   level before last: its mux can glitch for about its skew, 0.1-0.2 ns), an untimed change the
   clock after a placed edge on that pin (the select is held for that clock, so the change can
-  land up to a clock late), and a pin's direction turned on as its level changes on the clock
-  (the old level shows for the mux's delay). The model counts all three in every program test,
-  and `programs/report.py` fails on any: there are none.
+  land up to a clock late), a pin's direction and level changing together where their two
+  flip-flops race (a timed pin turned on with a new level shows the old one for the mux's delay;
+  an open-drain pin, whose level is its enable, can pulse), and a timed write and a PAU edge on
+  one pin in one clock (one select serves both). The model counts all four in every program
+  test, and `programs/report.py` fails on any: there are none.
 - **Common mode.** The model and the RTL were written by the same agents from the same
   documents, so a misreading of a document could be in both. The judges that do not share it:
   the reference devices written from the protocols' specifications, sigrok's decoders, the

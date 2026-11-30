@@ -114,6 +114,21 @@ class Mil1553(unittest.TestCase):
         self.assertFalse(bench.chip.sms[0].overrun)
         check_tx_ticks(self, bench, send)
 
+    def test_fewer_words_than_expected(self):
+        """The terminal sends a status and 2 data words where the controller expects 4 data
+        words: it ends the message after the third word (2 missing: Y = 1) and takes the next."""
+        data = [0x1111, 0x2222]
+        bench, rt = self.bus(4, data)
+        got = self.message(bench, [command(RT, 1, 3, 2)], 5)
+        self.assertEqual(rt.errors, [])
+        self.assertEqual(got[0:-1:2], [RT << 11, *data])
+        self.assertTrue(all(st & PARITY_OK for st in got[1:-1:2]))
+        self.assertEqual(got[-1], 1, "two words missing (2 - 1)")
+        got = self.message(bench, [command(RT, 1, 3, 2)], 3)
+        self.assertEqual(got[0:-1:2] + got[-1:], [RT << 11, *data, 0xFFFF], "the next message, whole")
+        self.assertFalse(bench.chip.sms[0].late)
+        self.assertFalse(bench.chip.sms[0].overrun)
+
     def test_no_response(self):
         bench, rt = self.bus()
         send = [command(9, 1, 1, 2)]

@@ -126,6 +126,20 @@ class Hdlc(unittest.TestCase):
         self.assertEqual(received(bench.received[1]),
                          [(good + crc_bytes(good), True), (bad + [0x12, 0x34], False)])
 
+    def test_receiver_abort(self):
+        """A frame aborted by seven 1s after three bytes, then a good frame: the receiver marks
+        the first aborted, so the host drops it, and takes the second whole."""
+        cut, good = [0x11, 0x22, 0x33], [0xA5, 0x5A]
+        bits = (idle(20) + flag() + stuffed(cut) + [1] * 7 + idle(10)
+                + flag() + stuffed(good + crc_bytes(good)) + flag() + idle(20))
+        bench = Bench()
+        bench.load(1, (HERE / "hdlc_rx.asm").read_text(), pau_half=BIT * 128)
+        bench.add(EdgeScript(nrzi_ticks(bits)))
+        bench.start(0b10)
+        bench.run(len(bits) * BIT + 100)
+        self.assertFalse(bench.chip.sms[1].overrun)
+        self.assertEqual(received(bench.received[1]), [(cut, "aborted"), (good + crc_bytes(good), True)])
+
     def test_receiver_after_any_idle(self):
         """Frames after an idle line of 7 to 30 bit times, every length a stuffing slot could
         fall on: found on the board, where frames come whenever the host sends them. A
@@ -177,11 +191,11 @@ def crc_bytes(data):
 
 
 def received(words):
-    """RX FIFO words -> [(bytes, FCS ok)]."""
+    """RX FIFO words -> [(bytes, FCS ok)], an aborted frame as (bytes, "aborted")."""
     frames, data = [], []
     for w in words:
         if w & 1:
-            frames.append((data, bool(w & 2)))
+            frames.append((data, "aborted" if w & 4 else bool(w & 2)))
             data = []
         else:
             data.append(w >> 8)

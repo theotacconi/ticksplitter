@@ -1010,11 +1010,14 @@ def can_crc15(bits: list[int]) -> int:
     return crc
 
 
-def can_bits(ident: int, data: list[int], rtr: int = 0) -> list[int]:
-    """Unstuffed bits of a CAN 2.0A data frame from SOF to the end of the data field."""
+def can_bits(ident: int, data: list[int], rtr: int = 0, dlc: int | None = None) -> list[int]:
+    """Unstuffed bits of a CAN 2.0A frame from SOF to the end of the data field: a data frame,
+    or with `rtr` a remote frame (no data field); `dlc` (default len(data)) may be 9 to 15
+    for 8 bytes."""
+    dlc = len(data) if dlc is None else dlc
     bits = [0] + [ident >> i & 1 for i in range(10, -1, -1)] + [rtr, 0, 0]
-    bits += [len(data) >> i & 1 for i in range(3, -1, -1)]
-    return bits + [b >> i & 1 for b in data for i in range(7, -1, -1)]
+    bits += [dlc >> i & 1 for i in range(3, -1, -1)]
+    return bits + [b >> i & 1 for b in ([] if rtr else data) for i in range(7, -1, -1)]
 
 
 def can_stuff(bits: list[int]) -> list[int]:
@@ -1030,10 +1033,10 @@ def can_stuff(bits: list[int]) -> list[int]:
     return out
 
 
-def can_wire(ident: int, data: list[int]) -> list[int]:
+def can_wire(ident: int, data: list[int], rtr: int = 0, dlc: int | None = None) -> list[int]:
     """Bits on the bus as sent: stuffed SOF..CRC, CRC delimiter, ACK slot (recessive), ACK
     delimiter, end of frame."""
-    bits = can_bits(ident, data)
+    bits = can_bits(ident, data, rtr, dlc)
     crc = can_crc15(bits)
     return can_stuff(bits + [crc >> i & 1 for i in range(14, -1, -1)]) + [1, 1, 1] + [1] * 7
 
@@ -1125,7 +1128,7 @@ class CanNode:
             self._bits.append(bus)
             if len(self._bits) == 19:
                 dlc = sum(b << (3 - i) for i, b in enumerate(self._bits[15:19]))
-                self._total = 19 + 8 * min(dlc, 8) + 15
+                self._total = 19 + 8 * (0 if self._bits[12] else min(dlc, 8)) + 15   # RTR: none
             if len(self._bits) == self._total and self._run < 5:
                 self._crc_end(k)
             return
@@ -1143,7 +1146,7 @@ class CanNode:
             ident = sum(x << (10 - i) for i, x in enumerate(b[1:12]))
             if ident >> 4 == 0x7F:
                 self.errors.append(f"t={t}: identifier {ident:#x}: bits 10..4 all recessive")
-            self.frames.append({"id": ident, "data": data, "crc_ok": self._crc_ok})
+            self.frames.append({"id": ident, "data": data, "crc_ok": self._crc_ok} | ({"rtr": 1} if b[12] else {}))
             self._t0, self._idle = None, 0
 
 
@@ -1323,14 +1326,18 @@ class SwdTarget(Device):
     a plain register file, the link layer only (what the registers mean, such as posted AP reads
     or DP RESEND at 0x8, is the host's); `log` lists (read / write, APnDP, addr, value). `acks`
     gives the ACK of the first transactions in turn (OK = 0b001, WAIT = 0b010, FAULT = 0b100;
-    OK after them): after WAIT or FAULT a turnaround and no data phase (`log`: "wait" or
-    "fault", value None). Checks request parity, start / stop / park, write parity."""
+    OK after them): after any other ACK a turnaround and no data phase (`log`: "wait", "fault" or
+    "error", value None). With `reset`, it starts as an SW-DP does after power-up: it ignores the
+    line until a line reset, 50 or more cycles of SWDIO high, then a low (`log`: "reset"); and a
+    bad request locks it out again, unanswered, until the next line reset (`log`: "lockout").
+    Checks request parity, start / stop / park, write parity."""
 
     OK, WAIT, FAULT = 0b001, 0b010, 0b100
 
-    def __init__(self, clk: int, dio: int, regs: dict | None = None, acks=()) -> None:
+    def __init__(self, clk: int, dio: int, regs: dict | None = None, acks=(), reset: bool = False) -> None:
         super().__init__()
         self.clk, self.dio = clk, dio
+        self.locked, self._ones, self._lockout = reset, 0, reset
         self.acks = list(acks)
         self._ack = self.OK
         self.regs = dict(regs or {})
@@ -1347,6 +1354,15 @@ class SwdTarget(Device):
         self._prev_clk = clk
         if not rising:
             return
+        if self.locked:                   # waiting for a line reset
+            if dio:
+                self._ones += 1
+            else:
+                if self._ones >= 50:
+                    self.locked = False
+                    self.log.append(("reset",))
+                self._ones = 0
+            return
         if self._r == 0 and not dio:
             return                        # idle cycle
         self._r += 1
@@ -1356,6 +1372,11 @@ class SwdTarget(Device):
             if r == 8:
                 q = self._req
                 if (q[0], q[6], q[7]) != (1, 0, 1) or sum(q[1:5]) % 2 != q[5]:
+                    if self._lockout:     # an SW-DP's protocol error: silent until a line reset
+                        self.log.append(("lockout",))
+                        self.locked, self._ones = True, 0
+                        self._end()
+                        return
                     self.error(t, f"bad request {q}")
                 self._ap, self._rnw, self._addr = q[1], q[2], q[3] << 2 | q[4] << 3
         elif r <= 11:                     # turnaround, then the ACK, LSB first (OK: 1, 0, 0)
@@ -1365,7 +1386,8 @@ class SwdTarget(Device):
         elif self._ack != self.OK:        # WAIT / FAULT: release at 12, turnaround 13, no data
             self.drive = {}
             if r == 13:
-                self.log.append(("wait" if self._ack == self.WAIT else "fault", self._ap, self._addr, None))
+                kind = {self.WAIT: "wait", self.FAULT: "fault"}.get(self._ack, "error")
+                self.log.append((kind, self._ap, self._addr, None))
                 self._end()
         elif self._rnw:                   # read: data after 12..43, parity after 44, release at 45
             if r == 12:
@@ -1534,6 +1556,9 @@ class LinSlave:
 
     def _byte(self, t: int) -> None:
         s = self._samples
+        if not any(s):                    # a break starting (a frame cut short before it)
+            self._state = "idle"
+            return
         if s[0] != 0 or s[9] != 1:
             self.errors.append(f"t={t}: framing")
         self._bytes.append(sum(b << i for i, b in enumerate(s[1:9])))

@@ -97,6 +97,23 @@ class UartRxTest(unittest.TestCase):
         self.assertFalse(bench.chip.sms[0].overrun, "no channel A overrun")
         return bench, [w >> 8 for w in bench.received[0]]
 
+    def test_glitch_on_idle_line(self):
+        """A 3-clock low pulse on the idle line is no start bit: the next byte comes in whole."""
+        bit = 32.0
+        frame = [0] + [0xA5 >> i & 1 for i in range(8)] + [1]
+        edges = [(round(60 * 256 + i * bit * 256), {3: lv}) for i, lv in enumerate(frame)
+                 if i == 0 or lv != frame[i - 1]]
+        steps = EdgeScript([(0, {3: 1}), (10 * 256, {3: 0}), (13 * 256, {3: 1})] + edges)
+        end = round(60 * 256 + 10 * bit * 256)
+        bench = Bench(pullups=1 << 3)
+        bench.load(0, (HERE / "uart_rx.asm").read_text(), x=round(bit * 128), y=round(bit * 64))
+        bench.add(steps)
+        bench.start(1)
+        bench.run(end // 256 + 80)
+        self.assertEqual([w >> 8 for w in bench.received[0]], [0xA5])
+        self.assertFalse(bench.chip.sms[0].irq_flags[0], "no framing error")
+        self.assertFalse(bench.chip.sms[0].late)
+
     def test_back_to_back(self):
         data = seeded(7).choices(range(256), k=30)
         for bit in (8.0, 32.0):

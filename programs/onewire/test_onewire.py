@@ -2,7 +2,9 @@
 """1-Wire master judged by a reference 1-Wire device: reset and presence, written bytes, read
 bytes (a ROM with its CRC8), slot timing exact to a tick at both 1 MHz and 50 MHz (zero late
 writes). sigrok's 1-Wire decoders read the same reset, presence, commands and bytes with zero
-link-layer warnings."""
+link-layer warnings.
+Not covered: Search ROM over several devices on one wire (the host can drive it bit by bit,
+untested), overdrive speed."""
 import sys
 import unittest
 from pathlib import Path

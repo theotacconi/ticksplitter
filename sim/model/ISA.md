@@ -868,6 +868,11 @@ host can also write `PC`, `X`, `Y`, `ISR`, `OSR`, `COUNTS`, `T_LO` and `T_HI`.
 
 ## Constraints
 
+- **`TICK_PINS` and `OUT_TIMED` change with the SM stopped.** A channel moved to another pin while
+  it runs can make an event of the switch, or lose or misplace one in flight; a placer moved can
+  misplace a queued edge. The model does not model either. Write them with `CTRL.EN = 0` and start
+  the SM 4 clocks or more later: a channel then delivers no event of the change (events are taken
+  only while the SM runs).
 - **IMEM writes require `CTRL.EN = 0`.** The host must clear `CTRL.EN` (with no `STEP` under way)
   before rewriting any IMEM word and may set it again only after the last write. The hardware
   fetches one clock ahead (synchronous IMEM read); rewriting IMEM while running or while stalled

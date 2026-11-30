@@ -4,7 +4,8 @@ nibble, six data nibbles and CRC4 back to back, nominal 3 us tick (50 MHz, 160 n
 unit), +-20 % sensor clock, low times of 4 and 5 ticks; every nibble and CRC4 checked on chip
 (good frames and wrong CRC); random sweep across tick rates (1.6 to 8 us at 50 MHz), +-20 % clock
 tolerance, 4 or 5 tick low times, and +-1/8 tick edge jitter; plus sub-clock edges at 0.5 us/tick
-via EdgeScript. Zero event overruns throughout."""
+via EdgeScript. Zero event overruns throughout.
+Not covered: the pause pulse, the slow serial channel."""
 import sys
 import unittest
 from pathlib import Path

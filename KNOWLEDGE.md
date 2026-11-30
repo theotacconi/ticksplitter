@@ -341,7 +341,11 @@ What each program had to get right (programs/*/test_*.py hold the details):
   intermediate taps (mixed old/new bits) that can sit past one clock of delay, where the line
   may hold an older level: settled 2026-11-30 by keeping programs out of it. The model counts
   placed edges on one pin in consecutive clocks, an untimed change the clock after a placed one
-  (the held select delays it), and a direction turned on with a level change on the clock
-  (`Chip.hazards`); `programs/report.py` fails on any. SWD had the third (its driver turned on
-  with the first bit's level when that bit fell on a clock edge): it now turns SWDIO on a clock
-  later.
+  (the held select delays it), a direction and a level changing together where the two
+  flip-flops race (a timed pin turned on with a level change; an open-drain pin's enable, both
+  ways on an untimed one), and a timed write and a PAU edge on one pin in one clock, whose two
+  delays share one select (`Chip.hazards`); `programs/report.py` fails on any. SWD had the
+  third (its driver turned on with the first bit's level when that bit fell on a clock edge): it
+  now turns SWDIO on a clock later. Open: whether the select of the first placed edge after a
+  long idle can race its launch (a review's point, given low confidence); nothing beyond the STA
+  has checked it.

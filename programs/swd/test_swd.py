@@ -86,6 +86,29 @@ class Swd(unittest.TestCase):
         halves = [b - a for a, b in zip(clk_edges, clk_edges[1:])]
         self.assertEqual(set(halves) - {HALF_TICKS}, set(), "exact 1.6 MHz SWCLK")
 
+    def test_line_reset_first(self):
+        """A target fresh from power-up answers nothing until a line reset: the JTAG-to-SWD
+        switch as raw sequences (50+ 1s, 0xE79E, 50+ 1s, idle), then the DPIDR read; an ACK of
+        0b111 (no target) skips the data phase."""
+        bench = Bench()
+        bench.load(0, (HERE / "swd.asm").read_text())
+        target = bench.add(SwdTarget(CLK, DIO, {(0, 0x0): DPIDR}, acks=[SwdTarget.OK, 0b111], reset=True))
+        ones = [0xFFFF] * 4
+        switch = [(len(ones) * 2 + 2 - 1) << 8] + ones + [0xE79E] + ones + [0x0000]
+        bench.send(0, switch + [request(0, 1, 0x0)] + [request(0, 1, 0x0)] + [request(0, 1, 0x0)])
+        bench.start(1)
+        bench.run(9000)
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late, "no late timed writes or samples")
+        # the first line reset unlocks it inside 0xE79E, which it takes for a bad request; the
+        # second one unlocks it for good
+        self.assertEqual(target.log, [("reset",), ("lockout",), ("reset",), ("r", 0, 0x0, DPIDR),
+                                      ("error", 0, 0x0, None), ("r", 0, 0x0, DPIDR)])
+        words = bench.received[0]
+        self.assertEqual([words[0] >> 13, words[1] | words[2] << 16], [0b001, DPIDR])
+        self.assertEqual([words[4] >> 13, words[5] >> 13], [0b111, 0b001], "0b111: no data phase")
+        self.assertEqual(words[6] | words[7] << 16, DPIDR)
+
 
 if __name__ == "__main__":
     unittest.main()

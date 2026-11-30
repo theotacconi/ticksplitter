@@ -9,7 +9,10 @@ errors, a packet broken by SE1 (an illegal line state) dropped and the next one 
 1.5 Mbit/s from 50 MHz (78 ppm, every data/CRC edge on the model's tick grid with no drift);
 the receiver over random settings inside what it promises (rates from 8 to 96 clocks/bit, the
 transmitter up to 2 % off, edges off by up to 1/16 bit, payloads of 0 to 8 bytes rich in 0x00
-and 0xFF). sigrok's USB decoders read the same packets, and check their CRC16 themselves."""
+and 0xFF). sigrok's USB decoders read the same packets, and check their CRC16 themselves.
+Not covered: the token's address, endpoint and CRC5 (the device answers every token: alone on
+its port, as in the tests), STALL, NAK when the RX FIFO is full, keeping IN data until the
+host's ACK."""
 import sys
 import unittest
 from pathlib import Path

@@ -3,7 +3,9 @@
 judged by the reference SPI slave in all 4 modes: SCK at CPOL between commands, MOSI setup and hold
 around every sampling edge, every in-command SCK half-period exact to a tick (1600 ticks, 0 ppm),
 CS_N around each command, CRC-7 checked against CRC-7/SD (CMD0 -> 0x95, CMD8 0x1AA -> 0x87).
-sigrok's SPI decoder reads the same bytes in each mode."""
+sigrok's SPI decoder reads the same bytes in each mode.
+Not covered: the card's response (R1 and data are not read), the 74 clocks with CS_N high at
+power-up, the 400 kHz identification rate; these are the commands only, sent to an SPI target."""
 import sys
 import unittest
 from pathlib import Path

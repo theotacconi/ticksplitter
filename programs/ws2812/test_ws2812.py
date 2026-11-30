@@ -2,7 +2,9 @@
 """WS2812B LED chain driven by the program and judged by the reference chain: every high and low
 time within +-150 ns on the clock grid and exact to a tick (<= 2 ticks, < 1 ns; 0 ppm bit period)
 at 48 MHz and 50 MHz via timed output; two frames latched by the 50 us low gap when the FIFO runs
-empty. sigrok's WS281x decoder reads the same colours and the two latches."""
+empty. sigrok's WS281x decoder reads the same colours and the two latches.
+Not covered: a TX FIFO that runs dry for 50 us or more inside a frame latches the LEDs early
+(WS2812B parts from about 2017 latch only after 280 us)."""
 import sys
 import unittest
 from pathlib import Path

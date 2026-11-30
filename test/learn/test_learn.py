@@ -165,18 +165,18 @@ class Learn(unittest.TestCase):
 
     def lin(self, frames: list[list[int]]) -> list[int]:
         """The bus of programs/lin/lin_master.asm sending each frame's data to a reference
-        slave (ID 0x21 + its index), 8 clocks a bit: a level a clock on pin 1."""
+        slave (ID 0x21 + its index), 16 clocks a bit: a level a clock on pin 1."""
         ids = [0x21 + k for k in range(len(frames))]
-        slave = LinSlave(8, subscribe={i: len(d) for i, d in zip(ids, frames)})
+        slave = LinSlave(16, subscribe={i: len(d) for i, d in zip(ids, frames)})
         bench = Bench(pullups=0b11)
-        bench.load(0, (ROOT / "programs/lin/lin_master.asm").read_text(), y=round(8 * 128 / 16))
+        bench.load(0, (ROOT / "programs/lin/lin_master.asm").read_text(), y=round(16 * 128 / 16))
         bench.add(WiredAndBus([0], [1], [slave]))
         for i, d in zip(ids, frames):
             pid = lin_pid(i)
             bench.send(0, [pid | len(d) + 1 << 8 | 1 << 15] + d + [lin_checksum(pid, d)])
         bench.start(1)
         bench.run(400, until=lambda: len(slave.frames) == len(frames))
-        bench.run(sum(34 + 10 * (len(d) + 1) for d in frames) * 8 + 400,
+        bench.run(sum(34 + 10 * (len(d) + 1) for d in frames) * 16 + 400,
                   until=lambda: len(slave.frames) == len(frames))
         bench.run(200)
         self.assertEqual((bench.errors(), slave.frames), ([], [(i, d, True) for i, d in zip(ids, frames)]))
@@ -192,7 +192,7 @@ class Learn(unittest.TestCase):
         cap = Capture.from_levels(self.lin(frames))
         self.assertRaises(ValueError, infer_async, cap)
         p = infer_async(cap, breaks=True)
-        self.check(p, (8, None, 1, 1, 8))
+        self.check(p, (8, None, 1, 1, 16))
         self.assertEqual(p.breaks, len(frames))
         want = lambda fs: [[0x55, lin_pid(0x21 + k), *d, lin_checksum(lin_pid(0x21 + k), d)]  # noqa: E731
                            for k, d in enumerate(fs)]

@@ -7,7 +7,11 @@
 ; TX FIFO: request byte (bits 7:0: start, APnDP, RnW, A2, A3, parity, stop, park); for a write,
 ;   then the data (2 words, LSB first). Even parity is computed on chip via 1-bit PAU CRC feed.
 ; RX FIFO: ACK (bits 15:13, OK = 0b001); for a read with ACK OK, data (2 words) and parity (bit 15).
-; After a WAIT / FAULT ACK the data phase is skipped (write data is drained from TX FIFO).
+; After a WAIT / FAULT ACK, or any ACK but OK (0b111: nothing answered), the data phase is
+; skipped (write data is drained from TX FIFO).
+; A TX word with bit 0 clear is a raw sequence: N - 1 in bits 15:8, then N words of SWDIO bits
+; sent LSB first, one a cycle: the line reset (50 or more 1s, then idle 0s), the JTAG-to-SWD
+; switch (0xE79E between two line resets), a dormant wake-up. RX FIFO: nothing.
 .set_pins 0 1               ; SWCLK
 .out_pins 1                 ; SWDIO
 .in_pins 1                  ; SWDIO
@@ -20,8 +24,10 @@
     mov pindirs, x          ; SWCLK, SWDIO outputs
     set pins, 0             ; SWCLK idle low
 .wrap_target
+top:
     pull block
     mov y, osr              ; save request (bit 2 = RnW)
+    jmp !y 0, raw           ; no start bit: a raw sequence
     time at least now + 80ns ; >= 4 clocks ahead after idle; back-to-back keeps exact T
     set x, 7
 req:
@@ -48,8 +54,15 @@ ack:
     time + 312.5ns          ; advance to falling edge
     jmp x--, ack
     mov x, isr
-    push
-    jmp !x 13, fail         ; ACK bit 0 = 0: WAIT or FAULT
+    push                    ; the ACK in bits 15:13
+    mov isr, x
+    in null, 13             ; ... and in X's bits 2:0
+    mov x, isr
+    mov isr, null
+    jmp x--, ack_set        ; OK is 0b001 only: WAIT, FAULT and 0b111 (no target answering,
+    jmp fail                ;   the pull-up) skip the data phase
+ack_set:
+    jmp x--, fail
     jmp y 2, read
     time + 312.5ns          ; write turnaround
     set pins, 1 @t
@@ -136,3 +149,19 @@ fail:
     pull block              ; drop write data
     pull block
     jmp idle
+raw:                        ; N - 1 in bits 15:8, then N words of SWDIO bits, LSB first
+    out null, 8
+    out x, 8
+rword:
+    pull block
+    set y, 15
+    time at least now + 80ns
+rbit:
+    out pins, 1 @t
+    time + 312.5ns
+    set pins, 1 @t
+    time + 312.5ns
+    set pins, 0 @t
+    jmp y--, rbit
+    jmp x--, rword
+    jmp top

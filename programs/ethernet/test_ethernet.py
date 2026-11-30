@@ -178,6 +178,23 @@ class EthernetTx(unittest.TestCase):
         self.assertFalse(bench.chip.sms[0].late)
         check_tx_ticks(self, bench, fs, half_ticks=HALF_50, tp_idl_ticks=3200)
 
+    def test_interpacket_gap(self):
+        """The host sets flag 0 for the next frame as soon as flag 1 comes: the frame still
+        starts 96 bit times (9.6 us) or more after the FCS ends, TP_IDL included."""
+        fs = frames(seeded(6), (60, 60))
+        bench, _, _ = tx_setup()
+        for f in fs:
+            send(bench, f, bit_clocks=5)
+        bench.run(50)
+        self.assertEqual(bench.errors(), [])
+        edges = [t for t, _ in bench.ticks(TDP)]
+        gaps = [(b - a, a, b) for a, b in zip(edges, edges[1:]) if b - a > 20 * 256]
+        self.assertEqual(len(gaps), 1, "one gap, between the frames")
+        _, tp_idl_end, first = gaps[0]
+        fcs_end = tp_idl_end - 3200                      # TP_IDL: 250 ns
+        bit0 = first - HALF_50                           # the first edge is bit 0's middle
+        self.assertGreaterEqual(bit0 - fcs_end, 9600 * 256 // 20, "96 bit times")
+
     def test_frames_ref_rx(self):
         """40 MHz equivalent (H = 512 ticks, 4 clocks/bit): judged by reference ManchesterRx."""
         fs = frames(seeded(4), (60, 64, 100))

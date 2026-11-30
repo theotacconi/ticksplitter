@@ -2,7 +2,9 @@
 """PS/2 host against a reference PS/2 keyboard: scan codes received with their parity checked
 on the chip (a 1-bit CRC), a command sent with tick-exact inhibit, request to send, parity and
 the device's ACK, and the keyboard's 0xFA answer; sub-clock edges and 50 MHz default inhibit
-verified with bench.ticks() (zero late writes or event overruns)."""
+verified with bench.ticks() (zero late writes or event overruns).
+Not covered: timeouts (a device that stops clocking stalls the host until it is reset), clock
+rates other than 12.5 kHz."""
 import sys
 import unittest
 from pathlib import Path

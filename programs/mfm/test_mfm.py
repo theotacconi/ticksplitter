@@ -6,7 +6,10 @@ rule, address mark 0xA1, data and CRC-16/CCITT. Sectors played by the drive (gap
 data, CRC) are found by a software sync hunt and read back with their CRC verdict (good and
 corrupted). Random sweep inside what the controller promises (rates from 390 kbit/s to 3.125 Mbit/s,
 a disk +-3 % fast or slow, +-1/8 half-cell peak shift jitter, sectors of 1..40 bytes), zero late
-writes and zero event overruns."""
+writes and zero event overruns.
+Not covered: the IBM / PC floppy format (the 0x4489 sync with a missing clock, three of them
+and an address mark byte, the CRC over them); this is a format of its own, read by a drive
+written to it."""
 import sys
 import unittest
 from pathlib import Path

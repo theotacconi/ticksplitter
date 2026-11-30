@@ -130,7 +130,12 @@ class Chip:
     #       clock late;
     #   "enable": a timed pin's direction turns on as its level changes on the clock: the enable
     #       is on the clock, the level comes through the line, so the old level shows for the
-    #       line's delay (open drain: only when the level rises, a release).
+    #       line's delay (open drain: only when the level rises, a release); and on an open-drain
+    #       pin without a placer, direction and level turning on together or off together (its
+    #       enable is two flip-flops' AND: the one that moves first can pull the line low);
+    #   "shared": a timed write and a PAU edge on one pin in one clock at different delays: the
+    #       placer has one select, the timed write's (src/ticksplitter.v), while the pin shows the
+    #       PAU's level.
     hazards: collections.Counter = collections.Counter()
 
     def __init__(self, n_sm: int = 2, fifo_depth: int = 4, spi_word_clocks: int = 96,
@@ -386,9 +391,20 @@ class Chip:
         moved = {p for p in timed if (level ^ level_was) >> p & 1}
         Chip.hazards["back to back"] += len(placed & self._placed_last)
         Chip.hazards["held"] += len((self._placed_last - placed - on_clock) & moved)
-        for p in timed & moved:
-            if (dirs & ~dirs_was) >> p & 1 and (not (self.bus.od_mask >> p & 1) or level >> p & 1):
+        od = self.bus.od_mask
+        for p in range(PIN_BITS):
+            if not ((dirs ^ dirs_was) >> p & 1 and (level ^ level_was) >> p & 1):
+                continue
+            on, up = dirs >> p & 1, level >> p & 1
+            if od >> p & 1:                 # open drain: enable = direction AND NOT level
+                if on and up or not on and not up and p not in timed:
+                    Chip.hazards["enable"] += 1
+            elif on and p in timed:
                 Chip.hazards["enable"] += 1
+        for sm in self.sms:
+            for p, (pd, _) in sm._pau_edges.items():
+                if p in sm._timed_edges and sm._timed_edges[p][0] != pd:
+                    Chip.hazards["shared"] += 1
         self._placed_last = placed
         out_end = out0
 

@@ -3,7 +3,7 @@
 protected ID parity, a response from the slave (data and checksum read back) and one from the
 master (checksum checked by the slave), at 19200 baud (16 ppm) and fast rates with every
 transmitted edge on the tick grid with zero drift; random settings inside what the master
-promises (rates from 8 to 96 clocks/bit, a slave 2 % fast or slow answering at once or later,
+promises (rates from 16 to 96 clocks/bit, a slave 2 % fast or slow answering at once or later,
 bytes back to back or apart).
 sigrok's LIN decoder reads the same break, sync, IDs with their parity, data and checksums on
 the bus."""
@@ -20,7 +20,7 @@ from seeds import seeded                                       # noqa: E402
 
 TX, RX = 0, 1               # pins as in the program
 UNIT = 4                    # 16 ticks/unit in lin_master.asm
-BIT = 8                     # clocks/bit for fast unit test
+BIT = 16                    # clocks/bit for fast unit test
 
 
 def y_for(bit_clocks):
@@ -66,7 +66,7 @@ class LinMaster(unittest.TestCase):
         bench.send(0, [lin_pid(0x10) | 4 << 8,                                  # slave answers
                        pub | 3 << 8 | 1 << 15] + data + [chk])                  # master sends
         bench.start(1)
-        bench.run(2500)
+        bench.run(5000)
         self.assertEqual(bench.errors(), [])
         self.assertFalse(bench.chip.sms[0].late)
         self.assertFalse(bench.chip.sms[0].overrun)
@@ -109,7 +109,7 @@ class LinMaster(unittest.TestCase):
                        bit_ticks)
 
     def test_sweep(self):
-        """Random settings inside what lin_master.asm promises: rates from 8 to 96 clocks/bit
+        """Random settings inside what lin_master.asm promises: rates from 16 to 96 clocks/bit
         (including fractional), a slave whose bits are up to 2 % short or long after it
         synchronized (LIN's tolerance then), answering at once after the header or up to 2 bits
         later, its bytes back to back or up to 2 bits apart (both spaces may be 0), 1 to 8 data
@@ -117,7 +117,7 @@ class LinMaster(unittest.TestCase):
         checksum right, every transmitted edge on the tick grid."""
         rnd = seeded(21)
         for trial in range(4):
-            bit = rnd.choice([8.0, 16.0, rnd.uniform(16.0, 96.0)])
+            bit = rnd.choice([16.0, 24.0, rnd.uniform(16.0, 96.0)])
             y = y_for(bit)
             actual_bit_ticks = y << (UNIT + 1)
             actual_bit = actual_bit_ticks / 256
@@ -149,6 +149,26 @@ class LinMaster(unittest.TestCase):
                                [tx_frame_bits(lin_pid(pub)), tx_frame_bits(p, mine + [chk])],
                                actual_bit_ticks)
 
+    def test_no_or_short_response(self):
+        """A slave that does not answer, and one that answers 2 bytes of 4: the master marks
+        each with 0x0001 and sends the next header, instead of waiting for ever."""
+        y = y_for(BIT)
+        slave = LinSlave(BIT, publish={0x10: [0x11, 0x22, 0x33], 0x11: [0x44]})
+        bench = Bench(pullups=1 << TX | 1 << RX)
+        bench.load(0, (HERE / "lin_master.asm").read_text(), y=y)
+        bench.add(WiredAndBus([TX], [RX], [slave]))
+        bench.send(0, [lin_pid(0x20) | 2 << 8,                  # nobody publishes 0x20
+                       lin_pid(0x11) | 4 << 8,                  # 0x44 and its checksum, of 4
+                       lin_pid(0x10) | 4 << 8])
+        bench.start(1)
+        bench.run(9000)
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].late)
+        self.assertFalse(bench.chip.sms[0].overrun)
+        chk = lin_checksum(lin_pid(0x10), [0x11, 0x22, 0x33])
+        self.assertEqual(bench.received[0], [0x0001, 0x4400, lin_checksum(lin_pid(0x11), [0x44]) << 8,
+                                             0x0001, 0x1100, 0x2200, 0x3300, chk << 8])
+
     def test_pid_stop_and_rx_rise_glitch(self):
         """A 25-40 ns fall/rise glitch pair after the PID stop bit's rising edge on RX (and on
         slave stop-bit rises) must not be taken as the slave's first response start bit."""
@@ -157,11 +177,11 @@ class LinMaster(unittest.TestCase):
         pid = lin_pid(0x10)
         data = [0x11, 0x22, 0x33]
         chk = lin_checksum(pid, data)
-        # Test at 19200 baud (50 MHz default) and at minimum 8-clock bit with space=0
+        # Test at 19200 baud (50 MHz default) and at the minimum 16-clock bit with space=0
         for label, bit_clocks, y, space, rises, pulse in [
             ("19200_pid_stop", round(50e6 / 19200), None, 0, [9], (320, 384)),
             ("19200_pid_and_resp", round(50e6 / 19200), None, 1, [9, 12, 16], (512, 512)),
-            ("min8_pid_stop", 8, y_for(8), 0, [9], (320, 384)),
+            ("min16_pid_stop", 16, y_for(16), 0, [9], (320, 384)),
         ]:
             with self.subTest(case=label):
                 slave = LinSlave(bit_clocks, publish={0x10: data}, space=space)

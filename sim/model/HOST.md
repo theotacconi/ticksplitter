@@ -49,13 +49,17 @@ IMEM size.
 A read word's MSB is on MISO before its first SCLK edge, so the slave reads a word as the
 previous one ends, before it knows whether the master clocks it: reads have no destructive side
 effect except `RX_POP`, which pops only its `Addr` words so a burst never loses one. Reading
-`NOW_LO` updates the `NOW_HI` snapshot non-destructively.
+`NOW_LO` updates the `NOW_HI` snapshot non-destructively; but so does the read ahead of a burst
+that ends at `0x2C`. Read the time as one burst from `0x2D`: `NOW_LO`, then `NOW_HI`.
+
+Keep a burst within `0x00..0x3F`: the address counts on past `0x3F` to `0x00` on the chip, while
+the model takes no register there.
 
 ## Registers of an SM (`Addr` 0x00..0x1F, 0x30..0x3F)
 
 | Addr | Name | R/W | Reset | Fields |
 |---|---|---|---|---|
-| `0x00` | `STATUS` | R | `0x0005` | whole FIFOs (`ISA.md`, FIFOs): `[0]` TX empty, `[1]` TX full, `[2]` RX empty, `[3]` RX full, `[4]` stalled, `[5]` enabled, `[6]` `late` (sticky), `[7]` `overrun` (sticky), `[15:8]` PC |
+| `0x00` | `STATUS` | R | `0x0005` | whole FIFOs (`ISA.md`, FIFOs): `[0]` TX empty, `[1]` TX full: a `TX_PUSH` now would be dropped (the FIFO's input register still holds the last word; it is set for a few clocks after every push, so during a `TX_PUSH` burst MISO's `STATUS` reads it: room is `FIFO_LEVEL`), `[2]` RX empty, `[3]` RX full, `[4]` stalled, `[5]` enabled, `[6]` `late` (sticky), `[7]` `overrun` (sticky), `[15:8]` PC |
 | `0x01` | `WRAP` | RW | `0xFF00` | `[7:0]` `wrap_bottom` (0), `[15:8]` `wrap_top` (255) |
 | `0x02` | - | - | `0x0000` | reserved (read 0, writes ignored) |
 | `0x03` | `PINBASE` | RW | `0x5000` | `[3:0]` `in_base` (0), `[7:4]` `out_base` (0), `[11:8]` `set_base` (0), `[14:12]` `set_count` (5) |
@@ -160,7 +164,8 @@ the pads the host SPI does not use.
   tap the input pad directly before the synchronizer (`ISA.md`, Timed inputs).
 - `uo_out[1]` `HOST_IRQ`: high while any SM requests it through its `IRQ_MASK`: a flag set, RX FIFO
   not empty, or TX FIFO at most 64 words. FIFO requests clear once the host drains or refills the
-  FIFO.
+  FIFO. It is combinational from those registers, so it can glitch as a FIFO level changes: read it
+  as a level, and after an edge interrupt read the cause (`IRQ_SUM`, `IRQ`, `FIFO_LEVEL`).
 - Other implementations (an FPGA) report their pads in `PADS_OUT`, `PADS_IN` and `PADS_BIDIR`; the
   reference driver `host.py` refuses open drain on a pin without a bidirectional pad.
 

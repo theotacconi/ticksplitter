@@ -5,7 +5,9 @@ arbitration lost at the exact bit, CRC errors; the receiver over random settings
 promises (rates from 18 to 208 clocks/bit, the sender's oscillator up to 0.75 % off, frames with
 the most stuffing), its ACK within CAN's window and on the tick grid in width.
 sigrok's CAN decoder reads the same frames on the bus (identifier, data, stuffing, ACK) with no
-warning."""
+warning.
+Not covered: extended (29-bit) frames, error frames (sent or detected), the transmitter waiting
+for an idle bus or joining another node's SOF (the host starts it on an idle bus)."""
 import sys
 import unittest
 from pathlib import Path
@@ -174,6 +176,35 @@ class CanRx(unittest.TestCase):
             self.assertEqual((lv0, lv1), (0, 1))
             self.assertEqual(t_rise - t_fall, bit_ticks, "ACK width on the tick grid")
         self.assertEqual(sigrok_frames(bench, bit), [(i, d, True) for i, d in frames], "sigrok")
+
+    def test_remote_frames_and_long_dlc(self):
+        """A remote frame asking for 4 bytes (no data field), data frames with DLC 9 and 15
+        (8 bytes each), then a plain one: each read whole, its CRC right, acknowledged."""
+        eight = list(range(0x10, 0x18))
+        frames = [(0x123, [0] * 4, 1, 4), (0x234, eight, 0, 9), (0x345, eight[::-1], 0, 15),
+                  (0x456, [0xAB], 0, None)]
+        sender = CanNode(50, send=frames, idle=0)
+        bench = Bench(pullups=1 << RX | 1 << TX)
+        bench.load(0, (HERE / "can_rx.asm").read_text())
+        bench.add(WiredAndBus([TX], [RX], [sender]))
+        bench.start(1)
+        irqs = []
+        for _ in frames:
+            bench.run(20000, until=lambda: any(bench.chip.sms[0].irq_flags))
+            irqs.append(bench.chip.reg_read(0, 0x10))
+            bench.write(0, 0x10, 0xFF)
+        bench.run(1200)
+        self.assertEqual(bench.errors(), [])
+        self.assertFalse(bench.chip.sms[0].overrun)
+        self.assertEqual(irqs, [1] * len(frames), "IRQ 0: CRC right")
+        self.assertEqual(sender.sent, [(f[0], True) for f in frames], "acknowledged")
+        words, got = list(bench.received[0]), []
+        while words:
+            head, dlc = words.pop(0), words.pop(0) & 0xF
+            n = 0 if head >> 2 & 1 else min(dlc, 8)
+            got.append((head >> 3 & 0x7FF, head >> 2 & 1, dlc, [words.pop(0) & 0xFF for _ in range(n)]))
+        self.assertEqual(got, [(0x123, 1, 4, []), (0x234, 0, 9, eight), (0x345, 0, 15, eight[::-1]),
+                               (0x456, 0, 1, [0xAB])])
 
     def test_crc_error(self):
         """A frame with a corrupted CRC bit raises IRQ 1 and is not acknowledged."""

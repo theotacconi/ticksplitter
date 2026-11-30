@@ -7,7 +7,8 @@
 ; payload, LSB first, even byte count). The host sets IRQ 0 once a frame is loaded (253-word TX
 ; FIFO with FIFO_SPLIT 31: up to 504 bytes fit before start; longer frames up to 1518 bytes
 ; stream from an SPI host at SCLK = clk / 6 while transmitting), the program clears IRQ 0,
-; sends the frame with preamble, SFD and CRC-32 FCS, drives TP_IDL, and sets IRQ 1.
+; sends the frame with preamble, SFD and CRC-32 FCS, drives TP_IDL, and sets IRQ 1. The next
+; frame starts 9.6 us (96 bit times) or more after the FCS ends.
 ; While no frame is waiting the program sends a link test pulse (NLP: TD+ high, TD- low, 100 ns)
 ; every 15.7 ms (10BASE-T: 16 +- 8 ms): a PC's port brings its link up on them, and drops it when
 ; they stop (board/ethernet_link.py, at 27 MHz).
@@ -69,4 +70,7 @@ next:
     set pins, 0 @t          ; idle
     wait until t
     irq 1                   ; frame sent; the next link pulse 15.7 ms after TP_IDL
+    time + 4700ns           ; the interpacket gap: no frame for 96 bit times (9.6 us) after
+    time + 4650ns           ;   the FCS, TP_IDL included, though IRQ 0 is already set
+    wait until t
 .wrap

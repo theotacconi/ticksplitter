@@ -7,7 +7,8 @@
 ; 0x1D0F advanced by the flag's bits). Tolerates >= +-4 % rate error with 1/16 bit edge jitter
 ; (symmetric +-7 % limit on a flag's six 1s with clean edges).
 ; RX FIFO: the frame's bytes, FCS included, one a word (bits 15:8, bits 7:0 = 0); then an end
-; word 0x7E01 (FCS wrong) or 0x7E03 (right). Flags back to back (empty frames) give nothing.
+; word 0x7E01 (FCS wrong) or 0x7E03 (right), or 0x7E05 if seven 1s aborted it (HDLC's abort:
+; drop its bytes). Flags back to back (empty frames) give nothing.
 .in_pins 0
 .tick_a 0
 .shift_in right
@@ -38,7 +39,7 @@ data:
     in pins, 8
     jmp !pau stuff_err, data
     mov x, isr
-    jmp x!=y, idle
+    jmp x!=y, abort
     set x, 1                ; a flag: end of frame, checked 5 clocks after its last bit,
     jmp !pau crc_ok, end    ; before the next bit feeds the CRC
     set x, 3
@@ -46,3 +47,9 @@ end:
     or isr, x
     push
     jmp frame
+abort:                      ; seven 1s after some bytes: the frame is aborted
+    mov isr, y
+    set x, 5
+    or isr, x
+    push
+    jmp idle

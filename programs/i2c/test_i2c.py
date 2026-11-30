@@ -8,7 +8,10 @@ the reference I2C controller: writes, reads after a repeated START answered by t
 addresses ignored, SCL held low while the host has not answered, the bytes a NACK leaves dropped,
 a STOP or a repeated START inside a byte; all three modes at 45 to 60 MHz without rate tuning,
 every byte valid within tVD;DAT; random settings inside that. sigrok's I2C decoder reads the
-same conditions, addresses, bytes and acknowledges."""
+same conditions, addresses, bytes and acknowledges.
+Not covered: waiting for a free bus before a START, losing arbitration anywhere but on a
+written 1; the target changes SDA 3 to 4 clocks after SCL falls (60 to 80 ns at 50 MHz), less
+than the 300 ns of hold UM10204 asks a device to give."""
 import sys
 import unittest
 from pathlib import Path

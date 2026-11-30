@@ -25,7 +25,7 @@ A logic gate is not instant: a buffer copies its input to its output about 70 ps
 
 Ticksplitter uses it both ways:
 
-- **Out:** a flip-flop launches the new level on the clock edge just before the wanted instant, and a selector picks the tap that delays it by the rest. The pin changes at its instant, to a tick.
+- **Out:** a flip-flop launches the new level on the clock edge just before the wanted instant, and a selector picks the tap that delays it by the rest. The pin changes at its instant, to a tick (a tick is the resolution; on silicon each edge also carries the lines' error, a tap or two: [WRITEUP.md](WRITEUP.md), Limits).
 - **In:** the input pin runs down a delay line, and on the clock edge the whole line is frozen. Counting how far the edge got tells how long before the clock it arrived.
 - **Calibration:** a buffer's delay changes with the chip, the voltage and the temperature. A third line, fed by the chip's own clock, counts every 256 clocks how many taps a clock holds, and every instant in and out is computed with that count.
 
