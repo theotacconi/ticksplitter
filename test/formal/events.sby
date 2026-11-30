@@ -1,0 +1,28 @@
+# Event queues (events.vh, in ts_sm.v's scope): every event delivered to a channel is queued, in
+# order, with its instant and level, or sets overrun; it leaves only from the head, unchanged.
+#   sby -f events.sby prove    k-induction        sby -f events.sby cover
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 8
+cover: mode cover
+cover: depth 24
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -DFORMAL ts_sm.v pau.v
+prep -top ts_sm
+memory_map
+opt -fast
+splitnets -driver
+opt -fast
+
+[files]
+../../src/ts_sm.v
+ts_sm_props.vh events.vh
+../../src/pau.v

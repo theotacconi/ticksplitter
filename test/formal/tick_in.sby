@@ -1,0 +1,30 @@
+# Timed inputs (tick_in.vh, in tick_in.v's scope): every input edge gives exactly one event with
+# the taps it travelled and its level, edges at least half a clock apart, any corner; the line
+# cut and modelled as ideal latch banks.
+#   sby -f tick_in.sby prove     k-induction        sby -f tick_in.sby cover
+[tasks]
+prove
+cover
+
+[options]
+multiclock on
+prove: mode prove
+prove: depth 10
+cover: mode cover
+cover: depth 16
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal tick_in.v
+read_verilog -DVERILATOR tick_line.v
+prep -top tick_in
+cutpoint tick_in/t:tick_line
+flatten
+opt -fast
+
+[files]
+../../src/tick_in.v
+../../src/tick_line.v
+tick_in_props.vh tick_in.vh

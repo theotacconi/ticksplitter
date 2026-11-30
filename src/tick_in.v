@@ -129,6 +129,11 @@ module tick_in #(
             lvl <= lh;
         end
 
+`ifdef FORMAL
+    // the properties of the proof being run: test/formal/<proof>.vh, read as tick_in_props.vh
+    `include "tick_in_props.vh"
+`endif
+
 endmodule
 
 `default_nettype wire

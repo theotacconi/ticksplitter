@@ -124,6 +124,15 @@ jobs:
       - name: A timed output's edge takes its select and level at the next edge
         run: cd test/formal && sby -f placer.sby prove1 && sby -f placer.sby prove2 && sby -f placer.sby cover
 
+      - name: Every input edge gives one event with its taps and level
+        run: cd test/formal && sby -f tick_in.sby prove && sby -f tick_in.sby cover
+
+      - name: Every event reaches its SM inside its half clock, with its level
+        run: cd test/formal && sby -f delivery.sby prove1 && sby -f delivery.sby prove2 && sby -f delivery.sby cover
+
+      - name: Every event is queued in order, unchanged, or sets overrun
+        run: cd test/formal && sby -f events.sby prove && sby -f events.sby cover
+
       - name: The host's write data has the two clocks signoff.sdc gives it
         run: cd test/formal && yosys -q -s host_wdata_top.ys
 
