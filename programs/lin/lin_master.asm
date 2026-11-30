@@ -129,6 +129,7 @@ pbyte:
     time at least now + 768ticks
     set pins, 0 @t          ; start bit
 pbit:
+    wait until t            ; one bit ahead of the line, as sbit
     time + y
     time + y
     out pins, 1 @t
@@ -141,4 +142,6 @@ pbit:
     time + y
 pnext:
     jmp x--, pbyte
+    wait until t            ; end of the last stop bit: its echo and the last bits' come after
+    flush a                 ;   the last flush
 .wrap
