@@ -175,6 +175,10 @@ fact names where it was measured; the commits are in this repository's history.
   scaled by 1 + N(0, 5 %) per edge. Residuals stay a tap or two; the input lines' gain against the
   reference (already 0.944 typical, no mismatch) moves by about 1 %, past the test's 6 % bound on
   some seeds: the reference line does not represent the input lines to better than a few percent.
+- **Zero-width pulses are the simulator's, not the circuit's**: `tick_out`'s model took the new
+  `d` with the old `sel` in the same step on Icarus 12 (22 edges for 8), not on TT's Icarus 13.
+  A 1 fs inertial delay at its `q` makes the order irrelevant; on silicon `d` comes later,
+  through the pin's 16:1 mux. Run cocotb on a stock Icarus too (a container: Ubuntu 24.04's is 12).
 - **A host model per protocol direction**: the USB device was judged by `UsbHost` (the USB 2.0
   rules, not the program's), with the board's host deliberately late so the NAK path ran.
 
@@ -192,6 +196,10 @@ What each program had to get right (programs/*/test_*.py hold the details):
   host). The answer must start 2 to 7.5 bit times after the host's EOP: wait for J, then
   `set pindirs @t` one bit later and `set pau_ctl, tx @t` two bits later. A keep-alive (SE0 for 2
   bit times) starts the PAU's bit clock like a K, so SYNC is read bit by bit with an SE0 check.
+- A program that writes ahead of the line, on a pin it also reads, must keep its flushes up with
+  its echoes: LIN's master response ran 4 bits ahead (the timed-write queue), flushed before its
+  last bits' echoes and overran the 4-deep event queue at the frame's end (fresh seed
+  46434674247). Write at most a bit ahead (`wait until t` first), flush after the last edge.
 - Timed writes must be issued at least 2 clocks (512 ticks) before their instant, or `late`:
   `time now + 511` then a write the next clock is late; take T from a bit time in X.
 - 10BASE-T frames on the Tang Nano at 27 MHz are impossible: 100 ns is 2.7 clocks, under the
