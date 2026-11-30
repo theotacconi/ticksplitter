@@ -201,6 +201,16 @@ fact names where it was measured; the commits are in this repository's history.
   edge more than the last. An edge 1 tap before a freeze is seen in the next half (the level is
   a majority of taps 0..2), with k = TH: the instant stays right. Events are lost silently only
   by design: while the SM is stopped (not receiving) or while its PAU uses the channel.
+- **An ISA checker written apart** (`isa.sby`, `isa_check.v`): Gemini (`agy`, sandboxed, in a
+  directory with only ISA.md, HOST.md and the brief) wrote one assert block per opcode against
+  an RVFI-like port list; `isa.vh` feeds it each instruction that completes in one clock, with
+  the state before and after. Six discrepancies on the first runs (`isa_check_discrepancies.md`):
+  one RTL bug (`passed` at `now - T = 2^31`, missed by every lockstep bench, as the model was
+  right), one error in the brief (FIFO fronts against whole FIFOs), four ISA.md texts made
+  explicit. Induction needed only range invariants (queue lengths, shift counts <= 16). Not
+  checked: stalls (any number of clocks), pins, queues, PAU insides: the other proofs and the
+  lockstep benches. A boundary instant (2^31 apart) is where a hand-written condition and the
+  rule it implements part: write comparisons as the rule is written, `(a - b)[31] = 0`.
 - **Mismatch at gate level** (`gl_sdf.py --mismatch 0.05 SEED`): each delay-line buffer's arcs
   scaled by 1 + N(0, 5 %) per edge. Residuals stay a tap or two; the input lines' gain against the
   reference (already 0.944 typical, no mismatch) moves by about 1 %, past the test's 6 % bound on
