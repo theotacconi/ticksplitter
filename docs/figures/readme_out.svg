@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 318" width="696" height="318" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
-<title id="t">Placing an output edge</title><desc id="d">The instant 11.25 ns is 144 ticks: clock 0 and 144 ticks. A flip-flop launches the new level at rising edge 0 (0 ns) into a row of buffers; a multiplexer whose select input is 144 connects tap 144 to the pin, which changes at 11.25 ns.</desc>
+<title id="t">Placing an output edge</title><desc id="d">The instant 11.25 ns is 144 ticks: clock 0 and 144 ticks. A flip-flop launches the new level at rising edge 0 (0 ns) into a row of 512 buffers. A clock holds 294 of them, so 144 ticks are 144 x 294 / 256 = 165 buffers; a multiplexer whose select input is 165 connects tap 165 to the pin, which changes at 165 x 68 ps = 11.22 ns.</desc>
 <rect x="0.5" y="0.5" width="695" height="317" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
 <text x="348" y="20" fill="#e0e0e0" font-size="11" text-anchor="middle" font-weight="700">instant = 11.25 ns = 144 ticks = 0 × 256 + 144</text>
 <rect x="252" y="32" width="96" height="24" rx="3" fill="#121316" stroke="#a78bfa" stroke-width="1.0"/>
@@ -7,7 +7,7 @@
 <rect x="352" y="32" width="96" height="24" rx="3" fill="#121316" stroke="#22c55e" stroke-width="1.0"/>
 <text x="400" y="48" fill="#22c55e" font-size="11" text-anchor="middle" font-weight="700">tick 144</text>
 <text x="244" y="69" fill="#a78bfa" font-size="9.5" text-anchor="end">upper bits: which clock edge</text>
-<text x="456" y="69" fill="#22c55e" font-size="9.5" text-anchor="start">lowest 8 bits: which tap</text>
+<text x="456" y="69" fill="#22c55e" font-size="9.5" text-anchor="start">lowest 8 bits: ticks after it</text>
 <line x1="252" y1="44" x2="60" y2="44" stroke="#a78bfa" stroke-width="1.4"/>
 <line x1="60" y1="44" x2="60" y2="117" stroke="#a78bfa" stroke-width="1.4"/>
 <polygon points="56,110 64,110 60,117" fill="#a78bfa"/>
@@ -16,62 +16,60 @@
 <text x="60" y="186" fill="#a78bfa" font-size="9.5" text-anchor="middle">(0 ns)</text>
 <rect x="34" y="117" width="52" height="30" rx="3" fill="#121316" stroke="#a78bfa" stroke-width="1.0"/>
 <text x="60" y="136" fill="#a78bfa" font-size="11" text-anchor="middle" font-weight="700">FF</text>
+<text x="456" y="84" fill="#22c55e" font-size="9.5" text-anchor="start">tap = 144 × 294 / 256 = 165</text>
+<text x="456" y="97" fill="#64748b" font-size="9.5" text-anchor="start">(294: buffers in a clock)</text>
 <line x1="86" y1="132" x2="100" y2="132" stroke="#facc15" stroke-width="2"/>
 <line x1="100" y1="132" x2="600" y2="132" stroke="#334155" stroke-width="1.5"/>
-<line x1="100" y1="132" x2="360" y2="132" stroke="#facc15" stroke-width="2"/>
-<polygon points="112.73,122.5 112.73,141.5 132.73,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
-<text x="122.73" y="116" fill="#facc15" font-size="9" text-anchor="middle">1</text>
-<polygon points="158.18,122.5 158.18,141.5 178.18,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
-<text x="168.18" y="116" fill="#facc15" font-size="9" text-anchor="middle">2</text>
-<polygon points="203.64,122.5 203.64,141.5 223.64,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
-<text x="213.64" y="116" fill="#facc15" font-size="9" text-anchor="middle">3</text>
-<rect x="238.36" y="126" width="41.45" height="12" rx="0" fill="#121316"/>
-<text x="259.09" y="136" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
-<polygon points="294.55,122.5 294.55,141.5 314.55,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
-<text x="304.55" y="116" fill="#facc15" font-size="9" text-anchor="middle">143</text>
-<polygon points="340,122.5 340,141.5 360,132" fill="#22c55e" fill-opacity="0.9" stroke="#22c55e" stroke-width="1.2"/>
-<text x="350" y="116" fill="#facc15" font-size="9" text-anchor="middle">144</text>
-<polygon points="385.45,122.5 385.45,141.5 405.45,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
-<text x="395.45" y="116" fill="#64748b" font-size="9" text-anchor="middle">145</text>
-<rect x="420.18" y="126" width="41.45" height="12" rx="0" fill="#121316"/>
-<text x="440.91" y="136" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
-<polygon points="476.36,122.5 476.36,141.5 496.36,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
-<text x="486.36" y="116" fill="#64748b" font-size="9" text-anchor="middle">254</text>
-<polygon points="521.82,122.5 521.82,141.5 541.82,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
-<text x="531.82" y="116" fill="#64748b" font-size="9" text-anchor="middle">255</text>
-<polygon points="567.27,122.5 567.27,141.5 587.27,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
-<text x="577.27" y="116" fill="#64748b" font-size="9" text-anchor="middle">256</text>
-<line x1="134.73" y1="132" x2="134.73" y2="196" stroke="#64748b" stroke-width="1"/>
-<circle cx="134.73" cy="132" r="2" fill="#64748b"/>
-<line x1="180.18" y1="132" x2="180.18" y2="196" stroke="#64748b" stroke-width="1"/>
-<circle cx="180.18" cy="132" r="2" fill="#64748b"/>
-<line x1="225.64" y1="132" x2="225.64" y2="196" stroke="#64748b" stroke-width="1"/>
-<circle cx="225.64" cy="132" r="2" fill="#64748b"/>
-<line x1="316.55" y1="132" x2="316.55" y2="196" stroke="#64748b" stroke-width="1"/>
-<circle cx="316.55" cy="132" r="2" fill="#64748b"/>
-<line x1="362" y1="132" x2="362" y2="196" stroke="#22c55e" stroke-width="2"/>
-<circle cx="362" cy="132" r="2" fill="#22c55e"/>
-<line x1="407.45" y1="132" x2="407.45" y2="196" stroke="#64748b" stroke-width="1"/>
-<circle cx="407.45" cy="132" r="2" fill="#64748b"/>
-<line x1="498.36" y1="132" x2="498.36" y2="196" stroke="#64748b" stroke-width="1"/>
-<circle cx="498.36" cy="132" r="2" fill="#64748b"/>
-<line x1="543.82" y1="132" x2="543.82" y2="196" stroke="#64748b" stroke-width="1"/>
-<circle cx="543.82" cy="132" r="2" fill="#64748b"/>
-<line x1="589.27" y1="132" x2="589.27" y2="196" stroke="#64748b" stroke-width="1"/>
-<circle cx="589.27" cy="132" r="2" fill="#64748b"/>
-<text x="265.09" y="186" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
-<text x="446.91" y="186" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<line x1="100" y1="132" x2="385" y2="132" stroke="#facc15" stroke-width="2"/>
+<polygon points="115,122.5 115,141.5 135,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="125" y="116" fill="#facc15" font-size="9" text-anchor="middle">1</text>
+<polygon points="165,122.5 165,141.5 185,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="175" y="116" fill="#facc15" font-size="9" text-anchor="middle">2</text>
+<polygon points="215,122.5 215,141.5 235,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="225" y="116" fill="#facc15" font-size="9" text-anchor="middle">3</text>
+<rect x="252" y="126" width="46" height="12" rx="0" fill="#121316"/>
+<text x="275" y="136" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<polygon points="315,122.5 315,141.5 335,132" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
+<text x="325" y="116" fill="#facc15" font-size="9" text-anchor="middle">164</text>
+<polygon points="365,122.5 365,141.5 385,132" fill="#22c55e" fill-opacity="0.9" stroke="#22c55e" stroke-width="1.2"/>
+<text x="375" y="116" fill="#facc15" font-size="9" text-anchor="middle">165</text>
+<polygon points="415,122.5 415,141.5 435,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="425" y="116" fill="#64748b" font-size="9" text-anchor="middle">166</text>
+<rect x="452" y="126" width="46" height="12" rx="0" fill="#121316"/>
+<text x="475" y="136" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<polygon points="515,122.5 515,141.5 535,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="525" y="116" fill="#64748b" font-size="9" text-anchor="middle">511</text>
+<polygon points="565,122.5 565,141.5 585,132" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="575" y="116" fill="#64748b" font-size="9" text-anchor="middle">512</text>
+<line x1="137" y1="132" x2="137" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="137" cy="132" r="2" fill="#64748b"/>
+<line x1="187" y1="132" x2="187" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="187" cy="132" r="2" fill="#64748b"/>
+<line x1="237" y1="132" x2="237" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="237" cy="132" r="2" fill="#64748b"/>
+<line x1="337" y1="132" x2="337" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="337" cy="132" r="2" fill="#64748b"/>
+<line x1="387" y1="132" x2="387" y2="196" stroke="#22c55e" stroke-width="2"/>
+<circle cx="387" cy="132" r="2" fill="#22c55e"/>
+<line x1="437" y1="132" x2="437" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="437" cy="132" r="2" fill="#64748b"/>
+<line x1="537" y1="132" x2="537" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="537" cy="132" r="2" fill="#64748b"/>
+<line x1="587" y1="132" x2="587" y2="196" stroke="#64748b" stroke-width="1"/>
+<circle cx="587" cy="132" r="2" fill="#64748b"/>
+<text x="281" y="186" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
+<text x="481" y="186" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
 <polygon points="112,196 588,196 410,246 290,246" fill="#121316" stroke="#e0e0e0" stroke-width="1.4"/>
-<line x1="362" y1="196" x2="350" y2="246" stroke="#22c55e" stroke-width="2"/>
+<line x1="387" y1="196" x2="350" y2="246" stroke="#22c55e" stroke-width="2"/>
 <text x="222" y="230" fill="#e0e0e0" font-size="10.5" text-anchor="end" font-weight="700">MULTIPLEXER</text>
-<text x="222" y="243" fill="#64748b" font-size="9.5" text-anchor="end">256 inputs, 1 output</text>
+<text x="222" y="243" fill="#64748b" font-size="9.5" text-anchor="end">512 inputs, 1 output</text>
 <line x1="448" y1="44" x2="664" y2="44" stroke="#22c55e" stroke-width="1.4"/>
 <line x1="664" y1="44" x2="664" y2="221" stroke="#22c55e" stroke-width="1.4"/>
 <line x1="664" y1="221" x2="499" y2="221" stroke="#22c55e" stroke-width="1.4"/>
 <polygon points="506,217 506,225 499,221" fill="#22c55e"/>
-<text x="658" y="215" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">select = 144</text>
+<text x="658" y="215" fill="#22c55e" font-size="10" text-anchor="end" font-weight="700">select = 165</text>
 <line x1="350" y1="246" x2="350" y2="272" stroke="#22c55e" stroke-width="1.4"/>
 <polygon points="346,265 354,265 350,272" fill="#22c55e"/>
 <text x="350" y="288" fill="#22c55e" font-size="11" text-anchor="middle" font-weight="700">PIN</text>
-<text x="350" y="304" fill="#22c55e" font-size="10.5" text-anchor="middle">changes at 0 ns + 144 × 78 ps = 11.25 ns</text>
+<text x="350" y="304" fill="#22c55e" font-size="10.5" text-anchor="middle">changes at 0 ns + 165 × 68 ps = 11.22 ns, 11.25 to a buffer</text>
 </svg>

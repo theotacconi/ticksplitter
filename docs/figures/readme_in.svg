@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 258" width="696" height="258" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
-<title id="t">Measuring an input edge</title><desc id="d">An input edge at 26 ns runs down a row of buffers. The next rising clock edge, at 40 ns, freezes the line: 179 buffers are yellow, 179 x 78 ps = 14 ns, so the edge came in at 40 - 14 = 26 ns.</desc>
+<title id="t">Measuring an input edge</title><desc id="d">An input edge at 26 ns runs down a row of buffers. The next rising clock edge, at 40 ns, freezes the line: 206 buffers are yellow, 206 x 68 ps = 14 ns, so the edge came in at 40 - 14 = 26 ns; in ticks, 206 x 256 / 294 = 179.</desc>
 <rect x="0.5" y="0.5" width="695" height="257" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
 <text x="106" y="29" fill="#38bdf8" font-size="11" text-anchor="end" font-weight="700">CLOCK</text>
 <path d="M118,32 L186.86,32 L186.86,18 L359,18 L359,32 L531.14,32 L531.14,18 L600,18" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
@@ -17,7 +17,7 @@
 <text x="410.64" y="100" fill="#facc15" font-size="10.5" text-anchor="middle" font-weight="700">14 ns</text>
 <rect x="110" y="156" width="498" height="50" rx="5" fill="#121316" stroke="#38bdf8" stroke-width="1.8"/>
 <line x1="118" y1="178" x2="600" y2="178" stroke="#334155" stroke-width="1.5"/>
-<line x1="118" y1="178" x2="369" y2="178" stroke="#facc15" stroke-width="2"/>
+<line x1="118" y1="178" x2="331.92" y2="178" stroke="#facc15" stroke-width="2"/>
 <polygon points="126.54,168.5 126.54,187.5 146.54,178" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
 <text x="136.54" y="201" fill="#facc15" font-size="9" text-anchor="middle">1</text>
 <polygon points="163.62,168.5 163.62,187.5 183.62,178" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
@@ -27,27 +27,27 @@
 <rect x="231.23" y="172" width="33.08" height="12" rx="0" fill="#121316"/>
 <text x="247.77" y="182" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
 <polygon points="274.85,168.5 274.85,187.5 294.85,178" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
-<text x="284.85" y="201" fill="#facc15" font-size="9" text-anchor="middle">177</text>
+<text x="284.85" y="201" fill="#facc15" font-size="9" text-anchor="middle">205</text>
 <polygon points="311.92,168.5 311.92,187.5 331.92,178" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
-<text x="321.92" y="201" fill="#facc15" font-size="9" text-anchor="middle">178</text>
-<polygon points="349,168.5 349,187.5 369,178" fill="#facc15" fill-opacity="0.9" stroke="#facc15" stroke-width="1.2"/>
-<text x="359" y="201" fill="#facc15" font-size="9" text-anchor="middle">179</text>
-<polygon points="386.08,168.5 386.08,187.5 406.08,178" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
-<text x="396.08" y="201" fill="#64748b" font-size="9" text-anchor="middle">180</text>
+<text x="321.92" y="201" fill="#facc15" font-size="9" text-anchor="middle">206</text>
+<polygon points="349,168.5 349,187.5 369,178" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="359" y="201" fill="#64748b" font-size="9" text-anchor="middle">207</text>
+<rect x="379.54" y="172" width="33.08" height="12" rx="0" fill="#121316"/>
+<text x="396.08" y="182" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
 <polygon points="423.15,168.5 423.15,187.5 443.15,178" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
-<text x="433.15" y="201" fill="#64748b" font-size="9" text-anchor="middle">181</text>
-<rect x="453.69" y="172" width="33.08" height="12" rx="0" fill="#121316"/>
-<text x="470.23" y="182" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
-<polygon points="497.31,168.5 497.31,187.5 517.31,178" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
-<text x="507.31" y="201" fill="#64748b" font-size="9" text-anchor="middle">254</text>
+<text x="433.15" y="201" fill="#64748b" font-size="9" text-anchor="middle">293</text>
+<polygon points="460.23,168.5 460.23,187.5 480.23,178" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
+<text x="470.23" y="201" fill="#64748b" font-size="9" text-anchor="middle">294</text>
+<rect x="490.77" y="172" width="33.08" height="12" rx="0" fill="#121316"/>
+<text x="507.31" y="182" fill="#64748b" font-size="13" text-anchor="middle" font-weight="700">···</text>
 <polygon points="534.38,168.5 534.38,187.5 554.38,178" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
-<text x="544.38" y="201" fill="#64748b" font-size="9" text-anchor="middle">255</text>
+<text x="544.38" y="201" fill="#64748b" font-size="9" text-anchor="middle">511</text>
 <polygon points="571.46,168.5 571.46,187.5 591.46,178" fill="#121316" stroke="#64748b" stroke-width="1.2"/>
-<text x="581.46" y="201" fill="#64748b" font-size="9" text-anchor="middle">256</text>
+<text x="581.46" y="201" fill="#64748b" font-size="9" text-anchor="middle">512</text>
 <text x="96" y="182" fill="#e0e0e0" font-size="11" text-anchor="end" font-weight="700">IN</text>
 <line x1="100" y1="178" x2="109" y2="178" stroke="#e0e0e0" stroke-width="1.4"/>
 <polygon points="102,174 102,182 109,178" fill="#e0e0e0"/>
-<line x1="359" y1="206" x2="359" y2="216" stroke="#facc15" stroke-width="1.2"/>
-<text x="359" y="228" fill="#facc15" font-size="10.5" text-anchor="middle" font-weight="700">179 × 78 ps = 14 ns before the freeze</text>
-<text x="359" y="244" fill="#e0e0e0" font-size="10.5" text-anchor="middle">the edge came in at 40 - 14 = 26 ns</text>
+<line x1="321.92" y1="206" x2="321.92" y2="216" stroke="#facc15" stroke-width="1.2"/>
+<text x="321.92" y="228" fill="#facc15" font-size="10.5" text-anchor="middle" font-weight="700">206 × 68 ps = 14 ns before the freeze</text>
+<text x="321.92" y="244" fill="#e0e0e0" font-size="10.5" text-anchor="middle">206 × 256 / 294 = 179 ticks: the edge came in at 40 - 14 = 26 ns</text>
 </svg>

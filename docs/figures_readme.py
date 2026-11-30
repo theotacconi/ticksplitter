@@ -2,8 +2,9 @@
 edge placed by it, an input edge measured with it, and the calibration.
 
 Still images, no animation, no title or caption inside: the README's text explains them. The
-lines are drawn as rows of buffers, a few of them standing for all 256 (one per tick, as the
-README simplifies: on the chip a buffer is about 68 ps and the calibration turns taps into ticks).
+lines are drawn as rows of buffers, a few of them standing for all (numbers from
+the typical chip: a buffer of 68 ps, 294 in a clock; the lines are longer than a clock, so a
+faster chip still fits one, and the reference line's count turns buffers into ticks).
 
     python3 docs/figures_readme.py
 """
@@ -13,7 +14,8 @@ from figures import (BG, BLUE, DIM, GREEN, MUTED, OUT, PURPLE, TEXT, YELLOW, Fig
                      rect, text)
 
 W = 696
-TICK_PS = 78
+BUF_PS = 68          # a buffer on a typical chip
+PER_CLOCK = 294      # buffers in a clock there, as the reference line counts them
 
 
 def still(h: int, title: str, desc: str, parts: list[str], name: str) -> None:
@@ -100,23 +102,28 @@ def bracket(x0: float, x1: float, y: float, s: str, color: str) -> list[str]:
 # ------------------------------------------------------------------------------ the delay line
 
 def line_figure() -> None:
-    x0, x1, y = 96, 600, 92
-    items = [1, 2, 3, 4, None, 126, 127, 128, 129, 130, None, 253, 254, 255, 256]
-    p, xs = row(x0 + 14, x1 - 14, y, items, 128)
-    p += dimension(x0, x1, 34, "20 ns", BLUE)
-    for x in (x0, x1):
-        p.append(line(x, 44, x, y + 30, BLUE, 1, "3 3", 0.6))
+    """A line longer than a clock: on a typical chip a clock holds 294 buffers of 68 ps; the
+    rest are there for faster chips."""
+    x0, x1, y = 96, 640, 96
+    items = [1, 2, 3, None, 146, 147, 148, None, 293, 294, 295, None, 511, 512]
+    p, xs = row(x0 + 6, x1, y, items, 147)
+    xc = xs[294] + 4
+    p += dimension(x0, xc, 38, "20 ns: one clock", BLUE)
+    p.append(text((xc + x1) / 2 + 4, 34, "spare buffers,", MUTED, 9.5, "middle"))
+    p.append(text((xc + x1) / 2 + 4, 46, "for faster chips", MUTED, 9.5, "middle"))
+    for x in (x0, xc):
+        p.append(line(x, 48, x, y + 30, BLUE, 1, "3 3", 0.6))
         p += rising(x, y - 18)
         p.append(text(x, y + 52, "clock rising edge", BLUE, 10, "middle", 700))
     p.append(text(x0 - 22, y + 4, "IN", YELLOW, 11, "end", 700))
-    p += arrow(x0 - 18, y, x0 + 12, y, YELLOW)
-    x128 = xs[128] - 10
-    p.append(line(x128, y + 30, x128, y + 40, YELLOW, 1.2))
-    p.append(text(x128, y + 52, f"{TICK_PS} ps × 128 buffers = 10 ns", YELLOW, 10.5, "middle", 700))
+    p += arrow(x0 - 18, y, x0 + 4, y, YELLOW)
+    xk = xs[147] - 10
+    p.append(line(xk, y + 30, xk, y + 40, YELLOW, 1.2))
+    p.append(text(xk, y + 52, f"{BUF_PS} ps × 147 buffers = 10 ns", YELLOW, 10.5, "middle", 700))
     still(166, "A delay line",
-          "A row of buffers between two rising clock edges, 20 ns apart. An edge entered at the "
-          "first clock edge; the first 128 buffers are yellow, the edge passed them: 78 ps x 128 "
-          "buffers = 10 ns.", p, "readme_line.svg")
+          "A row of 512 buffers of 68 ps. One clock, 20 ns between two rising edges, holds 294 of "
+          "them; the rest are spare, for faster chips. An edge that entered at the first clock "
+          "edge has passed 147 buffers: 68 ps x 147 = 10 ns.", p, "readme_line.svg")
 
 
 # ------------------------------------------------------------------------------ output
@@ -131,7 +138,7 @@ def out_figure() -> None:
     p.append(rect(bx, by, 96, 24, BG, GREEN, rx=3))
     p.append(text(bx + 48, by + 16, "tick 144", GREEN, 11, "middle", 700))
     p.append(text(ax - 8, by + 37, "upper bits: which clock edge", PURPLE, 9.5, "end"))
-    p.append(text(bx + 104, by + 37, "lowest 8 bits: which tap", GREEN, 9.5))
+    p.append(text(bx + 104, by + 37, "lowest 8 bits: ticks after it", GREEN, 9.5))
     # flip-flop
     ry = 132
     fx = 34
@@ -142,15 +149,18 @@ def out_figure() -> None:
     p.append(rect(fx, ry - 15, 52, 30, BG, PURPLE, rx=3))
     p.append(text(fx + 26, ry + 4, "FF", PURPLE, 11, "middle", 700))
     # the line and its taps
-    items = [1, 2, 3, None, 143, 144, 145, None, 254, 255, 256]
+    tap = round(144 * PER_CLOCK / 256)                    # 165
+    p.append(text(bx + 104, by + 52, f"tap = 144 × {PER_CLOCK} / 256 = {tap}", GREEN, 9.5))
+    p.append(text(bx + 104, by + 65, f"({PER_CLOCK}: buffers in a clock)", MUTED, 9.5))
+    items = [1, 2, 3, None, tap - 1, tap, tap + 1, None, 511, 512]
     x0, x1 = 100, 600
-    rp, xs = row(x0, x1, ry, items, 144, numbers="above", pick=144)
+    rp, xs = row(x0, x1, ry, items, tap, numbers="above", pick=tap)
     p.append(line(fx + 52, ry, x0, ry, YELLOW, 2))
     p += rp
     my0, my1 = 196, 246
     mx0, mx1, nx0, nx1 = 112, 588, 290, 410
     for n, x in xs.items():
-        c, wd = (GREEN, 2) if n == 144 else (MUTED, 1)
+        c, wd = (GREEN, 2) if n == tap else (MUTED, 1)
         p.append(line(x + 2, ry, x + 2, my0, c, wd))
         p.append(f'<circle cx="{f(x + 2)}" cy="{ry}" r="2" fill="{c}"/>')
     slot = (x1 - x0) / len(items)
@@ -160,9 +170,9 @@ def out_figure() -> None:
     p.append(f'<polygon points="{mx0},{my0} {mx1},{my0} {nx1},{my1} {nx0},{my1}" fill="{BG}" '
              f'stroke="{TEXT}" stroke-width="1.4"/>')
     xo = (nx0 + nx1) / 2
-    p.append(line(xs[144] + 2, my0, xo, my1, GREEN, 2))
+    p.append(line(xs[tap] + 2, my0, xo, my1, GREEN, 2))
     p.append(text(222, my0 + 34, "MULTIPLEXER", TEXT, 10.5, "end", 700))
-    p.append(text(222, my0 + 47, "256 inputs, 1 output", MUTED, 9.5, "end"))
+    p.append(text(222, my0 + 47, "512 inputs, 1 output", MUTED, 9.5, "end"))
     # select, from the tick part
     sx = 664
     ym = (my0 + my1) / 2
@@ -170,15 +180,16 @@ def out_figure() -> None:
     p.append(line(bx + 96, by + 12, sx, by + 12, GREEN, 1.4))
     p.append(line(sx, by + 12, sx, ym, GREEN, 1.4))
     p += arrow(sx, ym, xr, ym, GREEN)
-    p.append(text(sx - 6, ym - 6, "select = 144", GREEN, 10, "end", 700))
+    p.append(text(sx - 6, ym - 6, f"select = {tap}", GREEN, 10, "end", 700))
     # the pin
     p += arrow(xo, my1, xo, my1 + 26, GREEN)
     p.append(text(xo, my1 + 42, "PIN", GREEN, 11, "middle", 700))
-    p.append(text(xo, my1 + 58, f"changes at 0 ns + 144 × {TICK_PS} ps = 11.25 ns", GREEN, 10.5, "middle"))
+    p.append(text(xo, my1 + 58, f"changes at 0 ns + {tap} × {BUF_PS} ps = {tap * BUF_PS / 1000:.2f} ns, 11.25 to a buffer", GREEN, 10.5, "middle"))
     still(318, "Placing an output edge",
           "The instant 11.25 ns is 144 ticks: clock 0 and 144 ticks. A flip-flop launches the new "
-          "level at rising edge 0 (0 ns) into a row of buffers; a multiplexer whose select input "
-          "is 144 connects tap 144 to the pin, which changes at 11.25 ns.", p, "readme_out.svg")
+          "level at rising edge 0 (0 ns) into a row of 512 buffers. A clock holds 294 of them, so "
+          "144 ticks are 144 x 294 / 256 = 165 buffers; a multiplexer whose select input is 165 "
+          "connects tap 165 to the pin, which changes at 165 x 68 ps = 11.22 ns.", p, "readme_out.svg")
 
 
 # ------------------------------------------------------------------------------ input
@@ -213,21 +224,22 @@ def in_figure() -> None:
     p += bracket(x(26), x(40), 86, "14 ns", YELLOW)
     # the line, frozen
     ry = 178
-    items = [1, 2, 3, None, 177, 178, 179, 180, 181, None, 254, 255, 256]
+    items = [1, 2, 3, None, 205, 206, 207, None, 293, 294, None, 511, 512]
     x0, x1 = 118, 600
-    rp, xs = row(x0, x1, ry, items, 179)
+    rp, xs = row(x0, x1, ry, items, 206)
     p.append(rect(x0 - 8, ry - 22, x1 - x0 + 16, 50, BG, BLUE, rx=5, width=1.8))
     p += rp
     p.append(text(x0 - 22, ry + 4, "IN", TEXT, 11, "end", 700))
     p += arrow(x0 - 18, ry, x0 - 9, ry, TEXT)
-    xk = xs[179] - 10
+    xk = xs[206] - 10
     p.append(line(xk, ry + 28, xk, ry + 38, YELLOW, 1.2))
-    p.append(text(xk, ry + 50, f"179 × {TICK_PS} ps = 14 ns before the freeze", YELLOW, 10.5, "middle", 700))
-    p.append(text(xk, ry + 66, "the edge came in at 40 - 14 = 26 ns", TEXT, 10.5, "middle"))
+    p.append(text(xk, ry + 50, f"206 × {BUF_PS} ps = 14 ns before the freeze", YELLOW, 10.5, "middle", 700))
+    p.append(text(xk, ry + 66, f"206 × 256 / {PER_CLOCK} = 179 ticks: the edge came in at 40 - 14 = 26 ns",
+                  TEXT, 10.5, "middle"))
     still(258, "Measuring an input edge",
           "An input edge at 26 ns runs down a row of buffers. The next rising clock edge, at 40 ns, "
-          "freezes the line: 179 buffers are yellow, 179 x 78 ps = 14 ns, so the edge came in at "
-          "40 - 14 = 26 ns.", p, "readme_in.svg")
+          "freezes the line: 206 buffers are yellow, 206 x 68 ps = 14 ns, so the edge came in at "
+          "40 - 14 = 26 ns; in ticks, 206 x 256 / 294 = 179.", p, "readme_in.svg")
 
 
 # ------------------------------------------------------------------------------ calibration
