@@ -37,7 +37,10 @@ module isa_check (
     input wire        pau_tx_on, pau_rx_on,        // PAU transmitter, receiver on
     input wire        tx_empty,                    // TX FIFO empty (SM status 6)
     input wire [15:0] tx_data,                     // the word a PULL would take
-    input wire        rx_full                      // RX FIFO full (SM status 7)
+    input wire        rx_full,                     // RX FIFO full (SM status 7)
+    // RESOLVED (isa_check_discrepancies.md, 2): the 4-word fronts PUSH and PULL see (ISA.md, FIFOs)
+    input wire        tx_front_empty,              // no word for PULL
+    input wire        rx_front_full                // no room for PUSH
 );
 
     // -------------------------------------------------------------------------
@@ -102,11 +105,9 @@ module isa_check (
                 case (c_src)
                     3'b000: c_raw = gpio_in[c_idx];
                     3'b001: c_raw = gpio_in[c_rpin];
-                    // AMBIGUOUS: ISA.md Conditions table lists Index 0..7 for IRQ and peer IRQ
-                    // flags without specifying Index 8..15; assumed out-of-range indices read 0
-                    // (matching reserved status indices) rather than wrapping modulo 8.
-                    3'b010: c_raw = c_idx[3] ? 1'b0 : irq[c_idx[2:0]];
-                    3'b011: c_raw = c_idx[3] ? 1'b0 : peer_irq[c_idx[2:0]];
+                    // RESOLVED (isa_check_discrepancies.md, 4): 8..15 read flag Index - 8
+                    3'b010: c_raw = irq[c_idx[2:0]];
+                    3'b011: c_raw = peer_irq[c_idx[2:0]];
                     3'b100: c_raw = x[c_idx];
                     3'b101: c_raw = y[c_idx];
                     3'b110: begin
@@ -114,7 +115,9 @@ module isa_check (
                             4'd0:    c_raw = (x == 16'd0);
                             4'd1:    c_raw = (y == 16'd0);
                             4'd2:    c_raw = (x == y);
-                            4'd3:    c_raw = timeout;
+                            // RESOLVED (isa_check_discrepancies.md, 5): wait cond until t
+                            // clears the flag before reading the condition
+                            4'd3:    c_raw = timeout && !(op == 3'b101 && insn[12:10] == 3'b110);
                             4'd4:    c_raw = (osr_cnt >= pull_limit);
                             4'd5:    c_raw = (isr_cnt >= push_limit);
                             4'd6:    c_raw = tx_empty;
@@ -334,9 +337,9 @@ module isa_check (
     wire        set_nop         = (!set_at_t && set_plus) ||
                                   (set_dst == 3'b101) || (set_dst == 3'b110) || (set_dst == 3'b111) ||
                                   (set_at_t && ((set_dst == 3'b010) || (set_dst == 3'b011)));
-    wire        set_pau_takes_t = (set_dst == 3'b100) && set_val[0] && !pau_tx_on && pau_status[0];
+    // RESOLVED (isa_check_discrepancies.md, 1): @t+ advances T on every SET PAU_CTL @t+
     wire        set_step_t      = set_at_t && set_plus &&
-                                  ((set_dst == 3'b000) || (set_dst == 3'b001) || set_pau_takes_t);
+                                  ((set_dst == 3'b000) || (set_dst == 3'b001) || (set_dst == 3'b100));
 
     // -------------------------------------------------------------------------
     // Formal assertions: one always @(*) block per instruction opcode
@@ -444,7 +447,7 @@ module isa_check (
                 assert (pau_status[3] == 1'b1);
             // Shift & autopush
             if (in_autopush) begin
-                assert (!rx_full);
+                assert (!rx_front_full);
                 assert (isr_n == 16'd0 && isr_cnt_n == 5'd0);
             end else begin
                 assert (isr_cnt_n == in_cnt_new);
@@ -453,7 +456,8 @@ module isa_check (
                 else
                     assert (isr_n == in_isr_shifted);
             end
-            // AMBIGUOUS: ISA.md says `@t = 1` on `IN PINS` is ignored when PAU RX is on, and `@t+`
+            // RESOLVED (isa_check_discrepancies.md, 6): ISA.md now says so. Was: AMBIGUOUS:
+            // ISA.md says `@t = 1` on `IN PINS` is ignored when PAU RX is on, and `@t+`
             // advances `T` after the sample takes `T`; assumed `+` is also ignored (leaving `T`
             // and `passed` unchanged) when `pau_rx_on == 1`.
             if (in_timed && in_plus)
@@ -481,13 +485,12 @@ module isa_check (
             // 16-bit OUT PINS to PAU TX requires empty 16-bit TX queue (ISA.md Sec. 4)
             if (out_to_pau && (out_cnt == 5'd16))
                 assert (pau_status[2] == 1'b1);
-            // OSR shift & post-shift autopull (tx_empty is whole FIFO; front may still be empty)
+            // OSR shift & post-shift autopull (RESOLVED, 2: from the TX front)
             if (out_post_pull) begin
-                if (tx_empty)
+                if (tx_front_empty)
                     assert (osr_n == out_osr_shifted && osr_cnt_n == out_cnt_new);
                 else
-                    assert ((osr_n == tx_data && osr_cnt_n == 5'd0) ||
-                            (osr_n == out_osr_shifted && osr_cnt_n == out_cnt_new));
+                    assert (osr_n == tx_data && osr_cnt_n == 5'd0);
             end else begin
                 assert (osr_n == out_osr_shifted && osr_cnt_n == out_cnt_new);
             end
@@ -497,7 +500,8 @@ module isa_check (
             assert (y_n       == ((out_dst == 3'b011) ? out_val : y));
             assert (isr_n     == ((out_dst == 3'b100) ? out_val : isr));
             assert (isr_cnt_n == ((out_dst == 3'b100) ? out_cnt : isr_cnt));
-            // AMBIGUOUS: ISA.md says `@t = 1` on `OUT PINS` is ignored when PAU TX is on, and `@t+`
+            // RESOLVED (isa_check_discrepancies.md, 6): ISA.md now says so. Was: AMBIGUOUS:
+            // ISA.md says `@t = 1` on `OUT PINS` is ignored when PAU TX is on, and `@t+`
             // advances `T` after the timed write takes `T`; assumed `+` is also ignored (leaving
             // `T` and `passed` unchanged) when `pau_tx_on == 1`.
             if (out_timed && out_plus)
@@ -660,7 +664,7 @@ module isa_check (
                     if (!pp_dir) begin // PUSH
                         assert (osr_n == osr && osr_cnt_n == osr_cnt);
                         if (do_push) begin
-                            if (pp_blk) assert (!rx_full);
+                            if (pp_blk) assert (!rx_front_full);
                             assert (isr_n == 16'd0 && isr_cnt_n == 5'd0);
                         end else begin
                             assert (isr_n == isr && isr_cnt_n == isr_cnt);
@@ -670,11 +674,11 @@ module isa_check (
                         if (do_pull) begin
                             assert (osr_cnt_n == 5'd0);
                             if (pp_blk) begin
-                                assert (!tx_empty && (osr_n == tx_data));
+                                assert (!tx_front_empty && (osr_n == tx_data));
                             end else begin
-                                // Non-blocking PULL: tx_empty is whole FIFO; front may be empty
-                                if (tx_empty) assert (osr_n == x);
-                                else          assert ((osr_n == tx_data) || (osr_n == x));
+                                // Non-blocking PULL (RESOLVED, 2: from the TX front)
+                                if (tx_front_empty) assert (osr_n == x);
+                                else                assert (osr_n == tx_data);
                             end
                         end else begin
                             assert (osr_n == osr && osr_cnt_n == osr_cnt);
@@ -708,11 +712,6 @@ module isa_check (
         end else begin
             assert (x_n == ((set_dst == 3'b010) ? {8'd0, set_val} : x));
             assert (y_n == ((set_dst == 3'b011) ? {8'd0, set_val} : y));
-            // AMBIGUOUS: ISA.md says `SET PAU_CTL` uses `@t` when TX turns on and ignores `@t`
-            // while already transmitting or draining, and `@t+` advances `T` after the write takes
-            // `T`. Assumed `SET PAU_CTL @t+` advances `T` (and clears `passed`) only when
-            // `Value[0] == 1 && !pau_tx_on && pau_status[0]` (TX turning on from idle), not
-            // unconditionally on all `SET PAU_CTL @t+`.
             if (set_step_t)
                 assert (t_n == t_plus_s && passed_r_n == 1'b0);
             else

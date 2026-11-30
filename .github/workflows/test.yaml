@@ -133,6 +133,9 @@ jobs:
       - name: Every event is queued in order, unchanged, or sets overrun
         run: cd test/formal && sby -f events.sby prove && sby -f events.sby cover
 
+      - name: Every one-clock instruction against an ISA checker written apart
+        run: cd test/formal && sby -f isa.sby bmc && sby -f isa.sby prove && sby -f isa.sby cover
+
       - name: The host's write data has the two clocks signoff.sdc gives it
         run: cd test/formal && yosys -q -s host_wdata_top.ys
 
