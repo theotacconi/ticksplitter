@@ -128,6 +128,14 @@ fact names where it was measured; the commits are in this repository's history.
   `config_merged.json` as tt_tool does, `run.sh <work> <tag>` runs LibreLane 3.1.0.dev3 in
   podman, `grt_batch.sh` runs variants to global routing in parallel. A full 8x4 flow takes
   2-3 h locally (6 threads); detailed routing is most of it.
+- Checks of a GitHub hardening without Actions minutes (done 2026-11-30 for d12be3d): `gh run
+  download <id> -n GDS_logs` and `-n tt_submission` still work. Sign-off: `scripts/tt_signoff.py
+  <logs>/runs/wokwi`. Precheck: tt-support-tools' `precheck/precheck.py --gds <gds>` with
+  `PDK_ROOT` at the PDK commit the action used (89d42ee; the cmos5l DRC deck includes a file from
+  `ihp-sg13g2/`, so fetch both `libs.tech/klayout` trees), Python modules gdstk, klayout and
+  pyyaml in a venv, and `klayout` on `PATH` a wrapper running the LibreLane container's. Gate
+  level: the submission's netlist as `test/gate_level_netlist.v`, `make GATES=yes` in the dev
+  container with `PDK_ROOT` holding the stdcell, io and SRAM Verilog models.
 - v3 on 8x4: about 416k um^2 of cells, 37 % of the core; with 4 TDC channels and 2 placers
   (G3c below) 549k, 54.8 %, still 0 DRC / LVS / antenna.
 

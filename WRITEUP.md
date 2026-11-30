@@ -14,7 +14,7 @@ mostly, how it was checked, with the commands to check it again.*
 | The chip is a USB device | a host written from the USB specification enumerates `usb_dev.asm`: descriptors, address, strings, configuration, a vendor round trip; and on the board, a PC | the USB rules; on the board, the PC's own USB stack | `python3 -m unittest programs/usb/test_usb.py` |
 | The RTL is the model | every program test and random programs run with the RTL beside the model, compared every clock; the harnesses are mutation-tested; they reach 93 % of the RTL's lines and 96 % of its branches | the documents the model implements | The RTL against the model |
 | A program cannot touch a pin outside its mask; the FIFOs lose nothing | proved by k-induction for every program and input | SymbiYosys | Formal proofs |
-| It is buildable | the official Tiny Tapeout flow and its precheck pass on GitHub: setup +0.91 ns in the slow corner, hold +0.13 ns in the fast one | Tiny Tapeout's own flow | `gds.yaml` |
+| It is buildable | the official Tiny Tapeout flow, its precheck and its gate-level test pass: setup +1.06 ns in the slow corner, hold +0.095 ns in the fast one | Tiny Tapeout's own flow | `gds.yaml` |
 
 What it does not claim is under [Limits](#limits-and-open-questions): what only silicon can tell
 (the lines' real taps, the clock's jitter, the pads), and how it will be measured
@@ -202,8 +202,10 @@ scale is what silicon must measure (On silicon, first: 2).
 ### Physical design
 
 Hardened with LibreLane on IHP sg13cmos5l by Tiny Tapeout's own flow (tt-gds-action, PDK
-89d42ee), on GitHub and locally, with its precheck: 45 548 cells, 14.8 mW. Signed off at 20 ns,
-setup and hold, in the slow (1.08 V, 125 C: +0.91 ns), typical and fast (hold +0.13 ns) corners; detailed-route DRC, LVS, antenna, slew and capacitance all clean; the
+89d42ee), on GitHub and locally, with its precheck and gate-level test (the last run hardened on
+GitHub, its checks run locally with Tiny Tapeout's precheck at the same PDK commit): 45 432
+cells, 15.8 mW. Signed off at 20 ns, setup and hold, in the slow (1.08 V, 125 C: +1.06 ns),
+typical and fast (hold +0.095 ns) corners; detailed-route DRC, LVS, antenna, slew and capacitance all clean; the
 PDK's KLayout DRC deck on the GDS: no violations. [KNOWLEDGE.md](KNOWLEDGE.md) records what
 closing timing took (timing-driven placement, products from registers, the delay lines'
 constraints, a hold race in the encoders that is real but clears itself).
@@ -390,7 +392,7 @@ at 2.5 clocks a half bit, is the one that needs the ticks.
   open-drain enables carry a false path (the placers' lines are delays by design); it also
   covers MISO, which the host samples at most every 6 clocks, 3 clocks after it changes. The
   encoders' flip-flops have a hold uncertainty of 0.05 ns, not 0.25 ns: their race is real, and
-  their own path (the latch, then one gate for the level) clears it, +0.13 ns at sign-off in the
+  their own path (the latch, then one gate for the level) clears it, +0.22 ns at sign-off in the
   fast corner; the clock's jitter is the same edge at both ends. The full margin made the repair
   add 4 ns of delay, past the slow corner's budget (`src/tick.sdc`).
 - **The clock's duty cycle is taken as 50 %.** The reference line measures the clock's rising
