@@ -243,7 +243,8 @@ module ts_sm (
     // ================================================================== time
     wire [31:0] now_t   = {now, 8'd0};
     wire [31:0] d_tn    = t_cur - now_t;                     // T - now
-    wire        ge_t    = d_tn[31] | (d_tn == 32'd0);        // now at or after T
+    wire        tn_nz   = d_tn[30:0] != 31'd0;
+    wire        ge_t    = d_tn[31] ? tn_nz : ~tn_nz;         // now at or after T: (now - T)[31] = 0
     wire        passed_e = passed | ge_t;                    // step 2.1
     wire        on_time = ~passed_e & ~d_tn[31] & (d_tn[30:9] != 22'd0);   // T - now >= 512
 
@@ -287,13 +288,13 @@ module ts_sm (
                            ts_c1 ? ts_b2_1[7:0] : ts_b2_0[7:0],
                            ts_c0 ? ts_b1_1[7:0] : ts_b1_0[7:0],
                            ts_b0[7:0]};
-    // time at least (used only when passed_e = 0, so 0 < d_tn < 2^31): delta > d_tn[30:0]
+    // time at least (used only when passed_e = 0, so 0 < d_tn <= 2^31): {0, delta} > d_tn
     // 8 nibbles reduced in a 3-level tree (faster than 8-bit bytes, half the area of a bit tree).
-    wire [7:0]  cg0 = {delta[30:28] > d_tn[30:28], delta[27:24] > d_tn[27:24],
+    wire [7:0]  cg0 = {{1'b0, delta[30:28]} > d_tn[31:28], delta[27:24] > d_tn[27:24],
                        delta[23:20] > d_tn[23:20], delta[19:16] > d_tn[19:16],
                        delta[15:12] > d_tn[15:12], delta[11:8]  > d_tn[11:8],
                        delta[7:4]   > d_tn[7:4],   delta[3:0]   > d_tn[3:0]};
-    wire [7:1]  ce0 = {delta[30:28] == d_tn[30:28], delta[27:24] == d_tn[27:24],
+    wire [7:1]  ce0 = {{1'b0, delta[30:28]} == d_tn[31:28], delta[27:24] == d_tn[27:24],
                        delta[23:20] == d_tn[23:20], delta[19:16] == d_tn[19:16],
                        delta[15:12] == d_tn[15:12], delta[11:8]  == d_tn[11:8],
                        delta[7:4]   == d_tn[7:4]};

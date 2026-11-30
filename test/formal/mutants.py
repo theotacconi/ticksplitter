@@ -60,6 +60,14 @@ MUTANTS = {
         ("ts_sm.v", "wire [15:0] out_mp = out_m & pin_mask;", "wire [15:0] out_mp = out_m;",
          "OUT writes pins outside PIN_MASK"),
     ],
+    ("isa", "prove"): [
+        ("ts_sm.v", "wire [7:0] pc_next  = (pc == wrap_top) ? wrap_bot : pc + 8'd1;",
+         "wire [7:0] pc_next  = pc + 8'd1;", "the PC ignores WRAP"),
+        ("ts_sm.v", "3'd3:    alu_r = alu_d | alu_s;", "3'd3:    alu_r = alu_d ^ alu_s;",
+         "ALU OR computes XOR"),
+        ("ts_sm.v", "wire        ge_t    = d_tn[31] ? tn_nz : ~tn_nz;",
+         "wire        ge_t    = d_tn[31] | ~tn_nz;", "passed at now - T = 2^31 (the bug it found)"),
+    ],
 }
 
 
