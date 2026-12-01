@@ -214,7 +214,7 @@ def check_pico_edges(board, host, pico, load) -> str:
     said = (f"pio 0-7 all see the edge; skew from pio 0, worst {worst:+d} ticks "
             f"({worst * TICK_NS:+.1f} ns): "
             + " ".join(f"{skews[i]:+d}/{skews[i + 1]:+d}" for i in range(0, 14, 2)))
-    if abs(worst) > 256:
+    if abs(worst) >= 256:                   # -256: X clamped at 0, pio q a clock or more early
         raise Failed(said)
     return said
 
