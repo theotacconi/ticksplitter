@@ -15,6 +15,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # proof (its .sby, task) -> [(file in src/, line as it is, the mutant, what it breaks)]
 MUTANTS = {
+    ("fifo", "prove"): [
+        ("fifo.v", "txr_rd1 == tx_size ? 8'd0 : txr_rd1;", "txr_rd1 == tx_size ? 8'd1 : txr_rd1;",
+         "the TX ring's reads wrap to its second word"),
+        ("fifo.v", "rxh <= rxh + {1'b0, do_rxst};", "rxh <= rxh;",
+         "the RX front stores the same word to the ring every time"),
+    ],
     ("placement", "prove"): [
         ("ts_sm.v", "pr[i] = pr[i - 1] & q_due[i] & ~cfl[i];", "pr[i] = pr[i - 1] & q_due[i];",
          "two delays for one output leave in one clock, OR-ed"),

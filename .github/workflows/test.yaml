@@ -113,10 +113,10 @@ jobs:
           echo "$RUNNER_TEMP/oss-cad-suite/bin" >> "$GITHUB_PATH"
 
       - name: The FIFOs deliver every word once, in order
-        run: cd test/formal && sby -f fifo.sby
+        run: cd test/formal && sby -f fifo.sby prove && sby -f fifo.sby cover
 
       - name: A state machine never touches a pin outside PIN_MASK
-        run: cd test/formal && sby -f sm_pins.sby prove
+        run: cd test/formal && sby -f sm_pins.sby prove && sby -f sm_pins.sby cover
 
       - name: A timed write leaves in its clock with its delay and level, or late
         run: cd test/formal && sby -f placement.sby prove && sby -f placement.sby cover

@@ -37,3 +37,15 @@ always @(*) begin
         assert (((nx_om | nx_dm) & ~(f_allowed | pin_mask)) == 16'd0);
     end
 end
+
+// not vacuous (sby -f sm_pins.sby cover): the SM writes pins, directions, timed outputs and the
+// PAU's under a mask that leaves pins out, fills the queue, and keeps a write queued under a
+// mask since narrowed
+always @(*) if (!f_init && rst_n) begin
+    cover (out_we != 16'd0 && pin_mask != 16'hFFFF);
+    cover (dir_we != 16'd0 && pin_mask != 16'hFFFF);
+    cover (te_we[0] && pin_mask != 16'hFFFF);
+    cover (pau_on[0] && pin_mask != 16'hFFFF);
+    cover (q_n == 3'd4);
+    cover (q_n != 3'd0 && (q_m[0] & ~pin_mask) != 16'd0);
+end

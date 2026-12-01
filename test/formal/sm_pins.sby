@@ -3,16 +3,21 @@
 #   sby -f sm_pins.sby prove    k-induction, with the queue's invariants: every reachable
 #                               state, for good (seconds)
 #   sby -f sm_pins.sby bmc      every state within 24 clocks of reset (minutes)
+#   sby -f sm_pins.sby cover    the covers: masked writes of each kind, a full queue, a
+#                               queued write under a narrowed mask
 # Mutants that drop the mask from set, out, the ALU's pin writes or the PAU fail both.
 [tasks]
 bmc
 prove
+cover
 
 [options]
 bmc: mode bmc
 bmc: depth 24
 prove: mode prove
 prove: depth 6
+cover: mode cover
+cover: depth 24
 
 [engines]
 smtbmc boolector

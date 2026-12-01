@@ -1,5 +1,11 @@
+[tasks]
+prove
+cover
+
 [options]
-mode prove
+prove: mode prove
+cover: mode cover
+cover: depth 24
 
 [engines]
 smtbmc yices
