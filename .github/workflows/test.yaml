@@ -139,5 +139,8 @@ jobs:
       - name: The host's write data has the two clocks signoff.sdc gives it
         run: cd test/formal && yosys -q -s host_wdata_top.ys
 
+      - name: The SRAM macros behave as the memories' flip-flop models
+        run: test/formal/sram.sh
+
       - name: Each proof rejects its planted bugs
         run: python3 test/formal/mutants.py

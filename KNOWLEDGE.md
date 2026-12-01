@@ -219,6 +219,12 @@ fact names where it was measured; the commits are in this repository's history.
   `d` with the old `sel` in the same step on Icarus 12 (22 edges for 8), not on TT's Icarus 13.
   A 1 fs inertial delay at its `q` makes the order irrelevant; on silicon `d` comes later,
   through the pin's 16:1 mux. Run cocotb on a stock Icarus too (a container: Ubuntu 24.04's is 12).
+- **The SRAM wrappers against the flip-flop models** (`test/formal/sram.sh`, 4 minutes): yosys
+  cannot reach into a submodule from a property (no hierarchical references), so instead of an
+  SBY harness, equiv_make pairs the two arrays word by word after `memory_map` (a memory cannot be
+  renamed, its mapped words can: 256 generated `rename`s) and rdata. With every state bit paired,
+  one step from equal states is the whole proof. IHP's model is in `ihp-sg13g2/libs.ref/sg13g2_sram`
+  (the cmos5l directory is a symlink to it; raw GitHub URLs do not follow symlinks).
 - **Equivalence of netlists** (`test/lec/lec.sh`, about 3 minutes): cut each netlist at its
   state (flops, line latches, SRAM macros become ports named after the instance; `cut.py`), so
   what is left is combinational, then sweep the miter with ABC's `fraig` (a port whose diff bit
