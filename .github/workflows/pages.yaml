@@ -1,0 +1,70 @@
+# GitHub Pages: the browser simulator (web/, the model in Pyodide) at the site's root, and the
+# 3D GDS viewer of the last gds run with gds and precheck green, under gds/ (what tt-gds-action's viewer job deploys,
+# which would replace the whole site).
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'sim/model/**'
+      - 'test/shared/bench.py'
+      - 'programs/**'
+      - '.github/workflows/pages.yaml'
+  workflow_run:
+    workflows: [gds]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read      # the gds run's artifacts
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v6
+
+      - name: The simulator
+        run: web/build.sh _site
+
+      - name: The GDS viewer of the last gds run whose gds and precheck jobs passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=""
+          for r in $(gh run list -w gds -b main -L 20 --json databaseId,status \
+                       -q '.[] | select(.status == "completed") | .databaseId'); do
+            if gh run view "$r" --json jobs -q '[.jobs[] | select(.name == "gds" or .name == "precheck")
+                 | .conclusion] | length == 2 and all(. == "success")' | grep -q true; then run=$r; break; fi
+          done
+          [ -n "$run" ] || { echo "no gds run with gds and precheck green"; exit 0; }
+          gh run download "$run" -n tt_submission -D sub
+          gh run download "$run" -n gds_render -D _site/gds
+          cp sub/*.gds _site/gds/tinytapeout.gds
+          cp sub/*.oas _site/gds/tinytapeout.oas
+          pdk=$(jq -r .PDK sub/pdk.json)
+          cat > _site/gds/index.html <<HTML
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>Ticksplitter: 3D GDS viewer</title>
+          <script>location.href = "https://gds-viewer.tinytapeout.com/?pdk=$pdk&model=" + encodeURIComponent(location.href.replace(/[^/]*$/, "") + "tinytapeout.oas");</script>
+          HTML
+          echo "gds run $run" > _site/gds/RUN.txt
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
