@@ -285,6 +285,18 @@ fact names where it was measured; the commits are in this repository's history.
   ABC's `iprove`, `&cec` and `dprove` did not close `sel[0]` in 30 minutes. Traps that made
   earlier miters vacuous (proved with a constant 0): `-ignore_gold_x`, `expose -input` on
   undriven cut wires, `$anyseq` cuts, a mutant xor that was `x ^ 1'h0`. Run a mutant first.
+- **Capture-recapture, round 1** (2026-12-01, commit 2dd04e8, `docs/capture/`): a fresh Claude
+  subagent found 10 bugs in two hours, all real, none in the RTL: 8 program headers promising a
+  rate or a tolerance their test's sweep stopped short of (uart_duplex, i2s_duplex, jtag, usb_rx,
+  hdlc_rx, mfm_controller, fourb5b_rx, dali_master), one off-by-one at the top of a range
+  (uart_autobaud at 512 clocks), one real loss (record.asm, a change 4 clocks after another).
+  Lesson: a sweep must include the extremes its header promises, not a comfortable inside; each
+  test now reaches its header's limit. The fixes measured each limit with seeds both ways before
+  writing it (e.g. hdlc_rx fails 1 in 24 at 7 clocks, 0 in 80 at 7.5 and 8: promise 8).
+- **A timed write on the PAU's pin** is the "shared" placer hazard: the RTL takes the timed
+  write's delay for the pin's change that clock (`src/ticksplitter.v`, `v0`), the model keeps the
+  PAU's, and lockstep flags the select. Keep the PAU's TX pin out of SET's range, and raise it
+  before `set pau_ctl` with `mov pins` (spi_log.asm).
 - **A host model per protocol direction**: the USB device was judged by `UsbHost` (the USB 2.0
   rules, not the program's), with the board's host deliberately late so the NAK path ran.
 
