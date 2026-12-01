@@ -219,6 +219,15 @@ fact names where it was measured; the commits are in this repository's history.
   `d` with the old `sel` in the same step on Icarus 12 (22 edges for 8), not on TT's Icarus 13.
   A 1 fs inertial delay at its `q` makes the order irrelevant; on silicon `d` comes later,
   through the pin's 16:1 mux. Run cocotb on a stock Icarus too (a container: Ubuntu 24.04's is 12).
+- **A placed edge in picoseconds** (`test/timing/placer_ps.py`, on a gds run's `final/sdf`; 20 s):
+  every select's path traced backward through the routed SDF, every instant and G checked, so a
+  proof under STA's delays (with placer.sby and placement.sby). gds 46502057922, latency per
+  channel and polarity fitted, G the best / within 1.1 % of it: nominal delays +-119 / 226 ps
+  fast, +-188 / 285 typ, +-197 / 312 slow; every arc anywhere in STA's [min, max] +-383 / 483,
+  +-407 / 477, +-421 / 509. The band is the coarse tree: a group of 16 taps takes 837 to 957 ps
+  typ through its own routed path (mean 925), a non-linearity no G removes; the fine taps are
+  1.27 coarse (the table assumes 1.25). Trace by pins, not names: the router inserts buffers
+  (`wireNNNNN`) between the line's taps and its muxes.
 - **The encoder against metastable latches** (`tick_enc.sby`, seconds): free latches at each edge
   plus one stray latch at least 3 taps from them; the code stays within one tap. Found on the way:
   with only the latches at the edge free, an encoder reading single latches meets the same bound
