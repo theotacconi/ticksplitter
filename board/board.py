@@ -55,7 +55,8 @@ class Serial:
 class Pads(Chip):
     """The model chip on the board (1 SM, as taped out): a bidirectional pin it drives reads its
     own value back (including sub-clock timed-output edges), an undriven one the recording played
-    on it, else its pull-up (tang_top.v, the cst file). The recordings start at clock `t0`, once
+    on it, else its pull-up (tang_top.v, the cst file); an input-only pin (11-15) the recording,
+    else 0. The recordings start at clock `t0`, once
     it is set; until then they hold their first level."""
 
     def __init__(self, play: dict[int, Capture] | None = None) -> None:
@@ -67,7 +68,8 @@ class Pads(Chip):
         self._last_in: int | None = None
 
     def _pad_in(self, out: int, oe: int, ext: int) -> int:
-        return out & oe | ~oe & (TT_PADS[2] & ~self.played | ext)
+        bidir = TT_PADS[2]                                # pins 11-15 read ui_in alone
+        return (out & oe | ~oe & (bidir & ~self.played | ext)) & bidir | ext & ~bidir
 
     def _run_clock(self) -> None:
         out, oe = self.pins
@@ -131,7 +133,7 @@ class Board:
     def ask(self, line: str, ok: Callable[[str], bool] = lambda a: True,
             what: str = "") -> str:
         answer = self.port.ask(line)
-        if answer.startswith("e") or not ok(answer):
+        if answer.startswith("e ") or not ok(answer):         # an error: "e <reason>"
             raise IOError(f"bridge: {line[:40]!r} -> {answer[:60]!r} {what}".rstrip())
         return answer
 

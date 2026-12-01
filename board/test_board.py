@@ -18,6 +18,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "test" / "learn")]
 import bringup                                           # noqa: E402
 import loopback                                          # noqa: E402
 from board import Board, Model                           # noqa: E402
+from chip import PC                                      # noqa: E402
 from host import Host                                    # noqa: E402
 from learn import Capture, write_sigrok                  # noqa: E402
 from seeds import seeded                                 # noqa: E402
@@ -164,6 +165,21 @@ class Listen(unittest.TestCase):
         self.assertEqual(len(got), len(keys))
         for line, w in zip(got, want):
             self.assertTrue(line.startswith(w) and line.endswith("CRC ok"), line)
+
+
+class Pads(unittest.TestCase):
+
+    def test_a_recording_on_an_input_only_pin(self):
+        """Pins 11-15 read ui_in: a recording played there, whatever the chip drives."""
+        m = Model({11: Capture(1, [])})
+        m.chip.step(5)
+        self.assertEqual(m.chip.pin_in >> 11 & 1, 1)
+
+    def test_a_word_starting_with_e_is_no_error(self):
+        """MISO words are hex: STATUS with a PC of 0xE0..0xEF starts with 'e', and is an answer."""
+        host = Host(Board(Model()))
+        host.write(0, PC, 0xE0)
+        self.assertEqual(host.read(0, PC), [0xE0])
 
 
 class Bridge(unittest.TestCase):
