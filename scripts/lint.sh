@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The RTL's lint (AGENT.md, Testing): Yosys's hierarchy and checks, then Verilator -Wall on the
+# The RTL's lint (agents/AGENT.md, Testing): Yosys's hierarchy and checks, then Verilator -Wall on the
 # Tiny Tapeout top and on the core alone with 2 and 4 SMs. Fails on any warning. Needs yosys and
 # verilator (the container: scripts/dev.sh scripts/lint.sh). Waivers, each with its reason:
 # scripts/lint.vlt.

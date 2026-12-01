@@ -5,7 +5,7 @@
 ; exact bit timing while the program is already on the next word.
 ; Pins: UART TX = 0 (out_base, PAU TX, timed output), SCK = 1 (set_base, timed output), MOSI = 2,
 ;   CS_N = 3, MISO = 4 (in_base). TX is the PAU's alone: a timed write to it would share its placer
-;   (KNOWLEDGE.md, hazards).
+;   (agents/KNOWLEDGE.md, hazards).
 ; Parameters: Y = SCK half-period H in ticks (default 2560: 2.5 MHz SCK at 50 MHz, exact; H >= 2304
 ;   ticks, 9 clocks: a sample of MISO comes 2 to 3 clocks after its edge, and the next bit's MOSI
 ;   is chosen by a branch); the PAU half-bit sets the UART rate (default 1 Mbaud at 50 MHz).

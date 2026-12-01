@@ -38,7 +38,7 @@ STEPS=(
 "formal_mutants|30 min|-|python3 test/formal/mutants.py"
 "ablation|30 min|-|python3 test/ablation/ablation.py"
 "capture|1 s|-|python3 docs/capture/estimate.py"
-"predictions|1 s|-|grep -q \$(sha256sum test/silicon/predictions.json | cut -c1-16) KNOWLEDGE.md && echo sealed hash matches"
+"predictions|1 s|-|grep -q \$(sha256sum test/silicon/predictions.json | cut -c1-16) agents/KNOWLEDGE.md && echo sealed hash matches"
 "signoff|1 s|gds|python3 scripts/tt_signoff.py \$gds/runs/wokwi"
 "gate_level|25 min|gds|python3 test/gl_sdf.py \$gds/runs/wokwi/final \$root/.pdk_lib/pdk && for c in fast typ slow; do (cd test && make -B GATES=yes GL_SDF=1 CORNER=\$c PDK_ROOT=\$root/.pdk_lib/pdk >/dev/null && python3 -m cocotb_tools.check_results results.xml) || exit 1; done"
 "lec|40 min|gds|test/lec/lec.sh \$gds/runs/wokwi/06-yosys-synthesis/*.nl.v \$gds/runs/wokwi/final/nl/*.nl.v"

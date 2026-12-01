@@ -206,7 +206,7 @@ Hardened with LibreLane on IHP sg13cmos5l by Tiny Tapeout's own flow (tt-gds-act
 GitHub, its checks run locally with Tiny Tapeout's precheck at the same PDK commit): 45 432
 cells, 15.8 mW. Signed off at 20 ns, setup and hold, in the slow (1.08 V, 125 C: +1.06 ns),
 typical and fast (hold +0.095 ns) corners; detailed-route DRC, LVS, antenna, slew and capacitance all clean; the
-PDK's KLayout DRC deck on the GDS: no violations. [KNOWLEDGE.md](KNOWLEDGE.md) records what
+PDK's KLayout DRC deck on the GDS: no violations. [agents/KNOWLEDGE.md](agents/KNOWLEDGE.md) records what
 closing timing took (timing-driven placement, products from registers, the delay lines'
 constraints, a hold race in the encoders that is real but clears itself).
 

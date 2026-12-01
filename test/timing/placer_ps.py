@@ -7,7 +7,7 @@ cell outside the line with more than one input (the pin multiplexer, common to e
 edge placed d ticks into its clock leaves through select(d, G) (ISA.md, Timed outputs) behind a
 fixed latency per channel and polarity (what gate level and silicon fit). For each of the 256
 instants, both channels and polarities, and every G within +-SKEW of the best one (REF's bias
-from the clock skew, KNOWLEDGE.md), eps bounds |delay - latency - d * T / 256|: exhaustive, so a
+from the clock skew, agents/KNOWLEDGE.md), eps bounds |delay - latency - d * T / 256|: exhaustive, so a
 proof under the corner's delays. Twice: with STA's nominal delays, and with every arc anywhere
 in STA's [min, max] (the same arc the same in every path). The rest of the chain is proved
 apart: placer.sby (the select is select(d, G)), placement.sby (the edge goes out in its clock,

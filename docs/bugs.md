@@ -1,7 +1,7 @@
 # Bugs
 
 Every bug found since the RTL freeze was prepared (2026-11-30): what it was, what found it, the
-fix. Earlier bugs are in the history and in KNOWLEDGE.md, Verification.
+fix. Earlier bugs are in the history and in agents/KNOWLEDGE.md, Verification.
 
 | Date | Where | Bug | Found by | Fix |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@ fix. Earlier bugs are in the history and in KNOWLEDGE.md, Verification.
 | 2026-12-01 | program `mfm_controller.asm` | Promised reads up to 12.5 Mbit/s at +-3 %; at 8 clocks a cell (6.25 Mbit/s) -2 % and -3 % and at 4 clocks -1 % sectors are lost. The sweep covered 16 to 128 clocks. | Capture-recapture round 1, team A (finding 7). | The header promises up to 5 Mbit/s (H >= 1280, 10 clocks a cell); the sweep reads and writes at 10 clocks. |
 | 2026-12-01 | program `fourb5b_rx.asm` | Promised H >= 512 ticks with +-10 %; wrong symbols at 4 clocks a bit (+-10 %, +5 %) and 8 clocks (-10 %). The sweep started at 16. | Capture-recapture round 1, team A (finding 8). | The header promises H >= 1280 (10 clocks a bit); the sweep starts there, at -10 %. |
 | 2026-12-01 | program `dali_master.asm` | Promised symmetric +-25 % half-bit tolerance; half-bits 23 % short and more are misread (25 % long are fine). The sweep covered +-20 %. | Capture-recapture round 1, team A (finding 10). | The header promises 22 % short and 25 % long (IEC asks 20 %); the sweep runs both at 16 clocks a half-bit, the header's fastest. |
-| 2026-12-01 | `test/timing/latch_tau.py` | The ngspice deck's PWL times had 7 digits (1 fs at 2 ns): the three smallest deltas made one deck, the fit flattened, and the latch's tau read low. Slow corner: tau 25 / 30 ps instead of 31 / 33, MTBF 2 years instead of 0.13. | Capture-recapture round 1, team B (finding 1). | `eb73292`: times keep every digit; tau() asserts each delta its own deck; KNOWLEDGE.md corrected. |
+| 2026-12-01 | `test/timing/latch_tau.py` | The ngspice deck's PWL times had 7 digits (1 fs at 2 ns): the three smallest deltas made one deck, the fit flattened, and the latch's tau read low. Slow corner: tau 25 / 30 ps instead of 31 / 33, MTBF 2 years instead of 0.13. | Capture-recapture round 1, team B (finding 1). | `eb73292`: times keep every digit; tau() asserts each delta its own deck; agents/KNOWLEDGE.md corrected. |
 | 2026-12-01 | `board/board.py` | `Board.ask` took any answer starting with `e` for the bridge's error: a MISO word `e0..ef` (STATUS with PC 0xE0..) raised. `Pads` gave the input-only pins 11-15 the chip's own output, not the recording played there. | Capture-recapture round 1, team B (findings 2, 3). | `ab330a1`: an error is `e `; input-only pins read their recording; tests of both. |
 | 2026-12-01 | `board/bench_check.py` | The pin-skew check clamped a pin a clock or more early to -256 and passed it (`abs > 256`). | Capture-recapture round 1, team B (finding 14). | `5904a34`: `>= 256` fails it. |
 | 2026-12-01 | `sim/model/asm.py` | `.open_drain 1 2` (pins by spaces) set pin 12: the list was joined, then split on commas. | Capture-recapture round 1, team B (finding 15). | `7605195`: split on spaces and commas; a test. |

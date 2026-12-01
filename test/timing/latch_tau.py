@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PDK = ROOT / ".pdk_lib" / "ihp"
-SHA = "89d42ee6d2fd9b50b86a1aada6fee6673c3e6008"      # the flow's PDK (KNOWLEDGE.md)
+SHA = "89d42ee6d2fd9b50b86a1aada6fee6673c3e6008"      # the flow's PDK (agents/KNOWLEDGE.md)
 CMOS5L = PDK / "ihp-sg13cmos5l"
 OSDI = CMOS5L / "libs.tech/ngspice/osdi"
 CORNERS = {"typ": ("mos_tt", 25, 1.20, "nom_typ_1p20V_25C"), "slow": ("mos_ss", 125, 1.08, "nom_slow_1p08V_125C"),

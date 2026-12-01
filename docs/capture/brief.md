@@ -21,7 +21,7 @@ programs' headers and the code's own comments. A test that cannot fail (it would
 broken implementation) is a bug too.
 
 Not bugs: limits the documents already state (`WRITEUP.md`, "Limits and open questions";
-`KNOWLEDGE.md`), bugs already fixed (`docs/bugs.md`), style, missing features, wishes.
+`agents/KNOWLEDGE.md`), bugs already fixed (`docs/bugs.md`), style, missing features, wishes.
 
 You may run anything inside `<DIR>`: `python3` for the model and the program tests
 (`python3 programs/<protocol>/test_<protocol>.py`), and, if it works for you,

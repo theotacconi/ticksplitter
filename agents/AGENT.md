@@ -1,5 +1,7 @@
 # Agent Notes
 
+*Paths are from the repository root. Human docs: README.md, ARCHITECTURE.md, MANUAL.md, WRITEUP.md; these agents/ notes are for the agents that build and check the project.*
+
 `Ticksplitter` is a protocol emulator chip where time is data: a pin change carries the instant it must happen at, an input edge comes with the instant it happened at, both to a tick of 1/256 of a clock (78 ps at 50 MHz), measured by tapped delay lines in standard cells. It targets Tiny Tapeout (IHP 130nm CMOS5L, 8x4 tiles) and the Gowin FPGA of the Tang Nano 20K. It grew out of openPIO (tag `openpio-v3`, github.com/theotacconi/openPIO), a cycle-accurate 16-bit PIO with a parametric line layer: what openPIO learned is in `KNOWLEDGE.md`; read it before an architectural, timing or physical choice.
 
 ## Goals
@@ -66,7 +68,7 @@
 * `board/`: the chip or the FPGA from the PC: a Raspberry Pi Pico as USB-to-SPI bridge (`pico/main.py`, MicroPython), `board.py` with Chip's `spi` for `host.py` (`Model`: the same over the model, recordings played on its pins), `bringup.py` the first checks, `listen.py` a logic analyzer's recording (sigrok `.sr`) to a learned receiver on the board, `test_board.py` both on the model.
 * Human docs: `README.md` (what it is, quick start), `ARCHITECTURE.md` (how it works), `MANUAL.md` (programmer's manual, its encodings checked by `test/model/test_manual.py`), `WRITEUP.md` (how it was designed and checked), `docs/info.md` (datasheet), `board/DEMO.md`. Plain, short, for people; no openPIO. `docs/diagrams.py` draws `docs/architecture.svg` and the block drawings of `docs/blocks/`.
 * `src/tick_in.v` (an input's edges to a fraction of a tap, twice a clock), `src/tick_line.v` (the tick line's simulation model) and `src/tick_line_cells.v` (the same on CMOS5L cells); `test/tick/` checks the channel in every corner.
-* `KNOWLEDGE.md`: the project's know-how: decisions and why, timing and physical lessons, verification, protocols, board, the feasibility numbers.
+* `agents/KNOWLEDGE.md`: the project's know-how: decisions and why, timing and physical lessons, verification, protocols, board, the feasibility numbers.
 * `docs/`: `info.md` (Tiny Tapeout datasheet, required by the docs and gds workflows), `diagrams.py` and the SVGs it generates.
 * `flow/`: the OpenDB scripts the LibreLane plugins run (see `src/`).
 * `scripts/`: `dev.sh` (container), `area.sh` (CMOS5L cell area of a design), `area_by_reg.py` (that area charged to the registers it feeds), `sta.sh` (pre-layout slow-corner timing, worst arrival per register, the SRAM's 5.3 ns on the instruction), `tt_signoff.py` (checks a gds run's logs).

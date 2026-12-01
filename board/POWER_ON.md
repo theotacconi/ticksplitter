@@ -53,4 +53,4 @@ residual are OUT, as they must be: its placers are a wire.
 
 Write 0 to the placers' gain (`TICK_CFG[15:6]`): every edge leaves on its clock's edge, and the
 chip is a clocked one. What still works then: `test/ablation/results.txt` (22 of 28 test files
-keep every function; KNOWLEDGE.md, "What the ticks add").
+keep every function; agents/KNOWLEDGE.md, "What the ticks add").

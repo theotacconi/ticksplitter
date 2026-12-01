@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cell area of a design with the IHP SG13CMOS5L standard cells, as AGENT.md asks for any addition,
+# Cell area of a design with the IHP SG13CMOS5L standard cells, as agents/AGENT.md asks for any addition,
 # and ABC's estimate of its longest register-to-register logic delay in the slow corner (no wires,
 # no SRAM: add the IMEM's 5.3 ns clock-to-output to paths that start at the instruction). Yosys
 # runs in the dev container; the Liberty files are fetched once into .pdk_lib/ (git-ignored).

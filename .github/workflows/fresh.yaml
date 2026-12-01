@@ -2,7 +2,7 @@
 # TICKSPLITTER_SEED set (test/shared/seeds.py) and the lockstep benches with seeds of their own, all
 # from one seed, the run's id unless one is given; and what the benches reach of the RTL
 # (test/lockstep/coverage.py), in the run's summary. A failure is run again locally with the
-# seed the summary prints: a test that fails only on fresh data is a finding (AGENT.md).
+# seed the summary prints: a test that fails only on fresh data is a finding (agents/AGENT.md).
 name: fresh
 
 on:
