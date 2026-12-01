@@ -1,22 +1,18 @@
-# Two cut netlists (cut.py) of one design: the miter of their outputs, for ABC. lec.sh sets GOLD,
-# GATE and OUT. Cells are functional from the liberty file.
+# The miter of two cut netlists (cut.py) as AIGER for ABC; lec.sh sets GOLD, GATE, TOP (cut.py
+# --miter) and OUT. Cells are functional from the liberty file.
 read_liberty -ignore_miss_func .pdk_lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
 design -save cells
 read_verilog GOLD
-hierarchy -top tt_um_theotacconi_ticksplitter
-flatten
 rename tt_um_theotacconi_ticksplitter gold
 design -stash gold
 design -load cells
 read_verilog GATE
-hierarchy -top tt_um_theotacconi_ticksplitter
-flatten
 rename tt_um_theotacconi_ticksplitter gate
 design -stash gate
-design -copy-from gold -as gold gold
-design -copy-from gate -as gate gate
-tee -o OUT.ports select -count gold/i:* gold/o:*
-miter -equiv -flatten gold gate miter
-hierarchy -top miter
-techmap; opt -fast; aigmap; opt_clean
-write_aiger OUT.aig
+design -load cells
+design -copy-from gold gold
+design -copy-from gate gate
+read_verilog TOP
+hierarchy -top lec
+flatten; techmap; opt -fast; aigmap; opt_clean
+write_aiger OUT

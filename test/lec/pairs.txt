@@ -1,0 +1,6 @@
+# RTL register  ->  name of its flop in the synthesis netlist, where no rule of cut.py finds it.
+# A wrong pair only makes the proof fail. d_tn = t_cur - {now, 8'd0}: its low 8 bits are t_cur's.
+u_chip.g_sm[0].u_sm.t_cur[4] u_chip.g_sm[0].u_sm.d_tn[4]
+u_chip.g_sm[0].u_sm.t_cur[5] u_chip.g_sm[0].u_sm.d_tn[5]
+u_chip.g_sm[0].u_sm.t_cur[6] u_chip.g_sm[0].u_sm.d_tn[6]
+u_chip.g_sm[0].u_sm.t_cur[7] u_chip.g_sm[0].u_sm.d_tn[7]

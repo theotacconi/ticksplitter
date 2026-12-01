@@ -1,0 +1,12 @@
+# The RTL as the flow read it, its registers mapped onto the flop cell the flow uses and every
+# net split into bits, written out for cut.py --by-net (lec.sh). SRC and OUT are set by lec.sh.
+read_liberty -lib .pdk_lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+read_verilog SRC/sram_blackbox.v
+read_verilog -DSYNTHESIS SRC/tt_um_theotacconi_ticksplitter.v SRC/spi.v SRC/ticksplitter.v SRC/ts_sm.v SRC/pau.v SRC/fifo.v SRC/tick_in.v SRC/tick_line_cells.v SRC/imem_sram.v SRC/fifo_ram_sram.v
+hierarchy -top tt_um_theotacconi_ticksplitter
+proc; flatten; opt_clean; memory_map; opt -fast; opt_dff -sat
+techmap; opt -fast -full; opt_dff -sat; opt -fast -full
+dfflegalize -cell $_DFF_PN0_ 01
+dfflibmap -liberty .pdk_lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+opt_clean; splitnets
+write_verilog -noattr OUT

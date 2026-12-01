@@ -219,6 +219,17 @@ fact names where it was measured; the commits are in this repository's history.
   `d` with the old `sel` in the same step on Icarus 12 (22 edges for 8), not on TT's Icarus 13.
   A 1 fs inertial delay at its `q` makes the order irrelevant; on silicon `d` comes later,
   through the pin's 16:1 mux. Run cocotb on a stock Icarus too (a container: Ubuntu 24.04's is 12).
+- **Equivalence of netlists** (`test/lec/lec.sh`, about 3 minutes): cut each netlist at its
+  state (flops, line latches, SRAM macros become ports named after the instance; `cut.py`), so
+  what is left is combinational, then sweep the miter with ABC's `fraig` (a port whose diff bit
+  becomes constant 0 is proved). Placement and routing keep instance names, so the routed netlist
+  against the synthesis netlist is proved whole; the router renames nets and swaps the pins of
+  symmetric cells, so never pair by net name. The RTL against the synthesis netlist pairs flops
+  by register name (yosys keeps it on the Q net, through `assign` aliases); 323 of 11138 ports
+  stay undecided, all time arithmetic (event times `ea_t`/`eb_t`/`pev_t`, the out lines' `sel`):
+  ABC's `iprove`, `&cec` and `dprove` did not close `sel[0]` in 30 minutes. Traps that made
+  earlier miters vacuous (proved with a constant 0): `-ignore_gold_x`, `expose -input` on
+  undriven cut wires, `$anyseq` cuts, a mutant xor that was `x ^ 1'h0`. Run a mutant first.
 - **A host model per protocol direction**: the USB device was judged by `UsbHost` (the USB 2.0
   rules, not the program's), with the board's host deliberately late so the NAK path ran.
 
