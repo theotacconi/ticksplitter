@@ -143,14 +143,15 @@ class EdgeTimes(unittest.TestCase):
 class TwoPins(unittest.TestCase):
 
     def test_edges_of_two_pins_in_one_stream(self):
-        """edges2.asm: random sub-clock edges on pins 0 and 1, some within a clock of each other:
-        every edge in order with its pin and level, each time within 4 ticks (one unit), the
-        sum of the intervals within a unit of the time."""
+        """edges2.asm: random sub-clock edges on pins 0 and 1, some within a clock of each other,
+        and a gap of 1000 clocks: every edge in order with its pin and level; the gap reads 16383
+        (or more), and from each end of it every edge's time within 4 ticks (one unit)."""
         rnd = seeded(12)
         edges, t, lv = [], 30 * 256, [0, 0]
         for k in range(100):
             close = k % 2 and rnd.random() < 0.5         # half the odd edges a clock or less after,
             t += rnd.randrange(1, 256) if close else rnd.randrange(8 * 256, 40 * 256)
+            t += 1000 * 256 if k == 50 else 0
             p = 1 - edges[-1][1] if close else rnd.randrange(2)   # on the other pin
             lv[p] ^= 1
             edges.append((t, p, lv[p]))
@@ -162,8 +163,11 @@ class TwoPins(unittest.TestCase):
         self.assertFalse(bench.chip.sms[0].overrun, "no event queue overrun")
         words = bench.received[0]
         self.assertEqual([(w >> 1 & 1, w & 1) for w in words], [(p, v) for _, p, v in edges], "pin, level")
-        times = [edges[0][0] + 4 * s for s in itertools.accumulate(w >> 2 for w in words)]
-        self.assertTrue(all(abs(g - e) <= 4 for g, (e, _, _) in zip(times, edges)), "each edge's time")
+        self.assertEqual(words[50] >> 2, 16383, "the gap: 16383")
+        for a, b in ((0, 50), (50, 100)):
+            times = [edges[a][0] + 4 * s for s in itertools.accumulate(w >> 2 for w in words[a + 1:b])]
+            self.assertTrue(all(abs(g - e) <= 4 for g, (e, _, _) in zip(times, edges[a + 1:b])),
+                            f"the times of edges {a + 1} to {b - 1}")
 
 
 class Record(unittest.TestCase):

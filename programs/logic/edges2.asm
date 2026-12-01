@@ -1,14 +1,16 @@
 .program edges2
 ; Edges of two pins in one stream, timed input A (tick_a) and B (tick_b): one word an edge, the
-; interval since the edge before it in 2^U ticks in bits 15:2 (14 bits: up to 16383 units),
-; bit 1 the channel (1: B), bit 0 the pin's new level. The first edge anchors the time and
-; reads interval 0. Default U = 2 (4 ticks, 312.5 ps at 50 MHz; intervals up to 256 clocks).
-; Carrying the remainder in T (time + x) keeps the sum of the intervals within a unit of the
-; time. Edges >= 8 clocks apart on average (each channel's 4-deep queue absorbs bursts).
-.unit 2
+; interval since the edge before it in 4-tick units in bits 15:2 (312.5 ps at 50 MHz; 16383 for
+; 16383 units or more: up to 256 clocks), bit 1 the channel (1: B), bit 0 the pin's new level.
+; The first edge anchors the time and reads interval 0. T follows every edge less the interval's
+; remainder, so the sum of the intervals stays within a unit of the time, and a long gap costs
+; nothing but its own word. Edges >= 12 clocks apart on average (each channel's 4-deep queue
+; absorbs bursts).
+.unit 0
 .tick_a 0
 .tick_b 1
 .shift_in left
+.shift_out left
 .push_thresh 16
 
     wait event any
@@ -18,10 +20,14 @@
 .wrap_target
 next:
     wait event any          ; the earlier of A's and B's next edges
-    time x                  ; X = (E - T) >> U
-    time + x                ; T += X << U
+    time x                  ; X = E - T in ticks, at most 65535
+    time event + 0
+    set y, 3
+    and y, x
+    time - y                ; T = E less X's remainder in 4 ticks, carried into the next interval
 tag:
-    in x, 14
+    mov osr, x
+    out isr, 14             ; X[15:2]
     jmp status event_b, b
     jmp status event_level, a1
     in null, 2 auto         ; A fell
