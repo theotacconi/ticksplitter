@@ -237,6 +237,13 @@ fact names where it was measured; the commits are in this repository's history.
   DNL 28 / 42 / 50. Fast: +-114 / 168 / 190 ps, slow +-220 / 335 / 387. Most of the error is the
   layout's, not mismatch: sigma 0 gives INL 109 and +-207 (one G from the slope; the best G
   +-188, placer_ps.py). sigma 3 / 9 %: +-149 / 183 median.
+- **The self-test at gate level** (`test_selftest`, `make GATES=yes GL_SDF=1 CORNER=...`, ~35 min a
+  corner; uio[4] looped back with no pad delay; 256 fractions x 2 polarities). fast / typ / slow,
+  rise and fall: latency 3.66 / 5.82 / 9.35 and 3.60 / 5.63 / 9.12 ns; scale 1.024 / 1.008 /
+  1.015 and 1.027 / 1.016 / 1.015; worst residual 178 / 246 / 260 and 211 / 238 / 244 ps. The
+  scale is the placer's against the input line's, both calibrated by REF: 1-3 % off, the gain's
+  layout bias (KNOWLEDGE, Ticksplitter with routed delays). The residuals sit at the +-188 ps
+  `placer_ps.py` bound plus the input's quantization.
 - **Latch metastability from the PDK's transistors** (`test/timing/latch_tau.py`, 7 min in the
   container: ngspice 42 + OpenVAF 23.5.0, the PDK's PSP models compiled to OSDI 0.3; OpenVAF-
   reloaded writes 0.4, which ngspice 42 refuses). tau of the regenerative loop, dlhrq / dllrq:
