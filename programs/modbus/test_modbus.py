@@ -19,12 +19,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
-from bench import Bench                                  # noqa: E402
+from bench import Bench, Device                          # noqa: E402
 from devices import UartRx, UartTx, crc16_modbus         # noqa: E402
 from sigrok import modbus as sigrok_modbus, uart as sigrok_uart   # noqa: E402
 from seeds import seeded                                 # noqa: E402
 
 RX, TX, DE = 0, 1, 2       # RS-485 transceiver: RO, DI, DE
+MASTER = 3                 # a probe on the master's line, before the transceiver
 UNIT = 4                   # 16 ticks/unit in modbus_rx.asm / modbus_slave.asm
 FAST_BIT = 32              # clocks/bit for fast tests
 CHAR = 11 * FAST_BIT       # clocks a character at FAST_BIT
@@ -135,9 +136,24 @@ class ModbusRx(unittest.TestCase):
         self.assertTrue(bench.chip.sms[0].irq_flags[0])
 
 
+class Rs485(Device):
+    """A half-duplex transceiver: RO is the master's line, or DI's echo while DE is high; the
+    master's line itself on the probe pin, for the decoder."""
+
+    def __init__(self, master: UartTx) -> None:
+        super().__init__()
+        self.master, self.drive = master, {RX: 1, MASTER: 1}
+
+    def tick(self, t: int, levels: int) -> None:
+        self.master.tick(t, levels)
+        line = self.master.drive[RX]
+        self.drive = {RX: levels >> TX & 1 if levels >> DE & 1 else line, MASTER: line}
+
+
 def slave(requests, replies):
     """The master sends the requests, each followed by 16 characters of silence (room for the
-    reply); the host queued every reply (N, then the bytes) before the first request."""
+    reply), through the slave's RS-485 transceiver, which echoes the reply on RO; the host
+    queued every reply (N, then the bytes) before the first request."""
     data, gaps = [], []
     for f in requests:
         data += f
@@ -146,7 +162,8 @@ def slave(requests, replies):
     bench = Bench(n_sm=1, pullups=1 << RX | 1 << TX)
     bench.load(0, (HERE / "modbus_slave.asm").read_text(), y=y)
     bench.send(0, [w for r in replies for w in [len(r)] + r])
-    master = bench.add(UartTx(RX, FAST_BIT, data, start=80, gap=gaps, stop_bits=2))
+    master = UartTx(RX, FAST_BIT, data, start=80, gap=gaps, stop_bits=2)
+    bench.add(Rs485(master))
     reply = bench.add(UartRx(TX, FAST_BIT, stop_bits=2))
     bench.start(1)
     bench.run(master.end)
@@ -197,7 +214,7 @@ class ModbusSlave(unittest.TestCase):
         self.assertGreaterEqual(off, start + len(answer) * CHAR)
         self.assertLess(off, start + len(answer) * CHAR + FAST_BIT)
         check_reply_ticks(self, bench, answer, y_for(FAST_BIT) << (UNIT + 1))
-        self.assertEqual(sigrok_modbus(bench, RX, TX, FAST_BIT), [
+        self.assertEqual(sigrok_modbus(bench, MASTER, TX, FAST_BIT), [
             "Slave ID: 17", "Function 3: Read Holding Registers", "Start at address 0x6B / 30108",
             "Read 1 units of data", "CRC correct",
             "Slave ID: 17", "Function 3: Read Holding Registers", "Byte count: 2", "0x1234 / 4660",
@@ -216,7 +233,7 @@ class ModbusSlave(unittest.TestCase):
         self.assertGreaterEqual(start - ends[1], 3.5 * CHAR)
         self.assertEqual([lv for lv, _ in bench.runs(DE)], [0, 1, 0])
         check_reply_ticks(self, bench, request, y_for(FAST_BIT) << (UNIT + 1))
-        rows = sigrok_modbus(bench, RX, TX, FAST_BIT)
+        rows = sigrok_modbus(bench, MASTER, TX, FAST_BIT)
         self.assertEqual([r for r in rows if r.startswith(("Slave ID", "CRC"))],
                          ["Slave ID: 34", "CRC correct", "Slave ID: 17", "CRC correct",
                           "Slave ID: 17", "CRC correct"], "sigrok: two requests, one reply")

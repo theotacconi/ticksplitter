@@ -102,6 +102,7 @@ tx_bit:
     time + y
     time + y
     out pins, 1 @t          ; 8 data bits, LSB first
+    flush a                 ; the echoes on RO: channel A never overruns
     jmp !osre, tx_bit
     time + y
     time + y
