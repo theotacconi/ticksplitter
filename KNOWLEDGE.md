@@ -298,13 +298,22 @@ fact names where it was measured; the commits are in this repository's history.
   PAU's, and lockstep flags the select. Keep the PAU's TX pin out of SET's range, and raise it
   before `set pau_ctl` with `mov pins` (spi_log.asm).
 - **The bench as a timing checker** (2026-12-01, `board/i2c_timing.py`, edges2.asm on pio 6/7):
-  the Pico's I2C1 hold against IC_SDA_HOLD is a line of slope 6.6676 ns per ic_clk (149.98 MHz,
-  -0.01 % against 150 MHz nominal: the two crystals), residual 0.28 ns, intercept -0.4 ns; one
+  the Pico's I2C1 hold against IC_SDA_HOLD is a line of slope 6.6676 ns per ic_clk (149.98 MHz;
+  seven points, ~200 ppm uncertain), residual 0.28 ns, intercept -0.4 ns; one
   edge's spread is ~2 ns sd, so average a hundred. A rising SDA is the pull-up's: ~116 ns later
   than a falling one at the threshold. MicroPython's 100/400 kHz run at 95/365 kHz, every
   UM10204 table-10 limit met. Nobody answers on the bus (NACKed writes), so tBUF and tSU;STA go
   unmeasured. edges2 saturates a gap at 16383 units and re-anchors T at every edge: needed for
   writes milliseconds apart.
+- **Reference edges** (2026-12-01, `board/reference_edges.py`, the Pico's PIO at whole cycles on
+  pio 0): the two crystals agree within 1-3 ppm (46.0799 ticks per Pico cycle, 46.08 nominal).
+  The FPGA's timed input has an INL of +-1.9 ns by phase in the clock, the same shape in each
+  half clock (the two half-clock samplers share one carry chain) and at every span; per-edge
+  noise after it is ~0.5 ns sd and does not grow with span. A table of 16 phase bins would take
+  most of it out; that is host-side work on the FPGA, not a chip change. A PIO period that is a
+  simple fraction of the clock (div 25: 1152/25 ticks a cycle) visits two phases only: pick
+  periods whose phase step is irrational-looking. Each `p` must remove its PIO program again
+  (ENOMEM after three).
 - **A host model per protocol direction**: the USB device was judged by `UsbHost` (the USB 2.0
   rules, not the program's), with the board's host deliberately late so the NAK path ran.
 
