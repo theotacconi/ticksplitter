@@ -77,6 +77,12 @@ class UartTxTest(unittest.TestCase):
         self.check(50e6 / 115200, n_bytes=12, max_ppm=10)   # 115200 baud at 50 MHz (8 ppm)
 
 
+def promised(bit: float, err: float, jitter: float) -> bool:
+    """uart_rx.asm's bounds: a transmitter off by `err`, edges off by `jitter` bit, `bit` clocks."""
+    return (bit * (0.5 - 10 * abs(err) - 2 * jitter) >= 2
+            and bit * (1.5 - 11 * abs(err) - 2 * jitter) >= 11)
+
+
 class UartRxTest(unittest.TestCase):
 
     def run_rx(self, bit, data, gap=0.0, stop_low=frozenset(), tx_bit=None,
@@ -133,13 +139,15 @@ class UartRxTest(unittest.TestCase):
 
     def test_sweep(self):
         """Random settings inside what uart_rx.asm promises: rates from 8 to 320 clocks/bit
-        (including fractional), a transmitter up to 3 % fast or slow, every bit's edge off by
-        up to 1/16 bit, back to back or with gaps, 0x00 and 0xFF (the longest runs) among the
-        bytes. Every byte read, no framing error, no late sample or event overrun."""
+        (including fractional), a transmitter fast or slow and every bit's edge off by up to
+        1/16 bit within its two bounds, back to back or with gaps, 0x00 and 0xFF (the longest
+        runs) among the bytes. Every byte read, no framing error, no late sample or overrun."""
         rnd = seeded(13)
-        for trial in range(6):
-            bit = rnd.choice([8.0, 16.0, 24.0, rnd.uniform(32.0, 320.0)])
+        for trial in range(10):
+            bit = rnd.choice([8.0, 10.5, 16.0, 24.0, rnd.uniform(32.0, 320.0)])
             off = rnd.uniform(-0.03, 0.03)
+            while not promised(bit, off, 1 / 16):
+                off /= 1.25
             data = [0x00, 0xFF] + [rnd.randrange(256) for _ in range(rnd.randrange(4, 16))]
             rnd.shuffle(data)
             gap = [rnd.choice([0, 0, 0.25, 2]) for _ in data]
@@ -148,6 +156,21 @@ class UartRxTest(unittest.TestCase):
                                          jitter=bit / 16, seed=rnd.randrange(1 << 30))
                 self.assertEqual(got, data)
                 self.assertFalse(bench.chip.sms[0].irq_flags[0])
+
+    def test_at_its_bounds(self):
+        """The two bounds' corners, back to back, both sides: 0x00 and 0xFF, 0x55 (an edge every
+        bit), 0x80 then 0x00 (a stop bit's edge right after the last sample)."""
+        data = [0x00, 0xFF] * 4 + [0x55] * 4 + [0x80, 0x00] * 4
+        for bit, err, jitter in ((8.0, 0.011, 0), (8.0, 0, 0.06), (10.0, 0.02, 0.049),
+                                 (16.0, 0.03, 0.037), (27.0, 0.03, 1 / 16)):
+            self.assertTrue(promised(bit, err, jitter))
+            for off in (-err, err):
+                for seed in range(3):
+                    with self.subTest(bit=bit, off=off, jitter=jitter, seed=seed):
+                        bench, got = self.run_rx(bit, data, tx_bit=bit * (1 + off),
+                                                 jitter=bit * jitter, seed=seed)
+                        self.assertEqual(got, data)
+                        self.assertFalse(bench.chip.sms[0].irq_flags[0])
 
     def test_framing_error(self):
         data = [0x11, 0x22, 0x33, 0x44]

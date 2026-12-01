@@ -2,8 +2,12 @@
 ; UART receiver, 8N1, LSB first, with framing check. Pin: in_base = tick_a (RX).
 ; X = bit duration, Y = half-bit duration, in 2^U ticks (default: 115200 baud at 50 MHz,
 ; U = 1, X = 55556, Y = 27778). Override unit / x / y for any rate (minimum bit >= 8 clocks).
-; Tolerates +-3 % baud error and +-1/16 bit edge jitter back to back: each frame anchors T to
-; its start bit's exact tick instant E and samples every data bit and the stop bit at its centre.
+; Each frame anchors T to its start bit's exact tick instant E and samples every data bit and
+; the stop bit at its centre. Back to back, with a transmitter off by e (fraction of the rate)
+; and each edge by up to j bit, a bit of b clocks reads every frame while
+;   b (0.5 - 10 e - 2 j) >= 2   the stop bit's sample, up to a clock late, before the next start
+;   b (1.5 - 11 e - 2 j) >= 11  re-armed (11 clocks) within the next start bit
+; e.g. +-3 % and +-1/16 bit from 27 clocks a bit, +-1 % from 8 (test_uart.py, test_sweep).
 ; RX FIFO: one byte per word, bits 15:8 (ISR shifts right). A frame with a low stop bit is
 ; dropped and raises IRQ 0. A falling edge whose line is high again at the start bit's middle
 ; is a glitch: ignored.
