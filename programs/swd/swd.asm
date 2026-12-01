@@ -3,7 +3,8 @@
 ; Pins: SWCLK = 0 (set_base), SWDIO = 1 (out_base, in_base). PIN_MASK: SWCLK, SWDIO.
 ; Timed outputs on SWCLK and SWDIO place every edge to a tick. ISR and OSR shift right (LSB first).
 ; Rate: .unit 4 (1.25 ns/unit), half-period 312.5 ns = 4000 ticks (1.6 MHz SWCLK at 50 MHz, exact
-;   0 ppm); overriding .unit scales the rate by 2^(4 - U) (e.g. unit=5 -> 800 kHz).
+;   0 ppm); overriding .unit scales the rate by 2^(4 - U) for U >= 4 (unit=5 -> 800 kHz). Not
+;   faster: at U = 3 the read's first SWCLK edge after the ACK is placed late.
 ; TX FIFO: request byte (bits 7:0: start, APnDP, RnW, A2, A3, parity, stop, park); for a write,
 ;   then the data (2 words, LSB first). Even parity is computed on chip via 1-bit PAU CRC feed.
 ; RX FIFO: ACK (bits 15:13, OK = 0b001); for a read with ACK OK, data (2 words) and parity (bit 15).

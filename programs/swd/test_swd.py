@@ -62,6 +62,25 @@ class Swd(unittest.TestCase):
                           "0xcafe1234", "W CTRL/STAT", "OK", "0x50000000", "R CTRL/STAT", "OK",
                           "0x50000000"], "sigrok")
 
+    def test_other_rates(self):
+        """.unit 5 and 6 (800 and 400 kHz): the same transactions, no late write, every SWCLK
+        half-period exact."""
+        for unit in (5, 6):
+            with self.subTest(unit=unit):
+                bench = Bench()
+                bench.load(0, (HERE / "swd.asm").read_text(), unit=unit)
+                target = bench.add(SwdTarget(CLK, DIO, {(0, 0x0): DPIDR}))
+                bench.send(0, [request(0, 1, 0x0)] + write(1, 0x4, 0xCAFE1234) + [request(1, 1, 0x4)])
+                bench.start(1)
+                bench.run(4000 << max(0, unit - 4))
+                self.assertEqual(bench.errors(), [])
+                self.assertFalse(bench.chip.sms[0].late, "no late timed writes or samples")
+                clk_edges = [t for t, _ in bench.ticks(CLK)]
+                self.assertEqual({b - a for a, b in zip(clk_edges, clk_edges[1:])},
+                                 {HALF_TICKS << unit >> 4})
+                self.assertEqual(target.log, [("r", 0, 0x0, DPIDR), ("w", 1, 0x4, 0xCAFE1234),
+                                              ("r", 1, 0x4, 0xCAFE1234)])
+
     def test_wait_and_fault(self):
         """A write answered WAIT (its data dropped from the TX FIFO, no data phase) then sent
         again, a read answered FAULT, then reads and writes go on."""

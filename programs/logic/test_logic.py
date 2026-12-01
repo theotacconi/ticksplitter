@@ -192,6 +192,7 @@ class TwoPins(unittest.TestCase):
                 self.assertEqual([(w >> 1 & 1, w & 1) for w in bench.received[0]],
                                  [(p, v) for _, p, v in edges], "pin, level")
 
+
 class Record(unittest.TestCase):
 
     def test_every_change_of_every_pin(self):
