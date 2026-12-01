@@ -33,7 +33,7 @@ class Skew(unittest.TestCase):
                 bench.load(0, (HERE / "skew.asm").read_text())
                 t, level, steps, want = 4000 * 256, 1, [(0, {A: 1, B: 1})], []
                 for _ in range(24):
-                    t += rnd.randrange(12 * 256, 60 * 256)           # edges 12..60 clocks apart
+                    t += rnd.randrange(10 * 256, 60 * 256)           # edges 10..60 clocks apart
                     level ^= 1
                     steps += [(t, {A: level}), (t + delay, {B: level})]
                     want.append(level << 15 | (delay + 255))
@@ -47,6 +47,30 @@ class Skew(unittest.TestCase):
                 self.assertEqual([w >> 15 for w in got], [w >> 15 for w in want], "levels")
                 skew = [(g & 0x7FFF) - (w & 0x7FFF) for g, w in zip(got, want)]
                 self.assertLessEqual(max(map(abs, skew)), 1, skew)
+
+
+class Rate(unittest.TestCase):
+    def test_edges_10_clocks_apart(self):
+        """The header's rate, sustained: 300 edges each 10 clocks after the last, B leading by
+        255 ticks, lagging by 300, or with A."""
+        for delay in (0, 300, -255):
+            with self.subTest(delay=delay):
+                bench = Bench(n_sm=1, pullups=1 << A | 1 << B)
+                bench.load(0, (HERE / "skew.asm").read_text())
+                t, level, steps, want = 4000 * 256, 1, [(0, {A: 1, B: 1})], []
+                for _ in range(300):
+                    t += 10 * 256
+                    level ^= 1
+                    steps += [(t, {A: level}), (t + delay, {B: level})]
+                    want.append(level << 15 | (delay + 255))
+                bench.add(EdgeScript(steps))
+                bench.start(1)
+                bench.run(t // 256 + 200)
+                self.assertFalse(bench.chip.sms[0].overrun)
+                self.assertEqual(len(bench.received[0]), len(want))
+                self.assertEqual([w >> 15 for w in bench.received[0]], [w >> 15 for w in want])
+                self.assertLessEqual(max(abs((g & 0x7FFF) - (w & 0x7FFF))
+                                         for g, w in zip(bench.received[0], want)), 1)
 
 
 class Copy(Device):
@@ -78,6 +102,7 @@ class Echo(unittest.TestCase):
                 self.assertEqual(bench.errors(), [])
                 got = bench.received[0][:20]
                 want = [rise, fall] * 10
+                self.assertEqual(len(got), len(want), "a word for every edge")
                 self.assertLessEqual(max(abs(g - w) for g, w in zip(got, want)), 1, got)
 
 

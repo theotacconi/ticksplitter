@@ -4,7 +4,8 @@
 ; so B may lead A by up to 255 ticks. U = 0: a tick is 1/256 of a clock (145 ps at 27 MHz,
 ; 78 ps at 50 MHz). Feed both pins from one source, one of them through the path to measure (a
 ; cable, a device): the difference with both pins wired alike is the path's delay. Edges at
-; least 8 clocks apart; a pulse shorter than half a clock is not an edge to a timed input.
+; least 10 clocks apart (the loop's 10 instructions); a pulse shorter than half a clock is not
+; an edge to a timed input.
 .unit 0
 .tick_a 5
 .tick_b 4
