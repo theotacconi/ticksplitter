@@ -293,7 +293,7 @@ the Monte Carlo row.
 | pin skew | placer outputs ch0 - ch1 ~500 ps (316..785); inputs ~70 ps; pads and TT mux: silicon only | routed SDF (pin mux onward) | the host, per pin (self-test) |
 | duty cycle | 1 % off 50 % moves one half's edges ~2.6 ticks (~200 ps), a polarity's scale ~2 % | argued (WRITEUP, Limits) | the host, from REF_RISE vs REF_FALL |
 | clock jitter, supply noise | silicon only; FPGA: noise ~1 % of an edge's travel, common mode, REF cut it 191 -> 106 ps | FPGA bench (G4) | REF in part (common mode) |
-| metastability | a code off by <= 2 taps; a first-stage resolution miss every 2 years (slow, worst rate) | `tick_enc.sby` (proved); `latch_tau.py` (ngspice) | majority of three |
+| metastability | a code off by <= 1 tap (2 if two latches at an edge are undecided); a first-stage resolution miss every 2 years (slow, worst rate) | `tick_enc.sby` (proved); `latch_tau.py` (ngspice) | majority of three |
 
 The largest terms are layout INL and the gain's skew bias, both the same on every chip of this
 layout: a host that measures its taps once (self-test, ROADMAP 3.6) removes most of the budget.
