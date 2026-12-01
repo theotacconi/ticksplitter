@@ -8,6 +8,8 @@
 # netlist's first xor2 an xnor2; A, the RTL's TX queue read pointer with an or for an xor. Both
 # netlists are in the gds workflow's GDS_logs artifact: runs/wokwi/06-yosys-synthesis/*.nl.v and
 # runs/wokwi/final/nl/*.nl.v.
+# With LEC_PORT_SECONDS set, each port A leaves undecided is then given to ABC's SAT solver alone
+# (its cone, `dsat -C 0`) for that many seconds, LEC_JOBS at a time: proved, differs, or timeout.
 #
 #   test/lec/lec.sh <synthesis netlist> <routed netlist>        (src/ at the netlists' commit)
 set -euo pipefail
@@ -61,4 +63,19 @@ for m in b a; do
     sed 's/\[[0-9]*\]/[]/g' "$d/${m}_unproven" | sort | uniq -c | sed 's/^/    /'
 done
 [ -s "$d/b_unproven" ] && { echo "FAIL b: the routed netlist is not proved"; fail=1; }
+
+if [ -n "${LEC_PORT_SECONDS:-}" ]; then
+    python3 - "$d/a_r.aig" > "$d/a_left" <<'PY'
+import sys
+with open(sys.argv[1], "rb") as f:
+    n = int(f.readline().split()[4])
+    print(" ".join(str(k) for k in range(n) if int(f.readline()) != 0))
+PY
+    scripts/dev.sh bash -c "tr ' ' '\n' < $rel/a_left | xargs -P ${LEC_JOBS:-8} -I{} bash -c \
+        'r=\$(timeout $LEC_PORT_SECONDS yosys-abc -c \"read_aiger $rel/a_r.aig; cone -O {}; strash; dsat -C 0\" \
+           | grep -o \"UNSATISFIABLE\\|SATISFIABLE\" | head -1); echo {} \${r:-TIMEOUT}'" > "$d/a_sat"
+    echo "a, one port at a time ($LEC_PORT_SECONDS s): $(grep -c ' UNSATISFIABLE' "$d/a_sat") proved," \
+         "$(grep -c ' SATISFIABLE' "$d/a_sat") differ, $(grep -c TIMEOUT "$d/a_sat") undecided"
+    grep -q ' SATISFIABLE' "$d/a_sat" && { echo "FAIL a: a port differs"; fail=1; }
+fi
 exit $fail
