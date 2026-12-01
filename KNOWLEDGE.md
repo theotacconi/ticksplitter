@@ -339,10 +339,28 @@ the Monte Carlo row.
 | pin skew | placer outputs ch0 - ch1 ~500 ps (316..785); inputs ~70 ps; pads and TT mux: silicon only | routed SDF (pin mux onward) | the host, per pin (self-test) |
 | duty cycle | 1 % off 50 % moves one half's edges ~2.6 ticks (~200 ps), a polarity's scale ~2 % | argued (WRITEUP, Limits) | the host, from REF_RISE vs REF_FALL |
 | clock jitter, supply noise | silicon only; FPGA: noise ~1 % of an edge's travel, common mode, REF cut it 191 -> 106 ps | FPGA bench (G4) | REF in part (common mode) |
-| metastability | a code off by <= 1 tap (2 if two latches at an edge are undecided); a first-stage resolution miss every 2 years (slow, worst rate) | `tick_enc.sby` (proved); `latch_tau.py` (ngspice) | majority of three |
+| metastability | a code off by <= 1 tap (2 if two latches at an edge are undecided); a first-stage resolution miss every 0.13 years (slow, worst rate) | `tick_enc.sby` (proved); `latch_tau.py` (ngspice) | majority of three |
 
 The largest terms are layout INL and the gain's skew bias, both the same on every chip of this
 layout: a host that measures its taps once (self-test, ROADMAP 3.6) removes most of the budget.
+
+**What the ticks add: the ablation** (`test/ablation/ablation.py`, results in `results.txt`, at
+63599ed, 29 test files, ~1 h). The model with dead lines (placers' gain 0, an input edge read at
+the start of its half clock), every program test run again; an assert about exactness (its
+message names the tick grid, an exact time, a half-period) is noted and the test goes on.
+- Same function, exactness lost (10): can, i2s, jtag, lin, onewire, spi, usb, ws2812, uart_tx,
+  ethernet's transmitter. Edges land on clocks: a 1.6 MHz SWCLK or 10BASE-T's 20 MHz from 50 MHz
+  carry up to a clock of jitter instead of 0 ppm on the tick grid.
+- Unchanged, no exactness asserted (14): dali, fourb5b, hdlc, i2c, iso7816, mfm, mil1553,
+  modbus, nec, ps2, quadrature, sd, sent, spi_pau. Sampling at a bit's middle needs no ticks.
+- Lost (6): skew, logic (sub-clock intervals; two pins' order inside a clock), selftest and
+  uart_autobaud's sub-clock precision (measurements: a clock where a tick was), ethernet's
+  receiver (an unsynchronized source at 100 ppm: the frame's end misjudged by 2 to 7 bits), and
+  swd: the SWDIO turnaround placed inside a half-period collapses onto a clock and both sides
+  drive the line (156 contentions in the line reset test alone). A clocked chip at 50 MHz reaches
+  those with a slower SWCLK, not at 1.6 MHz from 15.6-clock half-periods.
+So gain 0 is a working clocked chip (ROADMAP 6.4): every protocol but skew, logic's sub-clock
+reading and fractional-clock SWD keeps its function.
 
 ## Protocols: the hard part of each
 
