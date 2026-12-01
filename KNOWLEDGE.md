@@ -357,8 +357,8 @@ message names the tick grid, an exact time, a half-period) is noted and the test
   uart_autobaud's sub-clock precision (measurements: a clock where a tick was), ethernet's
   receiver (an unsynchronized source at 100 ppm: the frame's end misjudged by 2 to 7 bits), and
   swd: the SWDIO turnaround placed inside a half-period collapses onto a clock and both sides
-  drive the line (156 contentions in the line reset test alone). A clocked chip at 50 MHz reaches
-  those with a slower SWCLK, not at 1.6 MHz from 15.6-clock half-periods.
+  drive the line (156 contentions in the line reset test alone). Argued, not run: whole-clock
+  half-periods would keep the turnaround off the clock edge, at another SWCLK than 1.6 MHz.
 So gain 0 is a working clocked chip (ROADMAP 6.4): every protocol but skew, logic's sub-clock
 reading and fractional-clock SWD keeps its function.
 
