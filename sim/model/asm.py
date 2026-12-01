@@ -387,9 +387,9 @@ def condition(text: str) -> int:
 
 
 def _pins(parts: list[str], at: _At) -> int:
-    """A list of pins `0, 2, 5` as a mask."""
+    """A list of pins `0, 2, 5` (or `0 2 5`) as a mask."""
     mask = 0
-    for p in "".join(parts).split(","):
+    for p in re.split(r"[\s,]+", " ".join(parts).strip()):
         mask |= 1 << at.int_in(p, 0, 15, "Pin out of range (0-15): {}")
     return mask
 

@@ -127,6 +127,15 @@ class RoundTrip(unittest.TestCase):
         self.assertEqual(len(measure), 12)
 
 
+class PinLists(unittest.TestCase):
+
+    def test_spaces_or_commas(self):
+        """A pin list's pins by commas or spaces, never run together (pins 1 and 2, not 12)."""
+        for pins in ("1, 2", "1 2", "1,2"):
+            cfg = assemble(f".open_drain {pins}\n.pin_mask {pins}\n.pin_inv {pins}\nnop").cfg
+            self.assertEqual((cfg["open_drain_mask"], cfg["pin_mask"], cfg["pin_inv"]), (6, 6, 6), pins)
+
+
 class Encodings(unittest.TestCase):
 
     def check(self, src: str, expected: int):
