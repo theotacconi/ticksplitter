@@ -8,13 +8,16 @@ line agree), and the worst residual off that line.
     python3 board/selftest_run.py              # the Pico on /dev/ttyACM0, pio 0-7
     python3 board/selftest_run.py 0 5          # some pins
     python3 board/selftest_run.py --model      # the Python model: latency 0, scale 1, a tick
+    python3 board/selftest_run.py --json .scratch/selftest.json    # and the delays, for
+                                               # test/silicon/compare.py
 
-Nothing is written.
+Nothing else is written.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -23,7 +26,7 @@ from board import Board, Model, Serial
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "programs" / "selftest"))
 from asm import assemble                                 # noqa: E402  (board put it on the path)
-from chip import CTRL, STATUS                            # noqa: E402
+from chip import CTRL, REF_FALL, REF_RISE, STATUS        # noqa: E402
 from host import Host                                    # noqa: E402
 from loopback import release                             # noqa: E402
 from peripherals import CLK                              # noqa: E402
@@ -52,6 +55,7 @@ def main() -> int:
     ap.add_argument("--port", default="/dev/ttyACM0")
     ap.add_argument("--hz", type=int, default=1_000_000, help="the bridge's SCLK")
     ap.add_argument("--model", action="store_true", help="the Python model, not the Pico")
+    ap.add_argument("--json", type=Path, help="write REF and every pin's delays (ticks) there")
     args = ap.parse_args()
     board = Board(Model() if args.model else Serial(args.port), args.hz)
     tick_ns = 1e9 / CLK / 256
@@ -59,9 +63,12 @@ def main() -> int:
         board.port.ask("x")                              # the Pico's pins: inputs
     host = Host(board)
     print(f"  pin  edge   latency    scale   residual (a tick {tick_ns * 1e3:.0f} ps)")
+    out = {"clock_hz": CLK, "ref_rise": host.read(0, REF_RISE)[0], "ref_fall": host.read(0, REF_FALL)[0],
+           "delays": {}}
     try:
         for pin in args.pins:
-            for name, ys in run(host, pin).items():
+            out["delays"][pin] = run(host, pin)
+            for name, ys in out["delays"][pin].items():
                 lat, scale, res = fit(ys)
                 worst = max(range(256), key=lambda f: abs(res[f]))
                 print(f"  {pin:3d}  {name}  {lat * tick_ns:6.2f} ns  {scale:7.4f}  "
@@ -70,6 +77,8 @@ def main() -> int:
         release(host)
         if not args.model:
             board.port.ask("x")
+    if args.json:
+        args.json.write_text(json.dumps(out, indent=1))
     return 0
 
 

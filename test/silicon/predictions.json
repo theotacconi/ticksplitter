@@ -1,0 +1,19 @@
+{
+ "about": "What the self-test (programs/selftest, board/selftest_run.py --json) should measure on the Tiny Tapeout chip at 50 MHz, any process corner, 1.2 V, room temperature; sealed before the chip exists (its sha256 is in the commit that adds it). Each entry: an interval that holds on 99 % of chips, the value expected on a typical one, and where both come from. Pads and the Tiny Tapeout mux are outside every netlist: what they add is not predicted beyond a lower bound.",
+ "taps_per_clock": {
+  "lo": 130, "hi": 350, "expected": 220,
+  "basis": "(REF_RISE + REF_FALL + 768) / 256: the reference line's routed taps at 50 MHz, slow 137 / typ 220 / fast 333 (gds 46502057922 SDF, buffer plus wire per tap), widened for the clock entry's bias (<= 1.1 %) and mismatch; scales with the clock's period"
+ },
+ "scale": {
+  "lo": 0.99, "hi": 1.04, "expected": 1.015,
+  "basis": "every pin and polarity: test_selftest at gate level 1.024 / 1.008 / 1.015 rising, 1.027 / 1.016 / 1.015 falling (fast / typ / slow), plus the gain's spread over chips (monte_carlo.py, sigma 5 %: <= 1 %)"
+ },
+ "residual_ps": {
+  "lo": 0, "hi": 340, "expected": 250,
+  "basis": "every pin and polarity, the worst |residual| over the 256 fractions: test_selftest 178-260 ps over corners and polarities; mismatch multiplies a placer's worst edge by 1.3 at the 99th percentile (monte_carlo.py, typ: 269 against 207 ps)"
+ },
+ "latency_ns": {
+  "lo": 3.4, "hi": null, "expected": null,
+  "basis": "every pin and polarity, the round trip output then input: the netlist alone gives 3.60-3.66 (fast) to 9.12-9.35 ns (slow); the pads and the mux add an unknown, positive delay, so only the lower bound is predicted"
+ }
+}

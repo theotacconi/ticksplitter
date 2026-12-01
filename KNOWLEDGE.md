@@ -244,6 +244,12 @@ fact names where it was measured; the commits are in this repository's history.
   scale is the placer's against the input line's, both calibrated by REF: 1-3 % off, the gain's
   layout bias (KNOWLEDGE, Ticksplitter with routed delays). The residuals sit at the +-188 ps
   `placer_ps.py` bound plus the input's quantization.
+- **Sealed silicon predictions** (`test/silicon/predictions.json`, sha256 07f5c0003d5e4cc8eb9ead0e90f18cab9ffb2d534d8b1c15593c4579f3fc9d91, committed
+  2026-12-01 before the chip exists): taps per clock 130-350 (220 expected), every pin's scale
+  0.99-1.04, worst residual <= 340 ps, round trip >= 3.4 ns, each with its basis.
+  `test/silicon/compare.py` checks a `board/selftest_run.py --json` measurement against them; the
+  model and the FPGA fail it as they should (no latency; no placer). Change nothing in the file
+  after the chip arrives: a new prediction is a new file.
 - **Latch metastability from the PDK's transistors** (`test/timing/latch_tau.py`, 7 min in the
   container: ngspice 42 + OpenVAF 23.5.0, the PDK's PSP models compiled to OSDI 0.3; OpenVAF-
   reloaded writes 0.4, which ngspice 42 refuses). tau of the regenerative loop, dlhrq / dllrq:
