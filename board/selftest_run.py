@@ -10,7 +10,7 @@ line agree), and the worst residual off that line.
     python3 board/selftest_run.py --model      # the Python model: latency 0, scale 1, a tick
     python3 board/selftest_run.py --json .scratch/selftest.json    # and the delays, for
                                                # test/silicon/compare.py
-    python3 board/selftest_run.py --words out.txt  # fit what rp2350/selftest_run.py printed
+    python3 board/selftest_run.py --words out.txt  # fit what rp2350/selftest_pins.py printed
 
 Nothing else is written.
 """
@@ -66,15 +66,23 @@ def main() -> int:
     ap.add_argument("--hz", type=int, default=1_000_000, help="the bridge's SCLK")
     ap.add_argument("--model", action="store_true", help="the Python model, not the Pico")
     ap.add_argument("--json", type=Path, help="write REF and every pin's delays (ticks) there")
-    ap.add_argument("--words", type=Path, help="the RP2350's runs (rp2350/selftest_run.py), no board")
+    ap.add_argument("--words", type=Path, help="the RP2350's runs (rp2350/selftest_pins.py), no board")
     args = ap.parse_args()
     tick_ns = 1e9 / CLK / 256
-    if args.words:
+    if args.words:                                       # the pins' lines, then power_on's REF line
+        out = {"delays": {}}
+        lines = [json.loads(line) for line in args.words.read_text().splitlines() if line.startswith("{")]
+        for r in lines:
+            if "pin" in r:
+                out["delays"][r["pin"]] = delays({int(x): w for x, w in r["runs"].items()})
+            else:
+                out |= r
+        tick_ns = 1e9 / out.get("clock_hz", CLK) / 256
         print(f"  pin  edge   latency    scale   residual (a tick {tick_ns * 1e3:.0f} ps)")
-        for line in args.words.read_text().splitlines():
-            if line.startswith("{"):
-                r = json.loads(line)
-                show(r["pin"], delays({int(x): w for x, w in r["runs"].items()}), tick_ns)
+        for pin, d in out["delays"].items():
+            show(pin, d, tick_ns)
+        if args.json:
+            args.json.write_text(json.dumps(out, indent=1))
         return 0
     board = Board(Model() if args.model else Serial(args.port), args.hz)
     if not args.model:

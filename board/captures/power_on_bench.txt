@@ -1,0 +1,78 @@
+# 2026-12-01, the bench (Tang Nano 20K at 27 MHz, Pico 2 W): board/rp2350/power_on.py from the
+# Pico's RP2350 (mpremote mount board/rp2350; SPI0 on the bridge's pins), then on the PC
+# board/selftest_run.py --words and test/silicon/compare.py. The FPGA has no placers: scale and
+# residual must be OUT; the rest in. (Values printed as integers: the run before hexed().)
+ok   ID (SPI, reset, clock) 4436
+ok   pads after reset       [64767, 63743, 255]
+ok   outputs after reset    64512
+ok   placers' gain          49280
+ok   IMEM from 0            [57861, 58115, 32898, 3]
+ok   IMEM from 2            [32898, 3]
+ok   REF measured           True
+     taps a clock      347.4 (test/silicon/compare.py judges it)
+# compare.py:
+  taps_per_clock    347.402  in [240.741, 648.148]  in
+pin 0 rise
+  scale              -0.002  in [0.99, 1.04]  OUT
+  residual_ps      1595.589  in [0, 340]  OUT
+  latency_ns         11.031  in [3.4, -]  in
+pin 0 fall
+  scale              -0.001  in [0.99, 1.04]  OUT
+  residual_ps       750.104  in [0, 340]  OUT
+  latency_ns         12.863  in [3.4, -]  in
+pin 1 rise
+  scale              -0.000  in [0.99, 1.04]  OUT
+  residual_ps      1300.087  in [0, 340]  OUT
+  latency_ns         11.725  in [3.4, -]  in
+pin 1 fall
+  scale               0.001  in [0.99, 1.04]  OUT
+  residual_ps       508.591  in [0, 340]  OUT
+  latency_ns         13.090  in [3.4, -]  in
+pin 2 rise
+  scale              -0.001  in [0.99, 1.04]  OUT
+  residual_ps      1365.762  in [0, 340]  OUT
+  latency_ns         11.251  in [3.4, -]  in
+pin 2 fall
+  scale               0.001  in [0.99, 1.04]  OUT
+  residual_ps       500.128  in [0, 340]  OUT
+  latency_ns         12.753  in [3.4, -]  in
+pin 3 rise
+  scale              -0.001  in [0.99, 1.04]  OUT
+  residual_ps       550.410  in [0, 340]  OUT
+  latency_ns         10.734  in [3.4, -]  in
+pin 3 fall
+  scale              -0.001  in [0.99, 1.04]  OUT
+  residual_ps       424.836  in [0, 340]  OUT
+  latency_ns         12.486  in [3.4, -]  in
+pin 4 rise
+  scale               0.002  in [0.99, 1.04]  OUT
+  residual_ps       553.714  in [0, 340]  OUT
+  latency_ns         12.930  in [3.4, -]  in
+pin 4 fall
+  scale              -0.001  in [0.99, 1.04]  OUT
+  residual_ps       555.818  in [0, 340]  OUT
+  latency_ns         13.945  in [3.4, -]  in
+pin 5 rise
+  scale              -0.000  in [0.99, 1.04]  OUT
+  residual_ps       480.374  in [0, 340]  OUT
+  latency_ns         14.574  in [3.4, -]  in
+pin 5 fall
+  scale               0.002  in [0.99, 1.04]  OUT
+  residual_ps      2825.418  in [0, 340]  OUT
+  latency_ns         17.859  in [3.4, -]  in
+pin 6 rise
+  scale               0.001  in [0.99, 1.04]  OUT
+  residual_ps       588.623  in [0, 340]  OUT
+  latency_ns         14.312  in [3.4, -]  in
+pin 6 fall
+  scale               0.002  in [0.99, 1.04]  OUT
+  residual_ps       977.271  in [0, 340]  OUT
+  latency_ns         16.962  in [3.4, -]  in
+pin 7 rise
+  scale               0.000  in [0.99, 1.04]  OUT
+  residual_ps       655.252  in [0, 340]  OUT
+  latency_ns         14.246  in [3.4, -]  in
+pin 7 fall
+  scale               0.002  in [0.99, 1.04]  OUT
+  residual_ps      3519.848  in [0, 340]  OUT
+  latency_ns         17.123  in [3.4, -]  in

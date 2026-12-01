@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import contextlib
 import importlib.util
+import io
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,7 +20,7 @@ for p in (HERE, ROOT / "sim" / "model"):
         sys.path.insert(0, str(p))
 
 import image                                             # noqa: E402
-spec = importlib.util.spec_from_file_location("rp2350_selftest_run", HERE / "selftest_run.py")
+spec = importlib.util.spec_from_file_location("selftest_pins", HERE / "selftest_pins.py")
 sys.modules[spec.name] = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sys.modules[spec.name])
 import ticksplitter                                      # noqa: E402
@@ -225,7 +228,7 @@ class SelfTestOnModel(unittest.TestCase):
         import selftest_run as pc
         from board import Board, Model, Pads
         from selftest import delays
-        rp_run = importlib.import_module("rp2350_selftest_run")
+        rp_run = importlib.import_module("selftest_pins")
         for pin in (0, 5):
             with self.subTest(pin=pin):
                 spi = _FakeSPI(Pads())
@@ -233,6 +236,32 @@ class SelfTestOnModel(unittest.TestCase):
                     runs = rp_run.run(ticksplitter.Chip(spi, _FakeCS(spi)), pin)
                 want = pc.run(Host(Board(Model())), pin)
                 self.assertEqual(delays({int(x): w for x, w in runs.items()}), want)
+
+
+class PowerOnOnModel(unittest.TestCase):
+    """power_on.py on the model: every check ok, every pin's runs, the REF line; the PC turns its
+    output into what test/silicon/compare.py reads."""
+
+    def test_every_step(self) -> None:
+        spec = importlib.util.spec_from_file_location("power_on", HERE / "power_on.py")
+        power_on = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(power_on)
+        from board import Pads
+        spi = _FakeSPI(Pads())
+        out = io.StringIO()
+        with contextlib.chdir(HERE), contextlib.redirect_stdout(out):
+            power_on.main(ticksplitter.Chip(spi, _FakeCS(spi)), 50_000_000)
+        lines = out.getvalue().splitlines()
+        self.assertEqual([l.split()[0] for l in lines[:7]], ["ok"] * 7, lines[:7])
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "out.txt").write_text(out.getvalue())
+            subprocess.run([sys.executable, str(ROOT / "board" / "selftest_run.py"), "--words",
+                            str(Path(d) / "out.txt"), "--json", str(Path(d) / "m.json")],
+                           check=True, capture_output=True)
+            m = json.loads((Path(d) / "m.json").read_text())
+        self.assertEqual(sorted(m["delays"]), [str(p) for p in range(8)])
+        self.assertEqual(m["clock_hz"], 50_000_000)
+        self.assertGreater(m["ref_rise"], 0)
 
 
 if __name__ == "__main__":

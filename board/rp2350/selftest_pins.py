@@ -1,12 +1,12 @@
-"""selftest_run.py - programs/selftest from the demo board's RP2350 (MicroPython): on each
+"""selftest_pins.py - programs/selftest from the demo board's RP2350 (MicroPython): on each
 bidirectional pin, the four runs board/selftest_run.py makes (X = 0, 64, 128, 192: every
 fraction, both polarities), then every pin an input again. Prints a JSON line per pin,
 {"pin": p, "runs": {"0": [128 words], ...}}; on the PC, `python3 board/selftest_run.py --words
 <that output>` fits them. Nothing must drive the pins meanwhile.
 
     from ticksplitter import Chip
-    import selftest_run
-    selftest_run.main(Chip(spi, cs))
+    import selftest_pins
+    selftest_pins.main(Chip(spi, cs))
 """
 
 import json

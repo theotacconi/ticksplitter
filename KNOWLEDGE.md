@@ -345,9 +345,10 @@ The largest terms are layout INL and the gain's skew bias, both the same on ever
 layout: a host that measures its taps once (self-test, ROADMAP 3.6) removes most of the budget.
 
 **What the ticks add: the ablation** (`test/ablation/ablation.py`, results in `results.txt`, at
-63599ed, 29 test files, ~1 h). The model with dead lines (placers' gain 0, an input edge read at
+63599ed, 28 test files, ~1 h). The model with dead lines (placers' gain 0, an input edge read at
 the start of its half clock), every program test run again; an assert about exactness (its
 message names the tick grid, an exact time, a half-period) is noted and the test goes on.
+By test file: 22 keep every function, 6 lose one. By program:
 - Same function, exactness lost (10): can, i2s, jtag, lin, onewire, spi, usb, ws2812, uart_tx,
   ethernet's transmitter. Edges land on clocks: a 1.6 MHz SWCLK or 10BASE-T's 20 MHz from 50 MHz
   carry up to a clock of jitter instead of 0 ppm on the tick grid.

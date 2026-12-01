@@ -1,4 +1,4 @@
-# python3 test/ablation/ablation.py at 63599ed (2026-12-01), the model, 29 test files
+# python3 test/ablation/ablation.py at 63599ed (2026-12-01), the model, 28 test files
 protocol      on     off  exact  first failure with the ticks off, exactness aside
 can/can       8/8    8/8     1     (22 s)
                                   exact: CanRx.test_sweep: 26880 != 26824 : ACK width on the tick grid
