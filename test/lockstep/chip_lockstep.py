@@ -31,7 +31,7 @@ from vsim import VSim                                                   # noqa: 
 from asm import IMEM_WORDS, Program                                     # noqa: E402
 from chip import (CLK_TICKS, COUNTS, CTRL, GPIO, IRQ, ISR, NOW_HI, NOW_LO, OP_IMEM_RD,  # noqa: E402
                   OP_IMEM_WR, OP_REG_RD, OP_REG_WR, OP_RX_POP, OP_TX_PUSH, OSR, PADS_BIDIR,
-                  PIN_INV, TICK_CFG, TT_PADS, FIFO_SPLIT, PAU_CFG, PAU_CODE, X, Y, Chip, placer_sel)
+                  PIN_INV, T_HI, T_LO, TICK_CFG, TT_PADS, FIFO_SPLIT, PAU_CFG, PAU_CODE, X, Y, Chip, placer_sel)
 from emu import pad_outputs                                             # noqa: E402
 from host import Host                                                   # noqa: E402
 from sm_fuzz import random_sm, random_word                              # noqa: E402
@@ -367,8 +367,8 @@ def run(seed: int, cycles: int) -> None:
                                                 NOW_LO, NOW_HI]))
         elif k < .53:
             chip.host(OP_REG_WR, n, IRQ, rng.randrange(1 << 16))
-        elif k < .535:                                   # X, Y, ISR, OSR, the shift counts
-            addr = rng.choice([X, Y, ISR, OSR, COUNTS])
+        elif k < .535:                                   # X, Y, ISR, OSR, the shift counts, T
+            addr = rng.choice([X, Y, ISR, OSR, COUNTS, T_LO, T_HI])
             chip.host(OP_REG_WR, n, addr, rng.choice([0, rng.randrange(1 << 16)]))
         elif k < .55:
             reset = rng.randrange(4) if rng.random() < .3 else 0

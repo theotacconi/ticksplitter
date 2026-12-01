@@ -48,7 +48,10 @@ def points(directory: Path) -> dict[tuple, tuple[dict, int]]:
             if not m:
                 continue
             fields = dict(kv.split("\x02", 1) for kv in m[1].split("\x01") if "\x02" in kv)
-            key = tuple(sorted((k, v) for k, v in fields.items() if k != "h"))
+            # one point whatever the instance (h) and the parameters Verilator built the module
+            # with (its page: v_line/ticksplitter__N1 is ticksplitter with N_SM = 1)
+            key = tuple(sorted((k, re.sub(r"__\w+$", "", v) if k == "page" else v)
+                               for k, v in fields.items() if k != "h"))
             old = out.get(key)
             out[key] = (fields, (old[1] if old else 0) + int(m[2]))
     return out

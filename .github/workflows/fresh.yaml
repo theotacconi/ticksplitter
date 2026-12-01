@@ -88,6 +88,11 @@ jobs:
       - name: Chip core against chip.py (Verilator)
         run: python3 chip_lockstep.py --seed "$SEED" --runs 40 --cycles 5000
 
+      - name: The chip core with 1 and 4 SMs (the model's other sizes)
+        run: |
+          python3 chip_lockstep.py --seed "$SEED" --n-sm 1 --runs 20 --cycles 5000
+          python3 chip_lockstep.py --seed "$SEED" --n-sm 4 --runs 10 --cycles 5000
+
       - name: Every program test in lockstep
         run: python3 programs.py
 
