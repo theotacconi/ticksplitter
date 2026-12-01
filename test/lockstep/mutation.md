@@ -109,3 +109,40 @@ timed tests and `test/tick/`.
   on. It differs when the host reconfigures the second pin (PAU_MODE's pin2, or its pin enable)
   while the PAU drives it, then stops TX: the pin stays driven. No bench reconfigures the PAU
   under way; a gap.
+
+## Coverage
+
+What the lockstep benches reach of the RTL, by Verilator (`coverage.py`), on 2026-12-01 to 02
+(`src/` as frozen, the benches at `1ff3e80`): `chip_lockstep.py` with 2 SMs (40 runs), 1 SM (20) and 4 SMs (10),
+5000 clocks each, `top_lockstep.py` (10 runs of 20000 clocks) and `programs.py` (every program
+test), one container session:
+
+    scripts/dev.sh bash -c 'cd test/lockstep && export TS_COVERAGE=<dir> && python3 chip_lockstep.py --runs 40 --cycles 5000 && ... && python3 coverage.py $TS_COVERAGE --uncovered'
+
+| | lines | branches | toggles |
+|---|---|---|---|
+| `ts_sm.v` | 187 / 187 | 323 / 326 | 88.2 % |
+| `pau.v` | 49 / 53 | 364 / 370 | 86.8 % |
+| `ticksplitter.v` | 50 / 50 | 96 / 98 | 86.6 % |
+| `fifo.v`, `fifo_ram.v`, `imem.v`, `spi.v` | all | all | 89 to 100 % |
+| `tick_in.v`, `tick_line.v` | all | all | 29 % |
+| the Tiny Tapeout top | 2 / 2 | 3 / 4 | 56.7 % |
+| **all** | **322 / 326 (98.8 %)** | **868 / 880 (98.6 %)** | **79.4 %** |
+
+Toggles are low where the bits are many and the benches' edges few: the delay lines' thousands
+of tap latches move only as far as the edges placed reach, and the top's pads only through
+`top_lockstep.py`. The 16 points never reached:
+
+- `pau.v:553`, `579` (3 lines): a symbol decoded in the clock RX turns on, mutant 241's corner.
+- `pau.v:708`, `711`, `926`, `927`, `935`: the second pin's release paths when TX stops with the
+  pin's role or enable changed under way, mutant 477's corner, and their stuffing-mode twins.
+- `pau.v:652`: TX turned on while the PAU already drives (on twice, no stop between).
+- `pau.v:1100`: the bus monitor's third slot (the benches never queue three entries).
+- `ticksplitter.v:356`: a placer's product past its range, a gain beyond any the layout needs.
+- `ticksplitter.v:481`: a host read of an unmapped chip register.
+- `ts_sm.v:790`: an ALU write to PINS or PINDIRS while an untimed write still waits.
+- `ts_sm.v:828`, `1032`: an IRQ written to the peer SM (the random programs never issue it).
+- `tt_um_theotacconi_ticksplitter.v:143`: an open-drain pin under a placer, through the pads.
+
+Each is a gap in the benches' stimulus, not dead logic. The count includes every program test
+in lockstep, so no program in `programs/` takes these paths in its tests.
