@@ -297,6 +297,14 @@ fact names where it was measured; the commits are in this repository's history.
   write's delay for the pin's change that clock (`src/ticksplitter.v`, `v0`), the model keeps the
   PAU's, and lockstep flags the select. Keep the PAU's TX pin out of SET's range, and raise it
   before `set pau_ctl` with `mov pins` (spi_log.asm).
+- **The bench as a timing checker** (2026-12-01, `board/i2c_timing.py`, edges2.asm on pio 6/7):
+  the Pico's I2C1 hold against IC_SDA_HOLD is a line of slope 6.6676 ns per ic_clk (149.98 MHz,
+  -0.01 % against 150 MHz nominal: the two crystals), residual 0.28 ns, intercept -0.4 ns; one
+  edge's spread is ~2 ns sd, so average a hundred. A rising SDA is the pull-up's: ~116 ns later
+  than a falling one at the threshold. MicroPython's 100/400 kHz run at 95/365 kHz, every
+  UM10204 table-10 limit met. Nobody answers on the bus (NACKed writes), so tBUF and tSU;STA go
+  unmeasured. edges2 saturates a gap at 16383 units and re-anchors T at every edge: needed for
+  writes milliseconds apart.
 - **A host model per protocol direction**: the USB device was judged by `UsbHost` (the USB 2.0
   rules, not the program's), with the board's host deliberately late so the NAK path ran.
 
