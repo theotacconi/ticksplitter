@@ -61,6 +61,10 @@ In a gate-level simulation of the routed layout with its delays, placed edges la
 
 You need an SPI master on `ui_in[2:0]` / `uo_out[0]`: the RP2350 of the demo board, another microcontroller or a USB-SPI adapter. `sim/model/host.py` is a reference driver; `board/` runs it from a PC through a Raspberry Pi Pico, with first checks in `board/bringup.py`.
 
+**First power-on, from the demo board's RP2350** (`board/POWER_ON.md`): copy `board/rp2350/` to it and run `power_on.py`. It checks, each step ok or FAIL: the ID (0x1154), the registers' reset values, the program memory from two addresses, the reference line's reading, then the self-test on every bidirectional pin (nothing on the uio Pmod): the chip places an edge at every fraction of a clock on a pad and times it back on the same pad. `test/silicon/compare.py` sets each result against the predictions sealed before tapeout (`test/silicon/predictions.json`).
+
+By hand:
+
 1. Reset the design (`rst_n` low, then high).
 2. Write the program with IMEM_WR (header 0xC000, then the start address), then its configuration with REG_WR. `asm.py` produces both from one source file.
 3. Write CTRL: reset and enable the SM together.
@@ -78,6 +82,10 @@ Echo loop (`pull block`, `mov isr, osr`, `push block`): every TX word comes back
 0x8000  0x1234                        TX_PUSH
 0xA001  0x0000                        RX_POP of 1 word: MISO returns 0x1234
 ```
+
+If the delay lines disappoint, write 0 to the placers' gain (`TICK_CFG[15:6]`): every edge then leaves on its clock's edge and the chip works as a clocked one.
+
+The chip's model runs in a browser, with the examples below: https://theotacconi.github.io/ticksplitter/
 
 To see time as data, load `programs/uart/uart_tx.asm` on pin 0 and push bytes: each edge falls 434.03 clocks after the one before, measured with a logic analyzer over many bytes, with no drift against the clock.
 
