@@ -161,6 +161,22 @@ class Record(unittest.TestCase):
         self.assertEqual(pins, [v for _, v in changes])
         self.assertEqual(deltas[1:], [b - a for (a, _), (b, _) in zip(changes, changes[1:])])
 
+    def test_close_changes_share_a_record(self):
+        """Two changes 1..6 clocks apart: from 5 on, a record each; closer, one record that
+        holds the pins after both."""
+        for gap in range(1, 7):
+            with self.subTest(gap=gap):
+                bench = Bench()
+                bench.load(0, (HERE / "record.asm").read_text())
+                bench.add(Script([(0, {0: 0, 1: 0}), (50, {0: 1}), (50 + gap, {1: 1})]))
+                bench.run(4)
+                bench.start(1)
+                bench.run(120)
+                _, *rest = bench.received[0]
+                self.assertEqual(rest[1::2], [1, 3] if gap >= 5 else [3], "the pins of each record")
+                if gap >= 5:
+                    self.assertEqual(rest[2], gap, "the second record's delta")
+
 
 if __name__ == "__main__":
     unittest.main()

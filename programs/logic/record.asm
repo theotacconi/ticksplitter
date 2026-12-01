@@ -14,6 +14,6 @@
     wait 1 status pins_changed
     time x, now          ; X = (now - T) >> U
     in x, 16 auto        ; elapsed time since previous change
-    in pins, 16 auto     ; new pin levels
     time + x             ; T += X << U (zero drift)
+    in pins, 16 auto     ; new pin levels, last: a change the loop misses is in them
 .wrap

@@ -3,7 +3,8 @@
 ; sync byte): from its start bit's falling edge to its fifth falling edge are 8 bit times,
 ; measured on timed input channel A in 16-tick units (U = 4); their sixteenth, rounded, is set
 ; as the PAU half-bit H (time half). Then every byte through the PAU (NRZ), framed in software.
-; Pin: in_base = tick_a (0, RX). Rates: bit time 10..512 clocks (97.6 kbaud..5 Mbaud at 50 MHz).
+; Pin: in_base = tick_a (0, RX). Rates: bit time 10 clocks to under 512 (97.7 kbaud..5 Mbaud at
+; 50 MHz): 8 bit times must fit the 16 bits of X in 16-tick units.
 ; RX FIFO: first the 8 bit times in 16-tick units (E - T >> 4), then each byte in bits 15:8.
 ; A stop bit received low raises IRQ 0.
 .unit 4                  ; 16 ticks (1.25 ns at 50 MHz) per unit

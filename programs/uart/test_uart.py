@@ -6,7 +6,7 @@ and over random settings inside what it promises (rates from 8 to 320 clocks/bit
 transmitter up to 3 % off, edges off by up to 1/16 bit, gaps from none, the bytes with the
 longest runs). Full duplex on one SM through the PAU: both directions at once, TX edges on the
 tick grid at integer and fractional rates, a framing error. Autobaud: the rate learned from a
-leading 0x55 via timed input A, then random bytes back to back from 12 clocks/bit to 115200 baud
+leading 0x55 via timed input A, then random bytes back to back from 10 to 511.9 clocks/bit
 (including sub-clock edges measured to <= 18 ticks). Every line, sent or received, is read by
 sigrok's UART decoder as well: the same bytes."""
 import sys
@@ -210,7 +210,7 @@ class UartDuplexTest(unittest.TestCase):
 class UartAutobaudTest(unittest.TestCase):
 
     def test_rates(self):
-        for bit, count in ((12.0, 30), (37.3, 30), (60.7, 30), (50e6 / 115200, 10)):
+        for bit, count in ((10.0, 30), (12.0, 30), (37.3, 30), (60.7, 30), (50e6 / 115200, 10), (511.9, 4)):
             with self.subTest(bit=f"{bit:.2f}"):
                 data = seeded(int(bit)).choices(range(256), k=count)
                 bench = Bench(pullups=1)
