@@ -4,8 +4,8 @@
 ; 16383 units or more: up to 256 clocks), bit 1 the channel (1: B), bit 0 the pin's new level.
 ; The first edge anchors the time and reads interval 0. T follows every edge less the interval's
 ; remainder, so the sum of the intervals stays within a unit of the time, and a long gap costs
-; nothing but its own word. Edges >= 12 clocks apart on average (each channel's 4-deep queue
-; absorbs bursts).
+; nothing but its own word. Edges >= 13 clocks apart on average, the longest path (each
+; channel's 4-deep queue absorbs bursts).
 .unit 0
 .tick_a 0
 .tick_b 1

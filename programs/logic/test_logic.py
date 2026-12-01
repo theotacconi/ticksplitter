@@ -172,6 +172,25 @@ class TwoPins(unittest.TestCase):
             self.assertTrue(all(abs(g - e) <= 4 for g, (e, _, _) in zip(times, edges[a + 1:b])),
                             f"the times of edges {a + 1} to {b - 1}")
 
+    def test_sustained_rate(self):
+        """edges2.asm at its promised rate: 300 edges each 13 clocks after the last, on one pin,
+        alternating pins, random pins: every edge, no overrun."""
+        rnd = seeded(14)
+        for how in ("same", "alternate", "random"):
+            with self.subTest(how=how):
+                edges, lv = [], [0, 0]
+                for k in range(300):
+                    p = {"same": 0, "alternate": k % 2, "random": rnd.randrange(2)}[how]
+                    lv[p] ^= 1
+                    edges.append((30 * 256 + 13 * 256 * k + rnd.randrange(256), p, lv[p]))
+                bench = Bench()
+                bench.load(0, (HERE / "edges2.asm").read_text())
+                bench.add(EdgeScript([(0, {0: 0, 1: 0})] + [(e, {p: v}) for e, p, v in edges]))
+                bench.start(1)
+                bench.run(edges[-1][0] // 256 + 40)
+                self.assertFalse(bench.chip.sms[0].overrun, "no event queue overrun")
+                self.assertEqual([(w >> 1 & 1, w & 1) for w in bench.received[0]],
+                                 [(p, v) for _, p, v in edges], "pin, level")
 
 class Record(unittest.TestCase):
 
