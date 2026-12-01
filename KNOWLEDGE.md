@@ -352,6 +352,12 @@ What each program had to get right (programs/*/test_*.py hold the details):
 
 - Pico (RP2040/RP2350) as USB-to-SPI bridge (`board/pico/main.py`); `board.py` gives the
   bridge the model's SPI method, so `host.py` runs unchanged on the board.
+- The self-test on the bench (`board/selftest_run.py`, 2026-12-01, pio 0-7, the Pico's pins
+  inputs): the FPGA's placers are a wire, so every edge leaves on its clock and the scale is 0
+  (|s| < 0.005 on every pin and polarity). The pad's round trip, output then input, is 10.7-14.7 ns
+  rising and 12.4-18.6 ns falling: the fall 1.0-4.0 ns behind the rise, pio 4-7 (the I2C and
+  bridge side) 2-5 ns slower than pio 0-3. Residuals up to 3.5 ns (pio 7 fall, one fraction): the
+  carry chains' noise, since every edge arrives at the same phase.
 - Tang Nano 20K: the BL616 USB-UART can stop after a re-enumeration and needs a physical
   replug; the FPGA reloads from flash with `openFPGALoader -b tangnano20k -r`.
 - Board scripts that record write files: always point their output at a scratch directory
