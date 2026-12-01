@@ -275,6 +275,29 @@ fact names where it was measured; the commits are in this repository's history.
 - **A host model per protocol direction**: the USB device was judged by `UsbHost` (the USB 2.0
   rules, not the program's), with the board's host deliberately late so the NAK path ran.
 
+## Error budget of one edge (gds 46502057922; typ, fast..slow)
+
+Sizes are half-bands (+-) or worst values, from the evidence named; the first column says what
+removes the term. Terms add in the worst case; layout INL and mismatch are already together in
+the Monte Carlo row.
+
+| term | size | evidence | calibrated by |
+|---|---|---|---|
+| quantization, input | +-34 ps (23..54): half a 68 ps tap | routed SDF, G1 | nothing (resolution) |
+| quantization, placer | +-29 ps (20..47): half a 59 ps tap | `monte_carlo.py`, sigma 0 | nothing |
+| layout INL, placer | 109 ps INL; an edge +-188 ps at the best G (119..197) | `placer_ps.py` (proved under STA's nominal delays) | nothing on chip; a host table from the self-test |
+| layout INL, input | 88 ps INL (typ only) | `monte_carlo.py`, sigma 0 | nothing on chip |
+| mismatch + layout | placer edge +-158 / 269 ps median / 99th pct (114..220 median); input INL 94 / 150 | `monte_carlo.py`, 1000 chips, sigma 5 % assumed | as above |
+| gain | REF biased by the clock skew, <= 1.1 % (fast): +-226..312 ps at G +-1.1 %; gain register step 0.13 % (26 ps at 20 ns) | `placer_ps.py`; tick_in LEAD note | REF every 256 clocks (PVT); `gain` once per layout (reset 770) |
+| rise / fall | to the first latch 55..70 ps; to the placer's output 74..117 ps; pads and TT mux: silicon only | routed SDF (pin mux onward) | tap delay per polarity: REF_RISE / REF_FALL; latency per polarity: the host (self-test) |
+| pin skew | placer outputs ch0 - ch1 ~500 ps (316..785); inputs ~70 ps; pads and TT mux: silicon only | routed SDF (pin mux onward) | the host, per pin (self-test) |
+| duty cycle | 1 % off 50 % moves one half's edges ~2.6 ticks (~200 ps), a polarity's scale ~2 % | argued (WRITEUP, Limits) | the host, from REF_RISE vs REF_FALL |
+| clock jitter, supply noise | silicon only; FPGA: noise ~1 % of an edge's travel, common mode, REF cut it 191 -> 106 ps | FPGA bench (G4) | REF in part (common mode) |
+| metastability | a code off by <= 2 taps; a first-stage resolution miss every 2 years (slow, worst rate) | `tick_enc.sby` (proved); `latch_tau.py` (ngspice) | majority of three |
+
+The largest terms are layout INL and the gain's skew bias, both the same on every chip of this
+layout: a host that measures its taps once (self-test, ROADMAP 3.6) removes most of the budget.
+
 ## Protocols: the hard part of each
 
 What each program had to get right (programs/*/test_*.py hold the details):
