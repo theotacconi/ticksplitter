@@ -20,12 +20,14 @@ see it.
                             checked against the true instant within 2 taps
     test_timed_output       sub-clock edges on a timed uo_out pin (OUT_TIMED), measured in ps
                             relative to the clock edge and checked against T within 2 taps
+    test_selftest           programs/selftest on uio[4] looped back to itself: an edge at every
+                            fraction of both polarities, placed and read back by the chip
     test_pins_10_to_15      SET on pins 10-15 (uo_out[2..7]), read back through ui_in[3..7]
                             by SM 0, and flag 0 on HOST_IRQ
 
 At gate level the cells' functional models have no delay, so the delay lines have no taps to
-measure with: the two timed tests need the routed delays (GL_SDF=1, an SDF-annotated run) and are
-skipped otherwise.
+measure with: the timed tests and the self-test need the routed delays (GL_SDF=1, an
+SDF-annotated run) and are skipped otherwise.
 """
 import os
 import sys
@@ -37,7 +39,7 @@ from cocotb.triggers import ClockCycles, First, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "sim" / "model"), str(ROOT / "test" / "shared")]
+sys.path[:0] = [str(ROOT / "sim" / "model"), str(ROOT / "test" / "shared"), str(ROOT / "programs" / "selftest")]
 from asm import assemble                                       # noqa: E402
 from chip import (CTRL, E_HI, E_LO, ID, IRQ, OP_IMEM_RD, OP_REG_RD, OP_REG_WR, OP_RX_POP,  # noqa: E402
                   OP_TX_PUSH, OUT_TIMED, PADS_BIDIR, PADS_IN, PADS_OUT, PC, PINBASE, PINS_OE,
@@ -46,6 +48,7 @@ from chip import (CTRL, E_HI, E_LO, ID, IRQ, OP_IMEM_RD, OP_REG_RD, OP_REG_WR, O
 from devices import UartRx, UartTx                             # noqa: E402
 from host import Host                                          # noqa: E402
 from seeds import seeded                                       # noqa: E402
+from selftest import RUNS, delays, fit, for_pin                # noqa: E402
 
 HALF = 3                    # clocks of each SCLK phase: SCLK = clk / 6, HOST.md's limit
 CLK_NS = 20.0               # 50 MHz system clock
@@ -577,6 +580,46 @@ async def timed_output(dut, prog, level, never=None, skip=0):
     assert abs(s - 1) <= (0.05 if ROUTED else 0.005), f"scale {s:.4f}: the default gain is off"
     if not ROUTED:                                                  # the model's line: no latency
         assert abs(a[1] - a[0]) <= 2 * tap_ps, a
+
+
+@cocotb.test(skip=NO_TAPS)
+async def test_selftest(dut):
+    """programs/selftest on uio[4], its pad looped back with no delay: the timed output places a
+    rising and a falling edge at every fraction, the timed input on the same pad reads them back.
+    Per polarity, the delays against the fraction are a line of slope 1 within the placer's and
+    the input line's tolerances (test_timed_output, test_timed_input: 5 % and 6 %, 2 placer and
+    3 input taps), behind a latency of the netlist's own (no pad delays at gate level)."""
+    pin = 4
+    board = Board(dut)
+    await board.start()
+
+    async def pad():                                    # the pad: what the chip drives, it reads
+        while True:
+            await First(dut.uio_out.value_change, dut.uio_oe.value_change)
+            if int(dut.uio_oe.value) >> pin & 1:
+                board.set_uio_pin(pin, int(dut.uio_out.value) >> pin & 1)
+
+    board.set_uio_pin(pin, 0)
+    cocotb.start_soon(pad())
+    await ClockCycles(dut.clk, 2 * 256 + 40)            # two reference windows: REF and G settle
+    ref_r, ref_f = await board.read(0, REF_RISE, 2)
+    g = ((ref_r + ref_f + 768) * 770 + 8192) >> 14
+    tap_out, tap_in = 2048 / g, 256 / ((ref_r + ref_f + 768) / 256)    # in ticks
+    runs = {}
+    for f0 in RUNS:
+        await board.load(0, for_pin(pin), x=f0)
+        await board.write(0, CTRL, 0b01)
+        await ClockCycles(dut.clk, 32 + 64 * 24 + 200)
+        assert (await board.read(0, STATUS))[0] >> 6 & 1 == 0, "no late timed write"
+        runs[f0] = [w for _ in range(2) for w in (await board.spi(header(OP_RX_POP, 0, 64), [0] * 64))[1:]]
+    for name, ys in delays(runs).items():
+        lat, scale, res = fit(ys)
+        worst = max(range(256), key=lambda f: abs(res[f]))
+        cocotb.log.info(f"selftest {name}: latency {lat * TICK_PS:.0f} ps, scale {scale:.4f}, "
+                        f"residual within {abs(res[worst]) * TICK_PS:.0f} ps (f = {worst})")
+        assert abs(scale - 1) <= 0.11, f"{name}: scale {scale:.4f}"
+        assert abs(res[worst]) <= 2 * tap_out + 3 * tap_in, f"{name}: {res[worst]:+.1f} ticks at f = {worst}"
+        assert 0 < lat * TICK_PS < 17_000, f"{name}: latency {lat * TICK_PS:.0f} ps"
 
 
 PINS_10_TO_15 = """
