@@ -1,7 +1,7 @@
 .program hdlc_rx
 ; HDLC frame receiver on an NRZI line (pairs with hdlc_tx). Pin: in_base = tick_a (0).
 ; PAU half-bit H in ticks (default: 1 Mbit/s at 50 MHz, H = 6400 ticks, 0 ppm; override
-; pau_half for any rate, minimum bit >= 6 clocks, H >= 768 ticks).
+; pau_half for any rate, minimum bit >= 8 clocks, H >= 1024 ticks).
 ; The PAU does NRZI, removes inserted zeros and computes the FCS (CRC-16/X.25); the program
 ; finds 0x7E flags (six 1s sets stuff_err and arrives whole; CRC then holds 0x53C5, the residue
 ; 0x1D0F advanced by the flag's bits). Tolerates >= +-4 % rate error with 1/16 bit edge jitter

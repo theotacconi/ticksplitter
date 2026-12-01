@@ -6,7 +6,7 @@
 ; Pins: SDOUT = 0 (out_base), BCLK = 1 (set_base), LRCLK = 2 (set_base + 1), SDIN = 3 (in_base).
 ; PIN_MASK: 0, 1, 2. Timed outputs on BCLK and LRCLK place every clock and frame edge to a tick.
 ; Parameters: .unit 0, Y = BCLK half-period H in ticks (default 4167 ticks -> 48 kHz stereo at
-; 50 MHz, 80 ppm; H >= 1536 ticks / 6 clocks: a sample waits for its pin 2.5 clocks).
+; 50 MHz, 80 ppm; H >= 2304 ticks / 9 clocks: below, timed writes issue late, measured).
 ; TX FIFO: samples left then right, one word each; an empty FIFO sends 0 (silence) while BCLK and
 ; LRCLK keep running without drift. RX FIFO: samples left then right; dropped when full, never
 ; stalls.

@@ -3,7 +3,8 @@
 ; exact tick bit timing for each while the program serves whichever is ready.
 ; Pins: TX = out_base = set_base (0, timed output), RX = tick_a (1).
 ; Rate: PAU half-bit H ticks (default: 115200 baud at 50 MHz; override pau_half for any rate
-; with H >= 256 ticks).
+; with H >= 640 ticks, 5 clocks a bit: an idle RX bit costs the poll 4 clocks, and below that
+; the poll never reaches TX).
 ; TX FIFO: bytes in bits 7:0. RX FIFO: bytes in bits 15:8. A stop bit received low raises IRQ 0.
 ; TX frames are back to back while the program is free; receiving a byte can leave idle gaps.
 .out_pins 0

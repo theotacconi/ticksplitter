@@ -2,7 +2,7 @@
 ; Floppy-style disk controller in MFM (Miller code), MSB first.
 ; Pins: WR = out_base = set_base (0, timed output), RD = in_base = tick_a (1).
 ; Rate: PAU half-cell H = pau_half ticks (default: 500 kbit/s HD floppy at 50 MHz, H = 1 us =
-; 12800 ticks, 0 ppm; override pau_half for any rate up to 12.5 Mbit/s, H >= 512 ticks).
+; 12800 ticks, 0 ppm; override pau_half for any rate up to 5 Mbit/s, H >= 1280 ticks).
 ; Promises: written MFM transitions on the tick grid with zero drift; reads disks up to +-3 % fast
 ; or slow with +-1/8 half-cell peak shift jitter (margin H / 2), software sync hunt for 0x00A1 and
 ; hardware CRC-16/CCITT.

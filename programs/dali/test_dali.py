@@ -3,8 +3,8 @@
 forward frames at 1200 baud from a 50 MHz clock (8 ppm, every edge on the tick grid with zero
 drift), Manchester on the PAU with INV; backward frames received by the PAU 5.5 ms and 10.5 ms
 after the forward frame (the settling window of IEC 62386-101), no answer, and two gear answering
-at once; random settings inside what the master promises (rates from 32 to 176 clocks/half-bit,
-gear whose half-bits are 20 % short or long and jittered, any time in the window, slow rising
+at once; random settings inside what the master promises (rates from 16 to 176 clocks/half-bit,
+gear whose half-bits are 22 % short, 25 % long or jittered, any time in the window, slow rising
 edges). sigrok's DALI decoder reads the same forward and backward frames on the bus."""
 import sys
 import unittest
@@ -102,20 +102,21 @@ class DaliMaster(unittest.TestCase):
         self.assertFalse(bench.chip.sms[0].overrun)
 
     def test_sweep(self):
-        """Random settings inside what dali_master.asm promises: half-bit rates from 32 to 176
+        """Random settings inside what dali_master.asm promises: half-bit rates from 16 to 176
         clocks (including fractional), answers at any time in the 5.5 to 10.5 ms window, answers
-        0x00, 0xFF and random; and half-bits as the bus shows them: 20 % short or long with clean
-        edges (a receiver takes 333.3 to 500 us on the bus, IEC 62386-101), or gear up to 15 %
+        0x00, 0xFF and random; and half-bits as the bus shows them: 22 % short or 25 % long at 16
+        clocks with clean edges (IEC 62386-101 asks a receiver for 20 %: 333.3 to 500 us on the
+        bus), or gear up to 15 %
         off whose edges are up to 1/16 half-bit off and the bus rising up to 1/10 half-bit late
         (42 us at 1200 baud), as a bus supply's limited current makes it. Every answer read, no
         IRQ, every forward-frame edge on the tick grid."""
         rnd = seeded(19)
         for trial in range(4):
-            te = rnd.uniform(32.0, 176.0)
+            te = [16.0, 16.0, rnd.uniform(32.0, 176.0), rnd.uniform(32.0, 176.0)][trial]
             y = round(te * 256 / 2)                      # unit=1 (2 ticks/unit)
             te_ticks = y << 1
             actual_te = te_ticks / 256
-            off = [-0.2, 0.2, rnd.uniform(-0.15, 0.15), rnd.uniform(-0.15, 0.15)][trial]
+            off = [-0.22, 0.25, rnd.uniform(-0.15, 0.15), rnd.uniform(-0.15, 0.15)][trial]
             queries = [rnd.randrange(0x10000) | 0x0100 for _ in range(3)]
             answers = {q: rnd.choice([0x00, 0xFF, rnd.randrange(256)]) for q in queries}
             rise, jitter = (0, 0) if trial < 2 else (round(rnd.uniform(0, actual_te / 10)), actual_te / 16)

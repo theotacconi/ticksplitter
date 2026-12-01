@@ -185,7 +185,7 @@ class UartDuplexTest(unittest.TestCase):
 
     def test_both_directions_at_once(self):
         rnd = seeded(11)
-        for bit in (16.0, 20.5):
+        for bit in (5.0, 16.0, 20.5):
             with self.subTest(bit=bit):
                 out = [rnd.randrange(256) for _ in range(40)]
                 into = [rnd.randrange(256) for _ in range(40)]

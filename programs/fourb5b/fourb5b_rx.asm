@@ -2,7 +2,7 @@
 ; Biphase mark (BMC) decoded by the PAU, 4b5b symbols framed in software: the USB Power Delivery
 ; receive path. Pin: in_base = tick_a (0).
 ; PAU half-bit H in ticks (default: 300 kbit/s at 50 MHz, H = 21333 ticks, 15.6 ppm; override
-; pau_half for any rate, minimum H >= 512 ticks). Tolerates a transmitter +-10 % fast or slow
+; pau_half for any rate, minimum H >= 1280 ticks). Tolerates a transmitter +-10 % fast or slow
 ; (USB PD's 270 to 330 kbit/s) with edges wandering up to 1/16 of a half-bit.
 ; A frame is a preamble of alternating bits ending in 1, then 5-bit symbols LSB first: the first
 ; two 0s in a row after 14 alternating bits start the first symbol (Sync-1, 11000: sent 0, 0, 0,

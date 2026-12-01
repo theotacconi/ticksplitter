@@ -31,16 +31,16 @@ def scan(value, n, ir=False):
     return head + bits + [(1, 0), (0, 0)]
 
 
-def run(cycles):
-    """Run the cycles; returns TDO per cycle."""
+def run(cycles, half=HALF_TICKS):
+    """Run the cycles, TCK half-period `half` ticks; returns TDO per cycle."""
     cycles = cycles + [(0, 0)] * (-len(cycles) % 8)      # pad in Run-Test/Idle
     bench = Bench()
-    bench.load(0, (HERE / "jtag.asm").read_text())
+    bench.load(0, (HERE / "jtag.asm").read_text(), x=half // 16)
     tap = bench.add(JtagTap(TCK, TMS, TDI, TDO, IDCODE))
     bench.send(0, [sum((tms << 1 | tdi) << 2 * k for k, (tms, tdi) in enumerate(cycles[i:i + 8]))
                    for i in range(0, len(cycles), 8)])
     bench.start(1)
-    bench.run(len(cycles) * 26 + 100)
+    bench.run(len(cycles) * (2 * half // 256 + 1) + 100)
     tdo = [w >> (8 + k) & 1 for w in bench.received[0] for k in range(8)]
     return bench, tap, tdo, len(cycles)
 
@@ -51,12 +51,15 @@ def bits_at(tdo, start, n):
 
 class Jtag(unittest.TestCase):
 
-    def assert_tck_exact(self, bench, n_cycles):
+    def assert_tck_exact(self, bench, n_cycles, half=HALF_TICKS):
         self.assertFalse(bench.chip.sms[0].late, "no late timed writes or samples")
         edges = [t for t, _ in bench.ticks(TCK)]
         self.assertEqual(len(edges), 2 * n_cycles, "two TCK edges per cycle")
         halves = [b - a for a, b in zip(edges, edges[1:])]
-        self.assertEqual(halves, [HALF_TICKS] * (2 * n_cycles - 1), "exact 2 MHz TCK half-periods")
+        if half >= 10 * 256:                             # zero gap across word boundaries
+            self.assertEqual(halves, [half] * (2 * n_cycles - 1), "exact TCK half-periods")
+        else:
+            self.assertEqual(set(halves[0::2]), {half}, "exact TCK high half-periods")
 
     def test_idcode_after_reset(self):
         cycles = reset() + scan(0, 32)
@@ -65,6 +68,14 @@ class Jtag(unittest.TestCase):
         self.assert_tck_exact(bench, n)
         self.assertEqual(bits_at(tdo, len(reset()) + 3, 32), IDCODE)
         self.assertEqual(sigrok_jtag(bench, TDI, TMS, TCK, TDO), [("DR", 0, IDCODE, 32)], "sigrok")
+
+    def test_idcode_at_the_shortest_half_period(self):
+        """H = 5 clocks, the header's minimum: no late writes, IDCODE right."""
+        cycles = reset() + scan(0, 32)
+        bench, tap, tdo, n = run(cycles, half=5 * 256)
+        self.assertEqual(bench.errors(), [])
+        self.assert_tck_exact(bench, n, half=5 * 256)
+        self.assertEqual(bits_at(tdo, len(reset()) + 3, 32), IDCODE)
 
     def test_user_register_write_and_read(self):
         pre = reset() + scan(JtagTap.IR_USER, 4, ir=True) + scan(0xBEEF, 16)

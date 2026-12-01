@@ -1,7 +1,7 @@
 .program usb_rx
 ; USB low-speed receiver. Pins: D- = in_base = tick_a (0), D+ = in_base + 1 (1).
 ; PAU half-bit H in ticks (default: 1.5 Mbit/s at 50 MHz, H = 4267 ticks, 78 ppm; minimum bit
-; >= 6 clocks, H >= 768 ticks). Override pau_half for any rate.
+; >= 8 clocks, H >= 1024 ticks). Override pau_half for any rate.
 ; Tolerates >= +-2 % rate error (USB low speed allows 1.5 %) with edges jittered up to 1/16 bit.
 ; Every byte of a packet goes to the RX FIFO (bits 15:8) as it arrives: SYNC, PID, payload, CRC.
 ; At the end of packet (SE0) IRQ 0 if the CRC16 of the payload is right, IRQ 1 if not (also for

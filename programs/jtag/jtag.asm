@@ -5,7 +5,7 @@
 ;   (in_base). PIN_MASK: TDI, TMS, TCK. ISR and OSR shift right.
 ; Parameters: .unit 4 (1.25 ns/unit), X = TCK half-period H in units (default 250 ns = 200 units =
 ;   3200 ticks = 2 MHz TCK at 50 MHz, exact 0 ppm; H >= 10 clocks keeps zero gap across 8-cycle
-;   word boundaries, and H >= 4 clocks runs without late writes).
+;   word boundaries, and H >= 5 clocks runs without late writes).
 ; TX FIFO: 8 cycles per word, cycle k in bits 2k (TDI) and 2k + 1 (TMS).
 ; RX FIFO: 8 TDO bits in bits 15:8 (cycle 0 in bit 8).
 .out_pins 0                 ; TDI, TMS

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """MFM disk controller against a reference drive: sectors written at 500 kbit/s (HD floppy, 0 ppm)
-and across rates (390 kbit/s to 3.125 Mbit/s, including fractional clocks/cell) with every written
+and across rates (390 kbit/s to 5 Mbit/s, including fractional clocks/cell) with every written
 transition on the tick grid with zero drift; the drive verifies the half-cell grid, MFM boundary
 rule, address mark 0xA1, data and CRC-16/CCITT. Sectors played by the drive (gap, zeros, 0xA1,
 data, CRC) are found by a software sync hunt and read back with their CRC verdict (good and
-corrupted). Random sweep inside what the controller promises (rates from 390 kbit/s to 3.125 Mbit/s,
+corrupted). Random sweep inside what the controller promises (rates from 390 kbit/s to 5 Mbit/s,
 a disk +-3 % fast or slow, +-1/8 half-cell peak shift jitter, sectors of 1..40 bytes), zero late
 writes and zero event overruns.
 Not covered: the IBM / PC floppy format (the 0x4489 sync with a missing clock, three of them
@@ -88,14 +88,14 @@ class MfmController(unittest.TestCase):
 
     def test_sweep(self):
         """Random settings inside what mfm_controller.asm promises. Reading: rates from ~390 kbit/s
-        to 3.125 Mbit/s (cells 16..128 clocks, including fractional clocks/cell), a disk 3 % slow,
+        to 5 Mbit/s (cells 10..128 clocks, the fastest twice, including fractional clocks/cell), a disk 3 % slow,
         3 % fast and twice at random within, each pulse up to 1/8 of a half-cell off, sectors of
         1 to 40 bytes rich in 0x00, 0xFF and 0xA1; every byte and CRC verdict right. Writing: rates
-        across 390 kbit/s to 3.125 Mbit/s (both integer cells checked by MfmDisk and fractional
+        across 390 kbit/s to 5 Mbit/s (both integer cells checked by MfmDisk and fractional
         tick rates), every transition on the tick grid."""
         rnd = seeded(26)
         for trial in range(4):
-            cell = rnd.uniform(16.0, 128.0)
+            cell = [10.0, 10.0, rnd.uniform(10.0, 128.0), rnd.uniform(10.0, 128.0)][trial]
             half_ticks = round(cell * 128)               # H in ticks (cell / 2 clocks)
             actual_cell = half_ticks / 128
             off = [-0.03, 0.03, rnd.uniform(-0.03, 0.03), rnd.uniform(-0.03, 0.03)][trial]
@@ -116,7 +116,7 @@ class MfmController(unittest.TestCase):
                 self.assertTrue(got[-1] >> 12 & 1, "the CRC verdict")
                 self.assertEqual(bench.errors(), [])
                 self.assertFalse(bench.chip.sms[0].overrun)
-            wcell = rnd.randrange(8, 65) * 2             # even integer clocks/cell for MfmDisk
+            wcell = [10, rnd.randrange(5, 65) * 2, rnd.randrange(5, 65) * 2, rnd.randrange(5, 65) * 2][trial]             # even integer clocks/cell for MfmDisk
             whalf_ticks = wcell * 128
             data = [rnd.choice([0x00, 0xFF, 0xA1, rnd.randrange(256)]) for _ in range(rnd.randrange(1, 41))]
             with self.subTest(trial=trial, write=True, cell=wcell, n=len(data)):

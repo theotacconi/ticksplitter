@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """I2S master, full duplex, judged by the reference I2S codec at standard audio sample rates
-(48 kHz and 44.1 kHz at 50 MHz): stereo samples to the DAC (timed BCLK and LRCLK, 16 bits/word,
+(48 kHz and 44.1 kHz at 50 MHz, and 86.8 kHz, i2s_duplex.asm's fastest): stereo samples to the DAC (timed BCLK and LRCLK, 16 bits/word,
 MSB one BCLK after LRCLK, setup verified) and from the ADC, on one SM (i2s_duplex.asm: each bit
 placed and sampled at the same instant), and as two programs on two SMs sharing the chip
 timebase (i2s_out.asm, i2s_in.asm); an empty TX FIFO sends silence without stopping BCLK. Every BCLK half-period is exact to
@@ -32,8 +32,9 @@ class I2s(unittest.TestCase):
 
     def both_directions(self, one_sm):
         rng = seeded(9)
-        # 48 kHz (H = 4167 ticks, 80 ppm) and 44.1 kHz (H = 4535 ticks, 32 ppm) stereo 16-bit
-        for fs_hz in (48_000, 44_100):
+        # 48 kHz (H = 4167 ticks, 80 ppm), 44.1 kHz (H = 4535 ticks, 32 ppm) and i2s_duplex's
+        # fastest, 86.8 kHz (H = 2304 ticks, 9 clocks), stereo 16-bit
+        for fs_hz in (48_000, 44_100, 86_806):
             half_ticks = round(256 * CLOCK_HZ / (2 * 32 * fs_hz))
             with self.subTest(fs_hz=fs_hz, half_ticks=half_ticks):
                 dac = [(rng.randrange(1 << 16), rng.randrange(1 << 16)) for _ in range(8)]

@@ -40,7 +40,7 @@ from learn import infer_async, rx_program, word_value    # noqa: E402
 
 CLK = 27e6
 BAUDS = (9600, 115200, 1_000_000, 3_000_000)
-AUTOBAUDS = (115200, 1_000_000)                          # uart_autobaud: 10..512 clocks/bit
+AUTOBAUDS = (115200, 1_000_000)                          # uart_autobaud: 10 to under 512 clocks/bit
 SPI_HZ = (250_000, 500_000, 900_000)                     # spi_target: SCK up to clk / 28
 I2C_HZ = (100_000, 400_000)
 TARGET = 0x42                                            # the Pico's I2C address

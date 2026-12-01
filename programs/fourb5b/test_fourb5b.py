@@ -6,7 +6,7 @@ without the K-codes the program does not send). The receive path from a referenc
 transmitter: USB Power Delivery messages (preamble, SOP K-codes, header, data objects and
 CRC-32 from zlib.crc32 in 4b5b, EOP) with the transmitter 6 % fast or slow, every symbol in
 order, and the same messages read by sigrok's USB PD decoder, which checks the CRC itself;
-random settings inside what the receiver promises (rates from 16 to 167 clocks/bit including
+random settings inside what the receiver promises (rates from 10 to 167 clocks/bit including
 300 kbit/s, a transmitter +-10 % fast or slow, its edges wandering); a line taken before the
 preamble; a frame the host does not read in time is flagged (PAU overrun)."""
 import sys
@@ -132,14 +132,14 @@ class FourB5BRx(unittest.TestCase):
                 self.assertEqual(sigrok_usb_pd(bench, PIN, bit), ([m[:3] for m in messages], []), "sigrok")
 
     def test_sweep(self):
-        """Random settings inside what fourb5b_rx.asm promises: rates from 16 to 167 clocks/bit
+        """Random settings inside what fourb5b_rx.asm promises: rates from 10 to 167 clocks/bit
         (including 300 kbit/s at 50 MHz and fractional rates), a transmitter 10 % fast, 10 % slow
         and twice at random within (USB PD: 270 to 330 kbit/s), each edge up to 1/16 of a
         half-bit off, three messages of 0 to 7 data objects rich in all 0s and all 1s. Every
         symbol in order."""
         rnd = seeded(29)
         for trial in range(4):
-            nom_bit = [16.0, 50e6 / 300e3, rnd.uniform(16.0, 144.0), rnd.uniform(16.0, 144.0)][trial]
+            nom_bit = [10.0, 50e6 / 300e3, rnd.uniform(10.0, 144.0), rnd.uniform(10.0, 144.0)][trial]
             h = round(nom_bit * 128)
             off = [-0.1, 0.1, rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1)][trial]
             messages = [pd_message(rnd.randrange(1, 16), [rnd.choice([0, (1 << 32) - 1, rnd.randrange(1 << 32)])

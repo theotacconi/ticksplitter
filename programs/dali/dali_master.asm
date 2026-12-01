@@ -4,8 +4,8 @@
 ; Manchester (1 = bus rising mid-bit), half-bit Te = Y << U ticks (default: 1200 baud at 50 MHz,
 ; U = 7, Y = 41667, 8 ppm; override unit and y for any rate with Te >= 16 clocks).
 ; Forward frames are placed on the tick grid with zero drift. Backward frames are decoded by the
-; PAU (align=edge, H = Te), achieving symmetric +-25 % half-bit tolerance (IEC 62386-101 requires
-; +-20 %) and tolerating slow rising edges and jitter.
+; PAU (align=edge, H = Te), reading half-bits up to 22 % short or 25 % long (IEC 62386-101
+; requires +-20 %) and tolerating slow rising edges and jitter.
 ; TX FIFO: one forward frame a word (address byte, data byte): start bit 1, 16 bits MSB first,
 ; then the bus idles high (stop condition).
 ; RX FIFO: one word per forward frame: 0x0100 | answer for a backward frame starting within
