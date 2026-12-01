@@ -55,7 +55,7 @@ The instruction set has 16 pin positions; pin k is `uio[k]`, pin 8 + k is `uo_ou
 
 `clk` is 50 MHz (info.yaml), signed off at 20 ns, setup and hold, in every corner, from the slow one (1.08 V, 125 C: 1.06 ns of setup slack) to the fast one. At typical conditions (1.2 V, 25 C) the paths allow about 60 MHz. A tick is 1/256 of the clock period at any clock the delay lines span: the placers' 512 taps span a clock down to about 50 MHz on fast silicon (34 MHz typical), the inputs' 226 taps half a clock down to 38 MHz (25 MHz typical). The example programs give their times for 50 MHz, and the reference line measures the delay lines against the clock actually applied.
 
-In a gate-level simulation of the routed layout with its delays, placed edges land within two taps (37 to 90 ps a tap over the corners) of their instants, after a fixed latency; the placers' gain (`TICK_CFG[15:6]`) can be trimmed per chip. Measured edges read within a few percent of their travel in the line (up to about 0.5 ns), plus about a tap.
+Traced through the routed layout's delays, every placed instant lands within 0.12 ns (fast corner), 0.19 ns (typical) or 0.20 ns (slow) of where it should, after a fixed latency per pin and polarity (`test/timing/placer_ps.py`); the placers' gain (`TICK_CFG[15:6]`) can be trimmed per chip. Measured edges read within a few percent of their travel in the line (up to about 0.5 ns), plus about a tap.
 
 ## How to test
 
