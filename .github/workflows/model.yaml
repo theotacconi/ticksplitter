@@ -40,6 +40,7 @@ jobs:
           python3 test/learn/test_learn.py
           python3 test/learn/test_captures.py
           python3 board/test_board.py
+          python3 board/rp2350/test_rp2350.py
 
       - name: Protocol programs and their table
         run: |

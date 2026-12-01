@@ -1,0 +1,39 @@
+# 2026-12-01, the bench (Tang Nano 20K at 27 MHz, Pico 2 W): programs/selftest from the Pico's
+# RP2350 with board/rp2350 (mpremote mount board/rp2350, Chip on the bridge's SPI0 pins),
+# fitted by python3 board/selftest_run.py --words; then the same from the PC through the bridge.
+# The FPGA's placers are a wire: scale 0, latency the pad's loop. rp2350:
+  pin  edge   latency    scale   residual (a tick 145 ps)
+    0  rise   11.03 ns  -0.0014   +1.56 ns at f = 2
+    0  fall   12.84 ns   0.0000   +0.76 ns at f = 47
+    1  rise   11.78 ns  -0.0012   +1.27 ns at f = 195
+    1  fall   13.06 ns   0.0003   +0.54 ns at f = 2
+    2  rise   11.23 ns   0.0003   +1.36 ns at f = 45
+    2  fall   12.70 ns   0.0031   -0.64 ns at f = 205
+    3  rise   10.69 ns  -0.0002   +0.60 ns at f = 129
+    3  fall   12.49 ns  -0.0007   +0.42 ns at f = 254
+    4  rise   13.03 ns  -0.0010   -0.57 ns at f = 158
+    4  fall   13.90 ns  -0.0007   +0.71 ns at f = 0
+    5  rise   14.59 ns  -0.0004   +1.18 ns at f = 130
+    5  fall   18.00 ns  -0.0046   +2.92 ns at f = 130
+    6  rise   14.36 ns  -0.0005   +0.69 ns at f = 1
+    6  fall   17.02 ns  -0.0005   +0.94 ns at f = 252
+    7  rise   14.26 ns  -0.0008   +0.66 ns at f = 139
+    7  fall   17.16 ns   0.0006   +0.78 ns at f = 2
+# pc (python3 board/selftest_run.py):
+  pin  edge   latency    scale   residual (a tick 145 ps)
+    0  rise   11.03 ns  -0.0018   +1.43 ns at f = 64
+    0  fall   12.85 ns   0.0002   +0.75 ns at f = 64
+    1  rise   11.73 ns  -0.0022   +1.35 ns at f = 192
+    1  fall   13.02 ns   0.0017   +0.58 ns at f = 3
+    2  rise   11.31 ns  -0.0025   +1.36 ns at f = 228
+    2  fall   12.75 ns   0.0006   -0.60 ns at f = 96
+    3  rise   10.67 ns   0.0008   +0.73 ns at f = 192
+    3  fall   12.43 ns  -0.0005   -1.28 ns at f = 177
+    4  rise   13.02 ns  -0.0001   -0.43 ns at f = 129
+    4  fall   14.01 ns   0.0001   +0.60 ns at f = 194
+    5  rise   14.70 ns  -0.0024   +1.11 ns at f = 113
+    5  fall   18.92 ns   0.0010   -2.30 ns at f = 125
+    6  rise   14.32 ns  -0.0010   +0.61 ns at f = 195
+    6  fall   16.93 ns   0.0011   +1.01 ns at f = 4
+    7  rise   14.30 ns  -0.0017   +0.65 ns at f = 197
+    7  fall   17.34 ns  -0.0049   +3.36 ns at f = 19

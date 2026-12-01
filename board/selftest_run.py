@@ -10,6 +10,7 @@ line agree), and the worst residual off that line.
     python3 board/selftest_run.py --model      # the Python model: latency 0, scale 1, a tick
     python3 board/selftest_run.py --json .scratch/selftest.json    # and the delays, for
                                                # test/silicon/compare.py
+    python3 board/selftest_run.py --words out.txt  # fit what rp2350/selftest_run.py printed
 
 Nothing else is written.
 """
@@ -49,6 +50,15 @@ def run(host: Host, pin: int) -> dict[str, list[int]]:
     return delays(runs)
 
 
+def show(pin: int, delays: dict[str, list[int]], tick_ns: float) -> None:
+    """A pin's row for each polarity: latency, scale, worst residual."""
+    for name, ys in delays.items():
+        lat, scale, res = fit(ys)
+        worst = max(range(256), key=lambda f: abs(res[f]))
+        print(f"  {pin:3d}  {name}  {lat * tick_ns:6.2f} ns  {scale:7.4f}  "
+              f"{res[worst] * tick_ns:+6.2f} ns at f = {worst}", flush=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("pins", nargs="*", type=int, default=list(BIDIR))
@@ -56,9 +66,17 @@ def main() -> int:
     ap.add_argument("--hz", type=int, default=1_000_000, help="the bridge's SCLK")
     ap.add_argument("--model", action="store_true", help="the Python model, not the Pico")
     ap.add_argument("--json", type=Path, help="write REF and every pin's delays (ticks) there")
+    ap.add_argument("--words", type=Path, help="the RP2350's runs (rp2350/selftest_run.py), no board")
     args = ap.parse_args()
-    board = Board(Model() if args.model else Serial(args.port), args.hz)
     tick_ns = 1e9 / CLK / 256
+    if args.words:
+        print(f"  pin  edge   latency    scale   residual (a tick {tick_ns * 1e3:.0f} ps)")
+        for line in args.words.read_text().splitlines():
+            if line.startswith("{"):
+                r = json.loads(line)
+                show(r["pin"], delays({int(x): w for x, w in r["runs"].items()}), tick_ns)
+        return 0
+    board = Board(Model() if args.model else Serial(args.port), args.hz)
     if not args.model:
         board.port.ask("x")                              # the Pico's pins: inputs
     host = Host(board)
@@ -68,11 +86,7 @@ def main() -> int:
     try:
         for pin in args.pins:
             out["delays"][pin] = run(host, pin)
-            for name, ys in out["delays"][pin].items():
-                lat, scale, res = fit(ys)
-                worst = max(range(256), key=lambda f: abs(res[f]))
-                print(f"  {pin:3d}  {name}  {lat * tick_ns:6.2f} ns  {scale:7.4f}  "
-                      f"{res[worst] * tick_ns:+6.2f} ns at f = {worst}", flush=True)
+            show(pin, out["delays"][pin], tick_ns)
     finally:
         release(host)
         if not args.model:

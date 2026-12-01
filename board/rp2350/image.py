@@ -5,7 +5,7 @@ Records the exact SPI transactions Host.load sends for an assembled program so t
 can load programs without running the assembler.
 
     python3 board/rp2350/image.py programs/skew/skew.asm tick_pins=0x1415 -o skew.json
-    python3 board/rp2350/image.py --all
+    python3 board/rp2350/image.py --all     # images/: three demos, selftest_<pin>, release
 """
 
 from __future__ import annotations
@@ -18,12 +18,15 @@ from typing import Sequence
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-if str(ROOT / "sim" / "model") not in sys.path:
-    sys.path.insert(0, str(ROOT / "sim" / "model"))
+for d in (ROOT / "sim" / "model", ROOT / "programs" / "selftest", ROOT / "board"):
+    if str(d) not in sys.path:
+        sys.path.insert(0, str(d))
 
 from asm import assemble                                 # noqa: E402
 from chip import Chip                                    # noqa: E402
 from host import Host                                    # noqa: E402
+from loopback import release                             # noqa: E402
+from selftest import BIDIR, for_pin                      # noqa: E402
 
 IMAGES_DIR = HERE / "images"
 DEFAULT_PROGRAMS = (
@@ -71,13 +74,16 @@ def parse_fields(items: Sequence[str]) -> dict[str, int]:
 
 
 def make_images(out_dir: Path = IMAGES_DIR) -> list[Path]:
-    """Build the default JSON images in `out_dir`."""
-    written: list[Path] = []
-    for src in DEFAULT_PROGRAMS:
-        dest = out_dir / f"{src.stem}.json"
-        write_image(dest, build_image(src.read_text()))
-        written.append(dest)
-    return written
+    """Build the default JSON images in `out_dir`: the demos, the self-test on each
+    bidirectional pin (X preset to 0: the driver writes each run's), and the pins' release."""
+    images = {src.stem: build_image(src.read_text()) for src in DEFAULT_PROGRAMS}
+    images |= {f"selftest_{pin}": build_image(for_pin(pin)) for pin in BIDIR}
+    rec = _Recorder(Chip(n_sm=1))
+    release(Host(rec))
+    images["release"] = rec.txns
+    for name, txns in images.items():
+        write_image(out_dir / f"{name}.json", txns)
+    return [out_dir / f"{name}.json" for name in images]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

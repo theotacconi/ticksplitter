@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import importlib.util
 import sys
 import tempfile
 import unittest
@@ -15,6 +17,9 @@ for p in (HERE, ROOT / "sim" / "model"):
         sys.path.insert(0, str(p))
 
 import image                                             # noqa: E402
+spec = importlib.util.spec_from_file_location("rp2350_selftest_run", HERE / "selftest_run.py")
+sys.modules[spec.name] = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sys.modules[spec.name])
 import ticksplitter                                      # noqa: E402
 from asm import assemble                                 # noqa: E402
 from chip import CTRL, Chip as ModelChip                 # noqa: E402
@@ -210,6 +215,24 @@ class SkewOnModel(unittest.TestCase):
         for word, (_, delay) in zip(words, expected):
             self.assertLessEqual(abs((word & 0x7FFF) - (delay + 255)), 1, (word, delay))
         self.assertEqual(rp.rx_level(0), 0)
+
+
+class SelfTestOnModel(unittest.TestCase):
+    """The RP2350's self-test runs give the delays board/selftest_run.py measures, on the model."""
+
+    def test_same_delays_as_the_pc(self) -> None:
+        sys.path[:0] = [str(ROOT / "board"), str(ROOT / "programs" / "selftest")]
+        import selftest_run as pc
+        from board import Board, Model, Pads
+        from selftest import delays
+        rp_run = importlib.import_module("rp2350_selftest_run")
+        for pin in (0, 5):
+            with self.subTest(pin=pin):
+                spi = _FakeSPI(Pads())
+                with contextlib.chdir(HERE):
+                    runs = rp_run.run(ticksplitter.Chip(spi, _FakeCS(spi)), pin)
+                want = pc.run(Host(Board(Model())), pin)
+                self.assertEqual(delays({int(x): w for x, w in runs.items()}), want)
 
 
 if __name__ == "__main__":
