@@ -43,6 +43,9 @@ answer starts with r:
                          synchronizer (the answer time of board/latency.py)
     g <mask> <values> -> r <levels>: GP8-GP15 (bit k: GP8 + k, hex) outputs where mask is 1, at
                          those values, the others inputs; the levels of all eight, read back
+    p <div> <a> <b>   -> r <the Pico's system clock>: GP10 low, then a PIO state machine at the
+                         system clock / div (an integer: whole cycles) waits for pn
+    pn <n>            -> r: n pulses on GP10, each 1 + a cycles high and b + 2 low (a, b <= 31)
     m <addr> [<value>] -> r <word>: value written to that address in one store (hex: SIO's
                          GPIO_OUT_SET moves GP8-GP15 in one cycle, IC_SDA_HOLD), the word there
                          read back after it
@@ -210,6 +213,35 @@ def peripherals():
         on["e"].active(1)
         return "r %d" % machine.freq()
 
+    def pulses(a):
+        import machine
+        import rp2
+        pulses_off()
+        hi, lo = int(a[1]), int(a[2])
+
+        @rp2.asm_pio(set_init=rp2.PIO.OUT_LOW)
+        def train():
+            pull(block)                                         # noqa: F821 (rp2's assembler)
+            mov(x, osr)                                         # noqa: F821
+            label("loop")                                       # noqa: F821
+            set(pins, 1)[hi]                                    # noqa: F821
+            set(pins, 0)[lo]                                    # noqa: F821
+            jmp(x_dec, "loop")                                  # noqa: F821
+        on["train"] = train                                     # removed again by pulses_off
+        on["p"] = rp2.StateMachine(5, train, freq=machine.freq() // int(a[0]), set_base=Pin(10))
+        on["p"].active(1)
+        return "r %d" % machine.freq()
+
+    def pulses_go(a):
+        on["p"].put(int(a[0]) - 1)
+        return "r"
+
+    def pulses_off():
+        if "p" in on:
+            import rp2
+            on.pop("p").active(0)
+            rp2.PIO(1).remove_program(on.pop("train"))
+
     def echo_off():
         if "e" in on:
             import machine
@@ -232,6 +264,7 @@ def peripherals():
     def off(a):
         i2c_off()
         echo_off()
+        pulses_off()
         for k in ("u", "v", "s"):
             if k in on:
                 on.pop(k).deinit()
@@ -239,7 +272,7 @@ def peripherals():
             Pin(n, Pin.IN)
         return "r"
 
-    return {"x": off, "e": echo, "g": gpio, "m": word, "pv": version, "u": uart, "ut": uart_send,
+    return {"x": off, "e": echo, "p": pulses, "pn": pulses_go, "g": gpio, "m": word, "pv": version, "u": uart, "ut": uart_send,
             "ur": uart_read, "v": uart0, "vr": uart0_read, "s": spi, "sx": spi_transfer,
             "t": target, "tw": target_write, "tm": target_memory,
             "c": controller, "cw": controller_write, "cr": controller_read, "cwr": controller_write_read}
