@@ -510,6 +510,13 @@ async def test_timed_output(dut):
 
 
 @cocotb.test(skip=NO_TAPS)
+async def test_timed_output_gain_0(dut):
+    """The fallback: with the placers' gain at 0 (TICK_CFG = 0) the same edges leave on their
+    clock's edge, every fraction at one latency per polarity (within 2 taps): a clocked chip."""
+    await timed_output(dut, TIMED_OUT_PROG, lambda: int(dut.uo_out.value) >> 2 & 1, gain_0=True)
+
+
+@cocotb.test(skip=NO_TAPS)
 async def test_timed_open_drain(dut):
     """The same edges on pin 3 (uio[3]) as an open-drain output, as I2C, 1-Wire, PS/2 and ISO 7816
     use it: the placed level drives the pad's enable (low while 0, released while 1), so the
@@ -518,12 +525,15 @@ async def test_timed_open_drain(dut):
                        lambda: int(dut.uio_out.value) >> 3 & 1, skip=1)
 
 
-async def timed_output(dut, prog, level, never=None, skip=0):
+async def timed_output(dut, prog, level, never=None, skip=0, gain_0=False):
     """Run prog's edges and check them; level() reads the line, never() must stay 0 throughout.
-    The first `skip` changes are the program's setup (an open-drain pin's enable), not its edges."""
+    The first `skip` changes are the program's setup (an open-drain pin's enable), not its edges.
+    gain_0: the placers' gain written 0 first; every edge then on its clock's edge."""
     board = Board(dut)
     await board.start()
     await board.load(0, prog)
+    if gain_0:
+        await board.write(0, TICK_CFG, 0)
     # Wait >= 2 reference windows so REF_RISE / REF_FALL and G have settled
     await ClockCycles(dut.clk, 2 * 256 + 40)
     ref_r, ref_f = await board.read(0, REF_RISE, 2)
@@ -576,6 +586,11 @@ async def timed_output(dut, prog, level, never=None, skip=0):
         y = t_edge_ps - edges[0][0] - (launch - deltas[0] + fracs[0]) * TICK_PS
         pts.append((f"edge {i} f={f:3d}", lv, f * TICK_PS, y))
     assert (await board.read(0, STATUS))[0] >> 6 & 1 == 0, "no late timed write"
+    if gain_0:                                          # y: the edge's offset into its clock
+        for lv in (0, 1):
+            ys = [y for _, l, _, y in pts if l == lv]
+            assert max(ys) - min(ys) <= 2 * tap_ps, f"gain 0, level {lv}: offsets {ys} ps"
+        return
     s, a = latency_fit("timed_output", pts, 2 * tap_ps, scaled=True)
     cocotb.log.info(f"timed_output: the gain for these taps is {770 / s:.0f} (TICK_CFG[15:6])")
     # the default gain is the routed layouts' (ts17, ts18: 768-773 over the corners; ts16 ~796)
