@@ -5,7 +5,8 @@ against chip.py.
 Every clock the model makes the host access the RTL's SPI slave makes (top_tb.v brings it out),
 and the pads are compared; every MISO word must be what the model reads: the STATUS of the
 previous transaction's SM during the header, the read words, 0 for RX_POP words beyond its
-count. host.Host loads and runs random programs through it, with random SPI traffic.
+count, a word for each word read; and the accesses the RTL's slave makes must be the ones the
+transaction on MOSI asks for (a read may read one register ahead). host.Host loads and runs random programs through it, with random SPI traffic.
 
 Verilator has no delays: the lines' models (src/tick_line.v) pass edges at once, so a timed
 output's pad shows at the clock edge the level its placed edge leaves (chip.pins_after; chip.pins
@@ -24,7 +25,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "sim" / "model"))
 from vsim import VSim                                                    # noqa: E402
 
-from chip import OP_IMEM_RD, OP_REG_RD, OP_RX_POP, Chip, header  # noqa: E402
+from chip import (OP_IMEM_RD, OP_IMEM_WR, OP_REG_RD, OP_REG_WR, OP_RX_POP, OP_TX_PUSH, Chip,  # noqa: E402
+                  header)
 from chip_lockstep import Mismatch, main, random_load                         # noqa: E402
 from host import Host                                                    # noqa: E402
 
@@ -46,6 +48,7 @@ class SpiTop:
         self.cs = self.sclk = self.mosi = 0
         self.cs = 1
         self.last_sm = 0
+        self.accesses: list[tuple[int, int, int, int]] = []   # the RTL's host accesses: op, SM, addr, data
         r = self.rtl
         r["ui_in"] = self._ui()
         r["uio_in"] = 0
@@ -71,6 +74,7 @@ class SpiTop:
             chip.pin_in = self.pin_in
             if r["h_valid"]:
                 op = r["h_op"]
+                self.accesses.append((op, r["h_sm"], r["h_addr"], r["h_wdata"]))
                 value = chip.host(op, min(r["h_sm"], len(chip.sms) - 1), r["h_addr"], r["h_wdata"])
                 if op in (OP_REG_RD, OP_RX_POP, OP_IMEM_RD):
                     reads.append(value)
@@ -90,6 +94,7 @@ class SpiTop:
         op, n, addr = hdr >> 13 & 7, hdr >> 11 & 3, hdr & 0x3F
         n = min(n, len(self.sms) - 1)
         self.cs = 0
+        self.accesses.clear()
         reads = self.step(2)                             # CS_N through the synchronizer
         expect = [self.chip._sm_status_reg(self.sms[self.last_sm])]
         self.last_sm = n
@@ -114,10 +119,37 @@ class SpiTop:
         elif op == OP_RX_POP:
             pops = addr or 64
             expect += reads[:min(pops, len(words))] + [0] * max(0, len(words) - pops)
+        self._check_accesses(hdr, words)
+        if op in (OP_REG_RD, OP_IMEM_RD, OP_RX_POP):
+            self._check(f"MISO words expected of {hdr:#06x}", len(expect), len(miso))
         for k, (got, want) in enumerate(zip(miso, expect)):
             if want is not None:
                 self._check(f"MISO word {k} of {hdr:#06x}", got, want)
         return miso
+
+    def _check_accesses(self, hdr: int, words) -> None:
+        """The accesses the RTL's SPI slave made are the ones the transaction on MOSI asks for."""
+        op, n, addr = hdr >> 13 & 7, hdr >> 11 & 3, hdr & 0x3F
+        if op in (OP_REG_WR, OP_REG_RD):
+            want = [(op, addr + k, w if op == OP_REG_WR else None) for k, w in enumerate(words)]
+        elif op == OP_TX_PUSH:
+            want = [(op, None, w) for w in words]
+        elif op == OP_RX_POP:
+            want = [(op, None, None)] * min(addr or 64, len(words))
+        elif op in (OP_IMEM_WR, OP_IMEM_RD):
+            want = [(op, None, w if op == OP_IMEM_WR else None) for w in words[1:]]
+        else:
+            want = []
+        got = [(o, a if w[1] is not None else None, d if w[2] is not None else None)
+               for (o, sm, a, d), w in zip(self.accesses, want + [(None, None, None)] * len(self.accesses))]
+        extra = op in (OP_REG_RD, OP_IMEM_RD) and len(self.accesses) == len(want) + 1   # a read ahead
+        self._check(f"host accesses of {hdr:#06x}: {self.accesses} for {want}", len(self.accesses) - extra,
+                    len(want))
+        for g, w in zip(got, want):
+            if g != w:
+                raise Mismatch(f"clock {self.chip.cycle}: host access of {hdr:#06x}: rtl={g} mosi={w}")
+        if any(sm != n for _, sm, a, _ in self.accesses if a < 0x20):
+            raise Mismatch(f"clock {self.chip.cycle}: host accesses of {hdr:#06x} to SM {n}: {self.accesses}")
 
     def _check(self, what: str, rtl: int, model: int) -> None:
         if rtl != model:
