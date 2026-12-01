@@ -5,8 +5,10 @@ against chip.py.
 Every clock the model makes the host access the RTL's SPI slave makes (top_tb.v brings it out),
 and the pads are compared; every MISO word must be what the model reads: the STATUS of the
 previous transaction's SM during the header, the read words, 0 for RX_POP words beyond its
-count, a word for each word read; and the accesses the RTL's slave makes must be the ones the
-transaction on MOSI asks for (a read may read one register ahead). host.Host loads and runs random programs through it, with random SPI traffic.
+count, a word for each word read, the SM's STATUS as it starts for any other word (within two
+SCLK phases); and the accesses the RTL's slave makes must be the ones the transaction on MOSI
+asks for (a read may read one register ahead). host.Host loads and runs random programs
+through it, with random SPI traffic.
 
 Verilator has no delays: the lines' models (src/tick_line.v) pass edges at once, so a timed
 output's pad shows at the clock edge the level its placed edge leaves (chip.pins_after; chip.pins
@@ -49,6 +51,8 @@ class SpiTop:
         self.cs = 1
         self.last_sm = 0
         self.accesses: list[tuple[int, int, int, int]] = []   # the RTL's host accesses: op, SM, addr, data
+        self.statuses: list[int] = []                    # the transaction's SM's STATUS, every clock
+        self.sm = 0
         r = self.rtl
         r["ui_in"] = self._ui()
         r["uio_in"] = 0
@@ -81,6 +85,7 @@ class SpiTop:
             else:
                 chip.step()
             r.tick()
+            self.statuses.append(chip._sm_status_reg(chip.sms[self.sm]))
             out, oe = chip.pins_after
             uo = r["uo_out"]
             self._check("uo_out pins", uo >> 2, out >> 10 & 0x3F)
@@ -97,10 +102,11 @@ class SpiTop:
         self.accesses.clear()
         reads = self.step(2)                             # CS_N through the synchronizer
         expect = [self.chip._sm_status_reg(self.sms[self.last_sm])]
-        self.last_sm = n
+        self.last_sm = self.sm = n
         reads += self.step(HALF - 2)
-        miso = []
+        miso, starts = [], []                            # each word's first clock in statuses
         for word in [hdr, *words]:
+            starts.append(len(self.statuses))
             got = 0
             for bit in range(15, -1, -1):
                 self.mosi = word >> bit & 1
@@ -125,6 +131,13 @@ class SpiTop:
         for k, (got, want) in enumerate(zip(miso, expect)):
             if want is not None:
                 self._check(f"MISO word {k} of {hdr:#06x}", got, want)
+        for k in range(1, len(miso)):                    # every other word: the SM's STATUS,
+            if k < len(expect) and expect[k] is not None:
+                continue
+            near = set(self.statuses[starts[k] - 2 * HALF:starts[k] + 2 * HALF])   # as it starts
+            if miso[k] not in near:
+                raise Mismatch(f"clock {self.chip.cycle}: MISO word {k} of {hdr:#06x}: rtl={miso[k]:#x}, "
+                               f"STATUS around its start {sorted(map(hex, near))}")
         return miso
 
     def _check_accesses(self, hdr: int, words) -> None:

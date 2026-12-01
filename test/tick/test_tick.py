@@ -6,12 +6,14 @@ k + 1.5 taps) is within half a tap of the true one. Taps of the fast, typical an
 
     python3 test/tick/test_tick.py
 """
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+SRC = Path(os.environ.get("TS_SRC", ROOT / "src"))       # or a mutated copy (test/lockstep/mutation.py)
 CORNERS = {"fast": 0.0458, "typ": 0.0683, "slow": 0.1086}
 
 
@@ -20,7 +22,7 @@ def run(tap: float, min_gap: float, span: float, n: int, seed: int) -> tuple[lis
         out, vvp = Path(d) / "log.txt", Path(d) / "tb.vvp"
         defs = {"TAP": tap, "MIN_GAP": min_gap, "SPAN": span, "NEDGES": n, "SEED": seed, "OUT": f'"{out}"'}
         subprocess.run(["iverilog", "-g2005", "-o", str(vvp), *[f"-D{k}={v}" for k, v in defs.items()],
-                        str(ROOT / "src/tick_line.v"), str(ROOT / "src/tick_in.v"),
+                        str(SRC / "tick_line.v"), str(SRC / "tick_in.v"),
                         str(Path(__file__).with_name("tb_tick.v"))], check=True)
         subprocess.run(["vvp", "-n", str(vvp)], check=True, capture_output=True)
         rows = [line.split() for line in out.read_text().splitlines()]
