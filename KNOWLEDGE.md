@@ -361,7 +361,11 @@ By test file: 22 keep every function, 6 lose one. By program:
   drive the line (156 contentions in the line reset test alone). Argued, not run: whole-clock
   half-periods would keep the turnaround off the clock edge, at another SWCLK than 1.6 MHz.
 So gain 0 is a working clocked chip (ROADMAP 6.4): every protocol but skew, logic's sub-clock
-reading and fractional-clock SWD keeps its function.
+reading and fractional-clock SWD keeps its function. On the RTL with the lines' models,
+`test.py` `test_timed_output_gain_0`: TICK_CFG = 0 puts every placed edge on its clock's edge
+(one latency per polarity for fractions 0..255, within 2 taps); the gate-level run repeats it.
+The FPGA is the same fallback in hardware for outputs (its placers are a wire), and the bench's
+demos run on it.
 
 ## Protocols: the hard part of each
 
