@@ -51,9 +51,9 @@ jobs:
           [ -n "$run" ] || { echo "no gds run with gds and precheck green"; exit 0; }
           gh run download "$run" -n tt_submission -D sub
           gh run download "$run" -n gds_render -D _site/gds
-          cp sub/*.gds _site/gds/tinytapeout.gds
-          cp sub/*.oas _site/gds/tinytapeout.oas
-          pdk=$(jq -r .PDK sub/pdk.json)
+          cp sub/tt_submission/*.gds _site/gds/tinytapeout.gds
+          cp sub/tt_submission/*.oas _site/gds/tinytapeout.oas
+          pdk=$(jq -r .PDK sub/tt_submission/pdk.json)
           cat > _site/gds/index.html <<HTML
           <!doctype html>
           <meta charset="utf-8">
