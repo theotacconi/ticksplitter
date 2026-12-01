@@ -253,10 +253,14 @@ fact names where it was measured; the commits are in this repository's history.
 - **Latch metastability from the PDK's transistors** (`test/timing/latch_tau.py`, 7 min in the
   container: ngspice 42 + OpenVAF 23.5.0, the PDK's PSP models compiled to OSDI 0.3; OpenVAF-
   reloaded writes 0.4, which ngspice 42 refuses). tau of the regenerative loop, dlhrq / dllrq:
-  typ 13.1 / 12.5 ps, slow 25.0 / 30.2, fast 5.3 / 5.9. Budget = the latch's GATE->Q plus the
+  typ 13.8 / 14.9 ps, slow 31.0 / 33.0, fast 5.6 / 6.0. Budget = the latch's GATE->Q plus the
   worst slack of any path from the lines' latches (gds 46502057922 sign-off): 4.40 / 1.67 /
   5.98 ns. MTBF of the whole chip, every latch of the 3 lines seeing two edges a clock at a
-  uniform phase: typ 1e121 years, fast 1e414, **slow 2 years**. That is a bound on a latch still
+  uniform phase: typ 1e104 years, fast 1e403, **slow 0.13 years (about 46 days)**. Until
+  2026-12-01 the deck wrote its times with 7 digits (`:.6e`, 1 fs at 2 ns): the three smallest
+  deltas made one deck, the fit flattened, and tau read low (slow 25 / 30, MTBF "2 years");
+  capture-recapture team B found it. Times now keep every digit (repr), and tau() asserts each
+  delta its own deck. That is a bound on a latch still
   unresolved when the encoders' flip-flops sample, not a wrong result: the flip-flop then has
   its own period to resolve, and tick_enc.sby shows any 0/1 at the edge latch is outvoted. The
   slow corner is the one to watch: tau doubles and the budget is a third (the 9 ns max_delay

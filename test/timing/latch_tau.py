@@ -66,8 +66,8 @@ def run(corner: str, cell: str, dt: float) -> tuple[float, float | None]:
 .option reltol=1e-5 method=gear
 VDD vdd 0 {vdd}
 VR rst 0 {vdd}
-VG g 0 PWL(0 {g0} {TCLOSE - SLEW / 2:.6e} {g0} {TCLOSE + SLEW / 2:.6e} {g1})
-VD d 0 PWL(0 0 {TCLOSE + dt - SLEW / 2:.6e} 0 {TCLOSE + dt + SLEW / 2:.6e} {vdd})
+VG g 0 PWL(0 {g0} {TCLOSE - SLEW / 2!r} {g0} {TCLOSE + SLEW / 2!r} {g1})
+VD d 0 PWL(0 0 {TCLOSE + dt - SLEW / 2!r} 0 {TCLOSE + dt + SLEW / 2!r} {vdd})
 X1 q d g rst vdd 0 sg13cmos5l_{cell}_1
 CL q 0 {LOAD}
 .tran 0.5p 8n
@@ -98,7 +98,10 @@ def tau(corner: str, cell: str) -> tuple[float, float, float]:
             lo = mid
         else:
             hi = mid
-    pts = [(math.log(1 / d), run(corner, cell, lo - d)[1]) for d in (1e-13, 1e-14, 1e-15, 1e-16, 1e-17, 1e-18)]
+    deltas = (1e-13, 1e-14, 1e-15, 1e-16, 1e-17, 1e-18)
+    edges = {repr(TCLOSE + lo - d - SLEW / 2) for d in deltas}   # each delta its own deck: the
+    assert len(edges) == len(deltas), edges                     # times keep every digit (repr)
+    pts = [(math.log(1 / d), run(corner, cell, lo - d)[1]) for d in deltas]
     assert all(t is not None for _, t in pts), (corner, cell, pts)
     mx, mt = sum(x for x, _ in pts) / len(pts), sum(t for _, t in pts) / len(pts)
     slope = sum((x - mx) * (t - mt) for x, t in pts) / sum((x - mx) ** 2 for x, _ in pts)
