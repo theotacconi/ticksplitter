@@ -59,54 +59,83 @@ def pct(xs: list[float]) -> str:
     return " ".join(f"{xs[min(len(xs) - 1, int(q * len(xs)))]:7.1f}" for q in (0.5, 0.9, 0.99, 1.0))
 
 
+class Lines:
+    """A corner's lines: each timed output's path for every select, each timed input's paths."""
+
+    def __init__(self, sdf: Path) -> None:
+        arcs, drivers = load(sdf)
+        inputs = {}
+        for inst, a, b in arcs:
+            inputs.setdefault((inst, b), []).append(a)
+        self.outs = {c: {s: path(arcs, drivers, inputs, c, s) for s in range(512)} for c in (0, 1)}
+        self.ins = {c: line_paths(arcs, drivers, inputs, c) for c in (0, 1)}
+        every = [p for c in (0, 1) for p in (*self.outs[c].values(), *self.ins[c])]
+        self.cells = {key for p in every for key in p if len(key) == 3}
+        self.sel_of = [placer_sel(n, 2048) for n in range(512)]   # the select of n placer taps
+        for c in (0, 1):                                         # the split the speed relies on
+            for s in (self.sel_of[n] for n in range(0, 512, 37)):
+                whole = delay(self.outs[c][s], 0, {})
+                split = (delay(self.outs[c][s & ~15], 0, {}) + delay(self.outs[c][s & 15], 0, {})
+                         - delay(self.outs[c][0], 0, {}))
+                assert abs(whole - split) < 1e-6, (c, s, whole, split)
+        self.nominal = {(c, pol): fit(self.out_delays(c, pol, {}))[1] for c in (0, 1) for pol in (0, 1)}
+        self.nominal_in = {(c, pol): fit(self.in_delays(c, pol, {}))[1] for c in (0, 1) for pol in (0, 1)}
+
+    def mismatch(self, rng: random.Random, sigma: float) -> dict:
+        return {(key, pol): max(0.5, 1 + rng.gauss(0, sigma)) for key in self.cells for pol in (0, 1)}
+
+    def select_delay(self, c: int, pol: int, k: dict):
+        """A select's delay on a chip: its coarse group's plus its fine tap's."""
+        coarse = [delay(self.outs[c][16 * j], pol, k) for j in range(32)]
+        fine = [delay(self.outs[c][i], pol, k) - coarse[0] for i in range(16)]
+        return lambda s: coarse[s >> 4] + fine[s & 15]
+
+    def out_delays(self, c: int, pol: int, k: dict) -> list[float]:
+        """D(n), placer taps n = 0..511."""
+        return list(map(self.select_delay(c, pol, k), self.sel_of))
+
+    def in_delays(self, c: int, pol: int, k: dict) -> list[float]:
+        """The arrival at each of the input's 226 latches."""
+        return [delay(p, pol, k) for p in self.ins[c]]
+
+    def chip(self, k: dict) -> dict[str, list[float]]:
+        """One chip's figures, one per output or input and polarity."""
+        stats: dict[str, list[float]] = {}
+        by_sel, slopes = {}, []
+        for c in (0, 1):
+            for pol in (0, 1):
+                by_sel[c, pol] = self.select_delay(c, pol, k)
+                d_n = list(map(by_sel[c, pol], self.sel_of))
+                a, b, res = fit(d_n)
+                slopes.append(b)
+                stats.setdefault("out gain (%)", []).append(abs(b / self.nominal[c, pol] - 1) * 100)
+                stats.setdefault("out INL (ps)", []).append(max(map(abs, res)))
+                stats.setdefault("out DNL (ps)", []).append(max(abs(y - x - b) for x, y in zip(d_n, d_n[1:])))
+                lat = self.in_delays(c, pol, k)
+                a, b, res = fit(lat)
+                stats.setdefault("in gain (%)", []).append(abs(b / self.nominal_in[c, pol] - 1) * 100)
+                stats.setdefault("in INL (ps)", []).append(max(map(abs, res)))
+                stats.setdefault("in DNL (ps)", []).append(max(abs(y - x - b) for x, y in zip(lat, lat[1:])))
+        g = round(2048 * T_PS / 256 / (sum(slopes) / len(slopes)))     # one G for the chip
+        sels = [placer_sel(d, g) for d in range(256)]
+        for f in by_sel.values():
+            err = [f(s) - d * T_PS / 256 for d, s in enumerate(sels)]
+            stats.setdefault("out edge error (ps)", []).append((max(err) - min(err)) / 2)
+        return stats
+
+
 def main() -> None:
     sdf, chips = Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 200
     sigmas = [float(s) for s in sys.argv[3:]] or [0.05]
-    arcs, drivers = load(sdf)
-    inputs = {}
-    for inst, a, b in arcs:
-        inputs.setdefault((inst, b), []).append(a)
-    outs = {c: {s: path(arcs, drivers, inputs, c, s) for s in range(512)} for c in (0, 1)}
-    ins = {c: line_paths(arcs, drivers, inputs, c) for c in (0, 1)}
-    every = [p for c in (0, 1) for p in (*outs[c].values(), *ins[c])]
-    cells = {key for p in every for key in p if len(key) == 3}
-    sel_of = [placer_sel(n, 2048) for n in range(512)]       # the select of n placer taps
-    for c in (0, 1):                                         # the split the speed relies on
-        for s in (sel_of[n] for n in range(0, 512, 37)):
-            whole = delay(outs[c][s], 0, {})
-            split = delay(outs[c][s & ~15], 0, {}) + delay(outs[c][s & 15], 0, {}) - delay(outs[c][0], 0, {})
-            assert abs(whole - split) < 1e-6, (c, s, whole, split)
-    nominal = {(c, pol): fit([delay(outs[c][s], pol, {}) for s in sel_of])[1] for c in (0, 1) for pol in (0, 1)}
-    nominal_in = {(c, pol): fit([delay(p, pol, {}) for p in ins[c]])[1] for c in (0, 1) for pol in (0, 1)}
-    print(f"{sdf.name}: {chips} chips; a placer tap {nominal[0, 0]:.1f} ps nominal")
+    lines = Lines(sdf)
+    print(f"{sdf.name}: {chips} chips; a placer tap {lines.nominal[0, 0]:.1f} ps nominal")
     print("  percentiles over the chips:          50%     90%     99%   worst")
     for sigma in sigmas:
         rng = random.Random(1)
         stats: dict[str, list[float]] = {}
         for _ in range(chips):
-            k = {(key, pol): max(0.5, 1 + rng.gauss(0, sigma)) for key in cells for pol in (0, 1)}
-            by_sel, slopes = {}, []
-            for c in (0, 1):
-                for pol in (0, 1):
-                    coarse = [delay(outs[c][16 * j], pol, k) for j in range(32)]
-                    fine = [delay(outs[c][i], pol, k) - coarse[0] for i in range(16)]
-                    by_sel[c, pol] = lambda s, coarse=coarse, fine=fine: coarse[s >> 4] + fine[s & 15]
-                    d_n = [by_sel[c, pol](s) for s in sel_of]
-                    a, b, res = fit(d_n)
-                    slopes.append(b)
-                    stats.setdefault("out gain (%)", []).append(abs(b / nominal[c, pol] - 1) * 100)
-                    stats.setdefault("out INL (ps)", []).append(max(map(abs, res)))
-                    stats.setdefault("out DNL (ps)", []).append(max(abs(y - x - b) for x, y in zip(d_n, d_n[1:])))
-                    lat = [delay(p, pol, k) for p in ins[c]]
-                    a, b, res = fit(lat)
-                    stats.setdefault("in gain (%)", []).append(abs(b / nominal_in[c, pol] - 1) * 100)
-                    stats.setdefault("in INL (ps)", []).append(max(map(abs, res)))
-                    stats.setdefault("in DNL (ps)", []).append(max(abs(y - x - b) for x, y in zip(lat, lat[1:])))
-            g = round(2048 * T_PS / 256 / (sum(slopes) / len(slopes)))     # one G for the chip
-            sels = [placer_sel(d, g) for d in range(256)]
-            for f in by_sel.values():
-                err = [f(s) - d * T_PS / 256 for d, s in enumerate(sels)]
-                stats.setdefault("out edge error (ps)", []).append((max(err) - min(err)) / 2)
+            for name, xs in lines.chip(lines.mismatch(rng, sigma)).items():
+                stats.setdefault(name, []).extend(xs)
         print(f"  sigma {sigma:.0%}")
         for name, xs in stats.items():
             print(f"    {name:28s} {pct(xs)}")

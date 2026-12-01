@@ -36,13 +36,22 @@ def delays(m: re.Match, first: int) -> tuple:
     return tuple(tuple(float(m[i]) * 1e3 for i in range(j, j + 3)) for j in (first, first + 3))
 
 
+def unflat(name: str) -> str:
+    """A flattened line name (g_ch_0__u_out_g_fm_3__u_mux, as later layouts write it) in the
+    hierarchical form (g_ch[0].u_out.g_fm[3].u_mux); other names as they are."""
+    if not name.startswith("g_ch_"):
+        return name
+    name = re.sub(r"_(\d+)__", r"[\1].", name)
+    return name.replace("u_out_", "u_out.", 1).replace("u_in_u_line_", "u_in.u_line.", 1)
+
+
 def load(sdf: Path) -> tuple[dict, dict]:
     """Cell arcs {(instance, in, out): delays} (select arcs left out), wires {load: (driver, delays)}."""
     arcs, drivers, inst, cond = {}, {}, "", False
     for line in sdf.read_text().replace("\\", "").splitlines():
         words = line.split()
         if words[:1] == ["(INSTANCE"]:
-            inst = words[1].rstrip(")") if len(words) > 1 else ""
+            inst = unflat(words[1].rstrip(")")) if len(words) > 1 else ""
         elif words[:1] == ["(COND"]:
             cond = True                                    # a select arc, on the next line
         elif m := IOPATH.search(line):
@@ -50,8 +59,27 @@ def load(sdf: Path) -> tuple[dict, dict]:
                 arcs[inst, m[1], m[2]] = delays(m, 3)
             cond = False
         elif m := WIRE.search(line):
-            drivers[m[2]] = (m[1], delays(m, 3))
+            drivers[unflat(m[2])] = (unflat(m[1]), delays(m, 3))
+    for load, driver in netlist_wires(sdf).items():       # wires the SDF leaves out: no delay
+        drivers.setdefault(load, (driver, ((0.0,) * 3,) * 2))
     return arcs, drivers
+
+
+def netlist_wires(sdf: Path) -> dict[str, str]:
+    """{load pin: driver pin} from the netlist beside the SDF (gl_sdf/) or in
+    LibreLane's final/nl/, if there is one: later SDFs omit wires of no delay."""
+    found = [*sdf.parent.glob("tt_um_*.v"), *sdf.parents[2].glob("nl/*.nl.v")]
+    if not found:
+        return {}
+    nets: dict[str, list[str]] = {}
+    for inst, pins in re.findall(r"^\s*\w+\s+(\S+)\s*\((.*?)\);", found[0].read_text(), re.M | re.S):
+        for pin, net in re.findall(r"\.(\w+)\(\s*([^()]*?)\s*\)", pins):
+            nets.setdefault(net, []).append(f"{unflat(inst)}.{pin}")
+    wires = {}
+    for pins in nets.values():
+        out = [p for p in pins if p.rsplit(".", 1)[1] in ("X", "Y", "Q")]
+        wires.update({p: out[0] for p in pins if out and p not in out})
+    return wires
 
 
 def path(arcs: dict, drivers: dict, inputs: dict, c: int, sel: int) -> dict:
