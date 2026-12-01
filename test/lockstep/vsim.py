@@ -112,7 +112,8 @@ def _count_at_exit(lib: ctypes.CDLL, path: Path, top: str) -> None:
         return
     _COUNTED.add(str(path))
     Path(COVERAGE).mkdir(parents=True, exist_ok=True)
-    out = Path(COVERAGE) / f"{top}-{os.getpid()}-{len(_COUNTED)}.dat"
+    # the pid alone repeats from one container to the next (each starts near 1): no overwrites
+    out = Path(COVERAGE) / f"{top}-{os.getpid()}-{len(_COUNTED)}-{os.urandom(4).hex()}.dat"
     lib.sim_cov_write.argtypes = [ctypes.c_char_p]
     atexit.register(lambda: lib.sim_cov_write(str(out).encode()))
 
