@@ -1,0 +1,12 @@
+round 34451812, randomness 8c0a57ead4fcf080557cd7668464dbc44b43fa5ae0a3f53408ca63bfa654af7e
+drawn:
+dcc/easycontrol/decoder_45_light.sr
+wiegand/36bit/wiegand-8a640910.sr
+flexray/arbitrary_traffic/flexray_2s16_1d2_one_cycle.sr
+dcf77/pollin_dcf1_module/dcf77_480s_interrupted.sr
+am230x/am2322/am2322_1mhz.sr
+usb_power_delivery/pixel_2015/power_supply_20V.sr
+am230x/am2302/tests/am2302_1mhz_delay2000us_1ms_low.sr
+caliper/caliper-123.45mm.sr
+caliper/caliper100mm.sr
+dcc/easycontrol/decoder_140.sr
