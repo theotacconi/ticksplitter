@@ -228,6 +228,15 @@ fact names where it was measured; the commits are in this repository's history.
   typ through its own routed path (mean 925), a non-linearity no G removes; the fine taps are
   1.27 coarse (the table assumes 1.25). Trace by pins, not names: the router inserts buffers
   (`wireNNNNN`) between the line's taps and its muxes.
+- **Monte Carlo over 1000 chips** (`test/timing/monte_carlo.py`, static, a minute a sigma): the
+  routed SDF's nominal delays, every line cell arc scaled by 1 + N(0, sigma) per edge (sigma an
+  assumption: 5 % as at gate level; the PDK's own mismatch needs ngspice, 3.4). gds 46502057922,
+  typ, sigma 5 %, median / 99th percentile / worst chip: placer gain off by 0.2 / 0.7 / 1.0 %,
+  INL 120 / 176 / 204 ps, DNL 95 / 172 / 220 ps; after calibration (one G from the slope, latency
+  per output and polarity) an edge within +-158 / 269 / 298 ps; inputs INL 94 / 150 / 186 ps,
+  DNL 28 / 42 / 50. Fast: +-114 / 168 / 190 ps, slow +-220 / 335 / 387. Most of the error is the
+  layout's, not mismatch: sigma 0 gives INL 109 and +-207 (one G from the slope; the best G
+  +-188, placer_ps.py). sigma 3 / 9 %: +-149 / 183 median.
 - **The encoder against metastable latches** (`tick_enc.sby`, seconds): free latches at each edge
   plus one stray latch at least 3 taps from them; the code stays within one tap. Found on the way:
   with only the latches at the edge free, an encoder reading single latches meets the same bound
