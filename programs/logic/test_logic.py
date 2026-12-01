@@ -7,6 +7,7 @@ UART receiver's framing error). Edge intervals (timed input A): every sub-clock 
 waveform measured to <= 2 ticks (156 ps at 50 MHz) at U = 0 and within 1 unit with zero drift
 at U = 9. A recording of all pins (SM status: a pin changed): every change of a random waveform
 on the 13 input pins, with the exact clocks between changes."""
+import itertools
 import sys
 import unittest
 from pathlib import Path
@@ -137,6 +138,32 @@ class EdgeTimes(unittest.TestCase):
                         "every interval within 1 unit")
         self.assertLessEqual(abs(sum(got) * scale - sum(true_ticks)), scale + 2,
                              "zero cumulative drift across 59 edges")
+
+
+class TwoPins(unittest.TestCase):
+
+    def test_edges_of_two_pins_in_one_stream(self):
+        """edges2.asm: random sub-clock edges on pins 0 and 1, some within a clock of each other:
+        every edge in order with its pin and level, each time within 4 ticks (one unit), the
+        sum of the intervals within a unit of the time."""
+        rnd = seeded(12)
+        edges, t, lv = [], 30 * 256, [0, 0]
+        for k in range(100):
+            close = k % 2 and rnd.random() < 0.5         # half the odd edges a clock or less after,
+            t += rnd.randrange(1, 256) if close else rnd.randrange(8 * 256, 40 * 256)
+            p = 1 - edges[-1][1] if close else rnd.randrange(2)   # on the other pin
+            lv[p] ^= 1
+            edges.append((t, p, lv[p]))
+        bench = Bench()
+        bench.load(0, (HERE / "edges2.asm").read_text())
+        bench.add(EdgeScript([(0, {0: 0, 1: 0})] + [(e, {p: v}) for e, p, v in edges]))
+        bench.start(1)
+        bench.run(edges[-1][0] // 256 + 40)
+        self.assertFalse(bench.chip.sms[0].overrun, "no event queue overrun")
+        words = bench.received[0]
+        self.assertEqual([(w >> 1 & 1, w & 1) for w in words], [(p, v) for _, p, v in edges], "pin, level")
+        times = [edges[0][0] + 4 * s for s in itertools.accumulate(w >> 2 for w in words)]
+        self.assertTrue(all(abs(g - e) <= 4 for g, (e, _, _) in zip(times, edges)), "each edge's time")
 
 
 class Record(unittest.TestCase):
