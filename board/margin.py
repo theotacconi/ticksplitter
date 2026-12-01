@@ -2,8 +2,8 @@
 """margin.py - How far off a UART can be before the Pico stops reading it: the chip sends bytes
 at bauds a little off the Pico's, in fine steps, and counts the bytes that come back wrong.
 
-programs/uart/uart_tx.asm drives pio 2 (Tang Nano pin 29, wired to the Pico's GP1, UART0's
-receive pin: the v command of board/pico/main.py). Its bit is a number of ticks, so the baud
+programs/uart/uart_tx.asm drives pio 4 (Tang Nano pin 31, wired to the Pico's GP9, UART1's
+receive pin: the u command of board/pico/main.py). Its bit is a number of ticks, so the baud
 moves in steps of 2 ticks (0.03 % at 921600 baud on the 27 MHz Tang Nano), on average: the FPGA
 puts each edge on the clock, up to 37 ns (3.4 % of a bit) from its place. Each step
 sends random bytes, 0x00 and 0xFF among them (a byte of 0x00 has no edge from its start bit to
@@ -38,7 +38,7 @@ from asm import assemble                                 # noqa: E402  (board pu
 from chip import CTRL                                    # noqa: E402
 from host import Host                                    # noqa: E402
 
-PIN = 2                   # pio 2, Tang Nano pin 29, wired to GP1
+PIN = 4                   # pio 4, Tang Nano pin 31, wired to GP9
 BYTES = 64                # a burst, inside the TX FIFO
 
 
@@ -69,14 +69,14 @@ class Rig:
         self.host.write(0, CTRL, 0x10)
         self.host.load(0, self.program, unit=unit, x=round(bit / 2 ** unit))
         self.host.start(0b01)
-        self.ask("vr")                                   # empty the Pico's buffer
+        self.ask("ur")                                   # empty the Pico's buffer
         got = b""
         for k in range(0, len(data), BYTES):
             self.host.push(0, data[k:k + BYTES])
             while self.host.tx_level(0):
                 pass
-            got += bytes.fromhex(self.ask("vr"))
-        got += bytes.fromhex(self.ask("vr"))
+            got += bytes.fromhex(self.ask("ur"))
+        got += bytes.fromhex(self.ask("ur"))
         return sum(a != b for a, b in zip(data, got)) + abs(len(data) - len(got))
 
 
@@ -94,7 +94,7 @@ def main() -> int:
     rnd = random.Random(1)
     data = bytes([0x00, 0xFF] * 8 + [rnd.randrange(256) for _ in range(args.bytes - 16)])
     rig = Rig(args.port, args.hz, args.clock_hz)
-    rig.ask("v", args.baud)
+    rig.ask("u", args.baud)
     n = round(args.span / args.step)
     good = []
     print(f"  off      baud      wrong bytes of {len(data)}")
@@ -110,7 +110,7 @@ def main() -> int:
     finally:
         rig.ask("x")
     if not good:
-        print("\nno step got every byte through: is pin 29 wired to GP1?")
+        print("\nno step got every byte through: is pin 31 wired to GP9?")
         return 1
     real = divided(args.baud, int(args.peri_hz))
     lo, hi = ((1 + x / 100) * args.baud / real - 1 for x in (min(good), max(good)))

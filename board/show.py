@@ -102,7 +102,7 @@ def run_margin(args, stop, send, baud=921_600, span=7.0, step=0.25):
     data = bytes([0x00, 0xFF] * 8 + [rnd.randrange(256) for _ in range(240)])
     real = divided(baud, int(args.peri_hz))
     try:
-        rig.ask("v", baud)
+        rig.ask("u", baud)
         n, good = round(span / step), []
         send({"baud": baud, "real": real, "span": span, "step": step, "bytes": len(data)})
         for k in range(-n, n + 1):

@@ -23,9 +23,6 @@ answer starts with r:
                          (sharp edges down a cable: board/cable.py)
     ut <hex>          -> r: those bytes sent, once they are out
     ur                -> r <hex>: the bytes received since
-    v <baud>          -> r: UART0 receiving on GP1, 8N1 (its TX on GP0, unused), its buffer
-                         emptied (the receiver board/margin.py tests)
-    vr                -> r <hex>: the bytes UART0 received since
     s <hz>            -> r <hz it runs at>: SPI1 controller, mode 0, MSB first, SCK GP10,
                          MOSI GP11, MISO GP12, CS_N GP13
     sx <hex>          -> r <hex>: one transfer, CS_N low for all of it: the MISO bytes
@@ -38,8 +35,8 @@ answer starts with r:
                          them ACKed (an address nobody ACKs: an e answer)
     cr <addr> <n>     -> r <hex>: n bytes read from the address, the last NACKed, STOP
     cwr <addr> <hex> <n> -> r <hex>: those bytes written, then a repeated START and n bytes read
-    e <hz> [b]        -> r <the Pico's system clock>: GP8 copies GP1, a PIO state machine at
-                         that clock (mov pins, pins every cycle); b bypasses GP1's input
+    e <hz> [b]        -> r <the Pico's system clock>: GP8 copies GP9, a PIO state machine at
+                         that clock (mov pins, pins every cycle); b bypasses GP9's input
                          synchronizer (the answer time of board/latency.py)
     g <mask> <values> -> r <levels>: GP8-GP15 (bit k: GP8 + k, hex) outputs where mask is 1, at
                          those values, the others inputs; the levels of all eight, read back
@@ -126,15 +123,6 @@ def peripherals():
             pad_strong(8)
         return "r"
 
-    def uart0(a):
-        on["v"] = UART(0, baudrate=int(a[0]), bits=8, parity=None, stop=1, tx=Pin(0),
-                       rx=Pin(1), rxbuf=4096, timeout=0)
-        on["v"].read()
-        return "r"
-
-    def uart0_read(a):
-        return hexed(on["v"].read() or b"")
-
     def uart_send(a):
         on["u"].write(binascii.unhexlify(a[0]))
         on["u"].flush()
@@ -205,11 +193,11 @@ def peripherals():
                 mov(pins, pins)                                 # noqa: F821 (rp2's assembler)
             on["copy"] = copy
         echo_off()
-        source = Pin(1, Pin.IN)                     # an RP2350 pad stays isolated until set
+        source = Pin(9, Pin.IN)                     # an RP2350 pad stays isolated until set
         on["e"] = rp2.StateMachine(4, on["copy"], freq=int(a[0]), in_base=source,
                                    out_base=Pin(8))         # 4: on PIO1 (PIO0 may be the radio's)
         if "b" in a[1:]:
-            machine.mem32[BYPASS] |= 1 << 1
+            machine.mem32[BYPASS] |= 1 << 9
         on["e"].active(1)
         return "r %d" % machine.freq()
 
@@ -246,7 +234,7 @@ def peripherals():
         if "e" in on:
             import machine
             on.pop("e").active(0)
-            machine.mem32[BYPASS] &= ~(1 << 1)
+            machine.mem32[BYPASS] &= ~(1 << 9)
 
     def gpio(a):
         mask, values = int(a[0], 16), int(a[1], 16)
@@ -265,15 +253,15 @@ def peripherals():
         i2c_off()
         echo_off()
         pulses_off()
-        for k in ("u", "v", "s"):
+        for k in ("u", "s"):
             if k in on:
                 on.pop(k).deinit()
         for n in [0, 1] + list(range(8, 16)):
             Pin(n, Pin.IN)
         return "r"
 
-    return {"x": off, "e": echo, "p": pulses, "pn": pulses_go, "g": gpio, "m": word, "pv": version, "u": uart, "ut": uart_send,
-            "ur": uart_read, "v": uart0, "vr": uart0_read, "s": spi, "sx": spi_transfer,
+    return {"x": off, "e": echo, "p": pulses, "pn": pulses_go, "g": gpio, "m": word, "pv": version,
+            "u": uart, "ut": uart_send, "ur": uart_read, "s": spi, "sx": spi_transfer,
             "t": target, "tw": target_write, "tm": target_memory,
             "c": controller, "cw": controller_write, "cr": controller_read, "cwr": controller_write_read}
 

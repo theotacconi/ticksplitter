@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """latency.py - How long the Pico takes to answer an edge, timed by the chip (skew/echo.asm).
 
-The chip drives pio 2 (Tang Nano pin 29, wired to the Pico's GP1); a PIO state machine on the
-Pico copies GP1 to GP8 every cycle (mov pins, pins: the e command of board/pico/main.py), and
+The chip drives pio 4 (Tang Nano pin 31, wired to the Pico's GP9); a PIO state machine on the
+Pico copies GP9 to GP8 every cycle (mov pins, pins: the e command of board/pico/main.py), and
 GP8 comes back on pio 5 (pin 41, channel A). echo.asm times each answer from the edge on its own
 pad, so the chip's output delay is not in it: what is left is the wire and the Pico.
 
@@ -41,6 +41,7 @@ class Rig:
         self.port = board.port
         self.host = Host(board)
         self.program = assemble((ROOT / "programs/skew/echo.asm").read_text())
+        self.pins = dict(set_base=4, pin_mask=1 << 4, tick_pins=0x1000 | 4 << 8 | 0x10 | 5)
         self.ask("x")
 
     def ask(self, *words) -> str:
@@ -56,12 +57,12 @@ class Rig:
         got = []
         for _ in range(bursts):
             self.host.write(0, CTRL, 0x10)
-            self.host.load(0, self.program)
+            self.host.load(0, self.program, **self.pins)          # out on pio 4, not echo.asm's 2
             self.host.start(0b01)
             self.host.wait_rx(0, WORDS, 2000)
             words = self.host.drain(0)
             if len(words) < WORDS:
-                raise IOError(f"{len(words)} answers for {WORDS}: pin 29 to GP1, GP8 to pin 41?")
+                raise IOError(f"{len(words)} answers for {WORDS}: pin 31 to GP9, GP8 to pin 41?")
             got += words
         return got, sys_hz
 
