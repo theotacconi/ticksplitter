@@ -5,7 +5,8 @@
 ; Parameters: X = mode (bit 1 CPOL, bit 0 CPHA), Y = SCK half-period H in 2^U ticks (default
 ;   .unit 0, .y 1600 -> 125 ns half-period = 4 MHz SCK at 50 MHz, exact; supports H >= 1280
 ;   ticks = 5 clocks / 5 MHz SCK, or >= 1408 ticks for arbitrary fractional periods, zero late).
-; TX FIFO: byte in bits 15:8; RX FIFO: byte in bits 7:0.
+; TX FIFO: byte in bits 15:8, bit 7 = 1 keeps CS_N low into the next word (a multi-byte transfer:
+;   a flash or register read); RX FIFO: byte in bits 7:0.
 .out_pins 0                 ; MOSI
 .set_pins 1 2               ; bit 0 = SCK, bit 1 = CS_N
 .in_pins 3                  ; MISO
@@ -44,6 +45,8 @@ m0_last:
     in pins, 1 auto @t      ; sample MISO at leading edge
     time + y                ; advance to trailing edge
     jmp x--, m0_bit
+    out x, 1                ; bit 7: the transfer goes on
+    jmp x 0, m0_word
     time + y                ; hold CS_N low for one half-period
     set pins, 0b10 @t       ; CS_N high, SCK low
     time + y                ; CS_N high gap
@@ -71,11 +74,12 @@ m1_bit:
     time + y                ; advance to next leading edge
     jmp x--, m1_bit
 m1_last:
-    time + y                ; CS_N high one half-period after last trailing edge
-    set pins, 0b10 @t       ; CS_N high, SCK low
-    time - y                ; back to last trailing edge
     in pins, 1 auto @t      ; sample last MISO bit
+    out x, 1                ; bit 7: the transfer goes on
+    jmp x 0, m1_word
     time + y
+    time + y                ; CS_N high a period after the last trailing edge
+    set pins, 0b10 @t       ; CS_N high, SCK low
     time + y                ; CS_N high gap
     jmp m1_word
 
@@ -105,6 +109,8 @@ m2_last:
     in pins, 1 auto @t      ; sample MISO at leading edge
     time + y                ; advance to trailing edge
     jmp x--, m2_bit
+    out x, 1                ; bit 7: the transfer goes on
+    jmp x 0, m2_word
     time + y
     set pins, 0b11 @t       ; CS_N high, SCK high
     time + y
@@ -132,10 +138,11 @@ m3_bit:
     time + y                ; advance to next leading edge
     jmp x--, m3_bit
 m3_last:
-    time + y
-    set pins, 0b11 @t       ; CS_N high, SCK high
-    time - y
     in pins, 1 auto @t      ; sample last MISO bit
+    out x, 1                ; bit 7: the transfer goes on
+    jmp x 0, m3_word
     time + y
-    time + y
+    time + y                ; CS_N high a period after the last trailing edge
+    set pins, 0b11 @t       ; CS_N high, SCK high
+    time + y                ; CS_N high gap
     jmp m3_word

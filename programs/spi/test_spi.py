@@ -6,9 +6,12 @@ exact to a tick (0 ppm) with no late writes. SPI target driven by the reference 
 1.78 MHz: random words both ways in multi-word transfers, 0xFF when the host has none, MISO
 released while CS_N is high, a word cut by CS_N dropped, IRQ 0 on RX FIFO overflow, 12-bit words
 by push_thresh alone; random settings inside what the target promises (SCK 0.625-1.78 MHz, CS_N
-timing, word lengths). sigrok's SPI decoder reads the same words both ways.
-Not covered: CS_N held low across several bytes (the master frames each byte, which a flash or
-register read cannot use), words other than 8 bits."""
+timing, word lengths). The master's transfers of several bytes under one CS_N, all modes. Two protocols on one SM (spi_log.asm): an SPI master that logs every byte
+it reads on a UART through the PAU, the log's edges while CS_N is low, every byte the same on
+MISO, in the RX FIFO and in the log, every log edge on the clock bit grid, from 2.5 MHz SCK to
+the fastest, 2.78 MHz, with a log slower and faster than the SPI. sigrok's SPI decoder reads the
+same words both ways, and its UART decoder the log.
+Not covered: words other than 8 bits."""
 import sys
 import unittest
 from pathlib import Path
@@ -17,8 +20,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
 sys.path.insert(0, str(HERE.parents[1] / "sim" / "model"))
 from bench import Bench                                  # noqa: E402
-from devices import SpiMaster, SpiSlave                  # noqa: E402
+from devices import SpiMaster, SpiSlave, UartRx         # noqa: E402
 from sigrok import spi as sigrok_spi                     # noqa: E402
+from sigrok import uart as sigrok_uart                   # noqa: E402
 from seeds import seeded                                 # noqa: E402
 
 MOSI, SCK, CS, MISO = 0, 1, 2, 3
@@ -58,6 +62,69 @@ class SpiMasterTest(unittest.TestCase):
                         halves = [b - a for a, b in zip(w_edges, w_edges[1:])]
                         self.assertEqual(halves, [half_ticks] * 15, f"word {w} SCK half-periods")
                     self.assertEqual(sigrok_spi(bench, MOSI, SCK, CS, MISO, mode), (sent, reply), "sigrok")
+
+    def test_transfers_of_several_bytes(self):
+        """Bit 7 of a TX word keeps CS_N low into the next: transfers of 1 to 5 bytes, all modes."""
+        rng = seeded(32)
+        for mode in range(4):
+            with self.subTest(mode=mode):
+                lengths = [1, 3, 5, 2]
+                sent = [rng.randrange(256) for _ in range(sum(lengths))]
+                reply = [rng.randrange(256) for _ in range(sum(lengths))]
+                more = [k < n - 1 for n in lengths for k in range(n)]
+                bench = Bench(pullups=1 << CS)
+                bench.load(0, (HERE / "spi_master.asm").read_text(), x=mode, y=1600)
+                slave = bench.add(SpiSlave(SCK, MOSI, MISO, mode=mode, reply=reply, cs=CS, setup=6))
+                bench.send(0, [b << 8 | m << 7 for b, m in zip(sent, more)])
+                bench.start(1)
+                bench.run(4000)
+                self.assertEqual(slave.words, sent, "MOSI")
+                self.assertEqual([w & 0xFF for w in bench.received[0]], reply, "MISO")
+                self.assertEqual(bench.errors(), [])
+                self.assertFalse(bench.chip.sms[0].late, "no late timed writes or samples")
+                cs_low = [n for lv, n in bench.runs(CS) if lv == 0]
+                self.assertEqual(len(cs_low), len(lengths), "CS_N low once per transfer")
+                self.assertEqual(bench.wave(SCK)[-1], str(mode >> 1), "SCK back at CPOL")
+                self.assertEqual(sigrok_spi(bench, MOSI, SCK, CS, MISO, mode), (sent, reply), "sigrok")
+
+
+class SpiLogTest(unittest.TestCase):
+    TX, SCK, MOSI, CS, MISO = 0, 1, 2, 3, 4
+
+    def test_spi_and_its_log_on_one_sm(self):
+        rng = seeded(31)
+        # SCK 2.78 MHz (H = 9 clocks, the fastest) and 2.5 MHz; the log at 1 Mbaud (slower than
+        # the SPI: it spaces the words) and at 10 Mbaud (faster: the words go back to back)
+        for half_ticks, uart_bit in ((2304, 50), (2304, 5), (2560, 50), (2560, 5)):
+            with self.subTest(half_ticks=half_ticks, uart_bit=uart_bit):
+                sent = [rng.randrange(256) for _ in range(12)]
+                reply = [rng.randrange(256) for _ in range(12)]
+                bench = Bench(pullups=1 << self.CS | 1 << self.TX)
+                bench.load(0, (HERE / "spi_log.asm").read_text(), y=half_ticks, pau_half=uart_bit * 128)
+                slave = bench.add(SpiSlave(self.SCK, self.MOSI, self.MISO, mode=0, reply=reply, cs=self.CS,
+                                           setup=half_ticks // 256))
+                log = bench.add(UartRx(self.TX, uart_bit))
+                bench.send(0, [b << 8 for b in sent])
+                bench.start(1)
+                bench.run(len(sent) * (16 * half_ticks // 256 + 10 * uart_bit + 20) + 400)
+                self.assertEqual(slave.words, sent, "MOSI")
+                self.assertEqual([w & 0xFF for w in bench.received[0]], reply, "MISO")
+                self.assertEqual(log.frames, reply, "the log")
+                self.assertEqual(log.skew, 0, "every log edge on the clock bit grid")
+                self.assertEqual(bench.errors(), [])
+                self.assertFalse(bench.chip.sms[0].late, "no late timed writes or samples")
+                sck_edges = [t for t, _ in bench.ticks(self.SCK)]
+                self.assertEqual(len(sck_edges), 16 * len(sent))
+                for w in range(len(sent)):
+                    w_edges = sck_edges[16 * w:16 * (w + 1)]
+                    halves = [b - a for a, b in zip(w_edges, w_edges[1:])]
+                    self.assertEqual(halves, [half_ticks] * 15, f"word {w} SCK half-periods")
+                self.assertEqual(sigrok_spi(bench, self.MOSI, self.SCK, self.CS, self.MISO, 0), (sent, reply), "sigrok")
+                self.assertEqual(sigrok_uart(bench, self.TX, uart_bit), reply, "sigrok, the log")
+                cs = bench.ticks(self.CS)
+                selected = list(zip([t for t, lv in cs if lv == 0], [t for t, lv in cs if lv == 1]))
+                overlap = [t for t, _ in bench.ticks(self.TX) if any(a < t < b for a, b in selected)]
+                self.assertTrue(overlap, "the log runs while the SPI does")
 
 
 class SpiTargetTest(unittest.TestCase):
