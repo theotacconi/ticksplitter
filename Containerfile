@@ -29,6 +29,17 @@ RUN curl -fsSLO https://github.com/TinyTapeout/iverilog/releases/download/v13.0/
  && rm -rf iverilog_13.0-1_amd64.deb /var/lib/apt/lists/* \
  && rm /opt/oss-cad-suite/bin/iverilog /opt/oss-cad-suite/bin/vvp
 
+# ngspice and OpenVAF (Verilog-A to OSDI, for the PDK's PSP models): the latches' metastability
+# from the IHP PDK's transistor models (test/timing/latch_tau.py). OpenVAF 23.5.0, the release
+# IHP documents: it writes OSDI 0.3, the version Ubuntu's ngspice 42 reads (OpenVAF-reloaded
+# writes 0.4)
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ngspice \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -fsSLo /tmp/openvaf.tgz https://openva.fra1.cdn.digitaloceanspaces.com/openvaf_23_5_0_linux_amd64.tar.gz \
+ && echo "79c0e08ad948a7a9f460dc87be88b261bbd99b63a4038db3c64680189f44e4f0  /tmp/openvaf.tgz" | sha256sum -c - \
+ && tar -xzf /tmp/openvaf.tgz -C /usr/local/bin && rm /tmp/openvaf.tgz
+
 RUN python3 -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir cocotb==2.0.1 pytest==8.4.2
 

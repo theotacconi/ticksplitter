@@ -237,6 +237,17 @@ fact names where it was measured; the commits are in this repository's history.
   DNL 28 / 42 / 50. Fast: +-114 / 168 / 190 ps, slow +-220 / 335 / 387. Most of the error is the
   layout's, not mismatch: sigma 0 gives INL 109 and +-207 (one G from the slope; the best G
   +-188, placer_ps.py). sigma 3 / 9 %: +-149 / 183 median.
+- **Latch metastability from the PDK's transistors** (`test/timing/latch_tau.py`, 7 min in the
+  container: ngspice 42 + OpenVAF 23.5.0, the PDK's PSP models compiled to OSDI 0.3; OpenVAF-
+  reloaded writes 0.4, which ngspice 42 refuses). tau of the regenerative loop, dlhrq / dllrq:
+  typ 13.1 / 12.5 ps, slow 25.0 / 30.2, fast 5.3 / 5.9. Budget = the latch's GATE->Q plus the
+  worst slack of any path from the lines' latches (gds 46502057922 sign-off): 4.40 / 1.67 /
+  5.98 ns. MTBF of the whole chip, every latch of the 3 lines seeing two edges a clock at a
+  uniform phase: typ 1e121 years, fast 1e414, **slow 2 years**. That is a bound on a latch still
+  unresolved when the encoders' flip-flops sample, not a wrong result: the flip-flop then has
+  its own period to resolve, and tick_enc.sby shows any 0/1 at the edge latch is outvoted. The
+  slow corner is the one to watch: tau doubles and the budget is a third (the 9 ns max_delay
+  of tick.sdc, mostly spent in the encoder's repaired tail).
 - **The encoder against metastable latches** (`tick_enc.sby`, seconds): free latches at each edge
   plus one stray latch at least 3 taps from them; the code stays within one tap. Found on the way:
   with only the latches at the edge free, an encoder reading single latches meets the same bound
