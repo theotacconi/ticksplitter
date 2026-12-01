@@ -3,7 +3,8 @@
 protocol with its programs, their size and the test outcome. What a row says the tests check is
 the test module's docstring, so the table cannot claim more than the tests do.
 
-    python3 programs/report.py      # writes README.md; exit status 1 if a test fails
+    python3 programs/report.py              # writes README.md; exit status 1 if a test fails
+    python3 programs/report.py logic uart   # those rows only, the others kept as README.md has them
 """
 import importlib.util
 import io
@@ -43,8 +44,17 @@ def sm_column(counts: list[int]) -> str:
 
 sms: dict[str, int] = {}
 
+wanted = set(sys.argv[1:])
+kept = {line.split(" |", 1)[0]: line for line in (HERE / "README.md").read_text().splitlines()
+        if line.startswith("| ")} if wanted else {}
 rows, failed = [], False
 for path in sorted(HERE.glob("*/test_*.py")):
+    name = path.parent.name
+    if len(list(path.parent.glob("test_*.py"))) > 1:
+        name += f" ({path.stem[len('test_'):]})"
+    if wanted and path.parent.name not in wanted:
+        rows.append(kept[f"| {name}"])
+        continue
     spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -61,9 +71,6 @@ for path in sorted(HERE.glob("*/test_*.py")):
     programs = ", ".join(f"`{p.name}` ({len(assemble(p.read_text()))})" for p in sorted(path.parent.glob("*.asm"))
                          if p.name in source or p.stem in source)
     checks = " ".join((module.__doc__ or "").split())
-    name = path.parent.name
-    if len(list(path.parent.glob("test_*.py"))) > 1:
-        name += f" ({path.stem[len('test_'):]})"
     rows.append(f"| {name} | {programs or 'programs of other rows'} | {sm_column(list(sms.values()))} | "
                 f"{passed} / {result.testsRun} | {checks} |")
 

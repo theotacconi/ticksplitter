@@ -6,7 +6,10 @@ pin 12 on ui_in), an IRQ flag the host sets, the other SM's IRQ flag (a capture 
 UART receiver's framing error). Edge intervals (timed input A): every sub-clock edge of a random
 waveform measured to <= 2 ticks (156 ps at 50 MHz) at U = 0 and within 1 unit with zero drift
 at U = 9. A recording of all pins (SM status: a pin changed): every change of a random waveform
-on the 13 input pins, with the exact clocks between changes."""
+on the 13 input pins, with the exact clocks between changes. Two pins in one stream (timed
+inputs A and B): each edge's pin and level in order, edges of the two pins within a clock of each
+other among them, every time within a unit of 4 ticks; a gap of 1000 clocks saturates and the
+edges after it are timed again."""
 import itertools
 import sys
 import unittest
