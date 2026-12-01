@@ -37,6 +37,14 @@ MUTANTS = {
         ("ticksplitter.v", "= e0 ? v0 : pl_hold[2*s]", "= hit0 ? v0 : pl_hold[2*s]",
          "a timed write's select is dropped, only the PAU's is kept"),
     ],
+    ("tick_enc", "prove"): [
+        ("tick_in.v", "assign y[g]     = maj(q[16*g+15], q[16*g+16], q[16*g+17]) ^ lvl;",
+         "assign y[g]     = q[16*g+16] ^ lvl;", "a group's end read from one latch, not three"),
+        ("tick_in.v", "if (maj(slice[i], slice[i+1], slice[i+2]) ^ lvl)",
+         "if (slice[i+1] ^ lvl)", "a tap read from one latch, not three"),
+        ("tick_in.v", "assign lvl = maj(q[0], q[1], q[2]);", "assign lvl = q[0];",
+         "the level read from one latch"),
+    ],
     ("tick_in", "prove"): [
         ("tick_in.v", "assign seen[g+1] = seen[g] | y[g];", "assign seen[g+1] = y[g];",
          "the encoder takes every group past an edge, not the first"),

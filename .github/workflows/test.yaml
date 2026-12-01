@@ -127,6 +127,9 @@ jobs:
       - name: Every input edge gives one event with its taps and level
         run: cd test/formal && sby -f tick_in.sby prove && sby -f tick_in.sby cover
 
+      - name: The encoder errs by one tap at most, whatever metastable latches resolve to
+        run: cd test/formal && sby -f tick_enc.sby prove && sby -f tick_enc.sby cover
+
       - name: Every event reaches its SM inside its half clock, with its level
         run: cd test/formal && sby -f delivery.sby prove1 && sby -f delivery.sby prove2 && sby -f delivery.sby cover
 

@@ -1,0 +1,24 @@
+# The timed inputs' encoder against metastable latches (tick_enc_check.v): it errs by at most
+# one tap whatever the latches at an edge resolve to. Combinational: one step.
+#   sby -f tick_enc.sby prove        sby -f tick_enc.sby cover
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 1
+cover: mode cover
+cover: depth 1
+
+[engines]
+smtbmc boolector
+
+[script]
+read_verilog tick_in.v
+read -formal tick_enc_check.v
+prep -top tick_enc_check
+
+[files]
+../../src/tick_in.v
+tick_enc_check.v

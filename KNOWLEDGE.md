@@ -219,6 +219,13 @@ fact names where it was measured; the commits are in this repository's history.
   `d` with the old `sel` in the same step on Icarus 12 (22 edges for 8), not on TT's Icarus 13.
   A 1 fs inertial delay at its `q` makes the order irrelevant; on silicon `d` comes later,
   through the pin's 16:1 mux. Run cocotb on a stock Icarus too (a container: Ubuntu 24.04's is 12).
+- **The encoder against metastable latches** (`tick_enc.sby`, seconds): free latches at each edge
+  plus one stray latch at least 3 taps from them; the code stays within one tap. Found on the way:
+  with only the latches at the edge free, an encoder reading single latches meets the same bound
+  (the first differing tap is in the window either way), so mutants that drop the majorities
+  survive; the majorities matter only for an isolated wrong latch. Two free latches on each
+  side give two taps, not one. A stray adjacent to the window (two wrong in a row) defeats a
+  majority of three: the 3-tap isolation is the real limit.
 - **The SRAM wrappers against the flip-flop models** (`test/formal/sram.sh`, 4 minutes): yosys
   cannot reach into a submodule from a property (no hierarchical references), so instead of an
   SBY harness, equiv_make pairs the two arrays word by word after `memory_map` (a memory cannot be
