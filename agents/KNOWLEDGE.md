@@ -186,7 +186,16 @@ fact names where it was measured; the commits are in this repository's history.
   registered strobe equals the model's rule; the host data multicycle by equivalence.
 - **Gate-level simulation caught a synthesis bug** (above): always run it on the hardened netlist.
 - **Check the harness by mutating the RTL**: a bench must fail on a planted bug.
-- **Coverage** of the lockstep benches through Verilator (`test/lockstep/coverage.py`).
+- **Coverage** of the lockstep benches through Verilator (`test/lockstep/coverage.py`): 98.8 %
+  of lines, 98.6 % of branches, 79.4 % of toggles (2026-12-02; the 16 unreached points, each a
+  stimulus gap, in `test/lockstep/mutation.md`). Merge a module's parameter variants (page
+  `ticksplitter__N1` and the 2-SM build are one line), and name each counts file uniquely: pids
+  repeat across containers and overwrote one another.
+- **Mutation score** (`test/lockstep/mutation.md`, `mutation_judge.py`): 60 random single-operator
+  mutants; lockstep kills 52, proofs and cocotb 4 more (`tick_in.v` is invisible to lockstep: the
+  chip bench replaces its encoders by model captures), 2 equivalent, 2 survive (a PAU
+  reconfigured mid-TX; two edges in RX's turn-on clock at H near one clock). Mutants run up to
+  2.5 h each: give the runner a long timeout, or 14 of 60 read as "timeout", not killed.
 - **Pin mask by k-induction** (`test/formal/sm_pins.sby`): the plain assertions fail induction
   (an unreachable start with a queued write outside the mask); invariants on the timed-write
   queue's masks and the deferred writes close it at depth 6 in seconds. Yosys's smt2 backend
@@ -324,6 +333,10 @@ fact names where it was measured; the commits are in this repository's history.
   simple fraction of the clock (div 25: 1152/25 ticks a cycle) visits two phases only: pick
   periods whose phase step is irrational-looking. Each `p` must remove its PIO program again
   (ENOMEM after three).
+- **A register's reset value is data to a pattern matcher** (hdlc_rx, 2026-12-02, fresh seed
+  46745992612): the flag hunt compared the ISR's last 8 bits, and six received 1s after the
+  ISR's reset 0s read as a flag a bit early. Seed what a sliding window compares with a value
+  no real input makes (here 1s), and test the receiver started 0 to 9 bits before a frame.
 - **A host model per protocol direction**: the USB device was judged by `UsbHost` (the USB 2.0
   rules, not the program's), with the board's host deliberately late so the NAK path ran.
 
