@@ -18,6 +18,7 @@
 .y 0x7E00                   ; a flag, as it lands in the ISR
 
     mov osr, x
+    mov isr, x              ; the ISR's reset 0s are no flag's first bit
 idle:                       ; no destuffing while hunting: a long idle has no stuffed bits,
     set pau_ctl, rx|crc     ; and a stuffing slot there would delete a flag's first 0
 hunt:                       ; 4 clocks/bit

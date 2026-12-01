@@ -205,6 +205,22 @@ class Hdlc(unittest.TestCase):
                 self.assertEqual(received(bench.received[1]), [(f + crc_bytes(f), True) for f in frames])
 
 
+    def test_receiver_started_bits_before_a_flag(self):
+        """The receiver started 1 to 9 idle bits before the first flag: every frame received.
+        With 7, the ISR's reset 0 and six 1s made a flag one bit early (seed 46745992612)."""
+        for n in range(1, 10):
+            bits = idle(n) + flag()
+            for _ in range(2):
+                bits += stuffed([1, 2, 3] + crc_bytes([1, 2, 3])) + flag()
+            bits += idle(10)
+            with self.subTest(idle_bits=n):
+                bench = Bench()
+                bench.load(1, (HERE / "hdlc_rx.asm").read_text(), pau_half=50 * 128)
+                bench.add(EdgeScript(nrzi_ticks(bits, start=0, bit=50)))
+                bench.start(0b10)
+                bench.run(len(bits) * 50 + 100)
+                self.assertEqual(received(bench.received[1]), [([1, 2, 3] + crc_bytes([1, 2, 3]), True)] * 2)
+
 def crc_bytes(data):
     fcs = crc16_x25(data)
     return [fcs & 0xFF, fcs >> 8]
