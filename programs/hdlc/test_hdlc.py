@@ -157,11 +157,31 @@ class Hdlc(unittest.TestCase):
         self.assertFalse(bench.chip.sms[1].overrun)
         self.assertEqual(received(bench.received[1]), [(good + crc_bytes(good), True)] * 24)
 
+    def test_receiver_shared_flags(self):
+        """Frames sharing their flags, at the promise's corner: 8 clocks a bit, 4 % fast or slow,
+        edges off by 1/16 bit. The next frame's first bit comes a bit after the closing flag."""
+        frames = [[0x11, 0x22], [0x00, 0x55], [0xFF], [0x7E, 0x01]]
+        bits = idle(20) + flag()
+        for f in frames:
+            bits += stuffed(f + crc_bytes(f)) + flag()
+        bits += idle(10)
+        for off in (-0.04, 0.0, 0.04):
+            for seed in range(3):
+                with self.subTest(off=off, seed=seed):
+                    bit = 8.0 * (1 + off)
+                    bench = Bench()
+                    bench.load(1, (HERE / "hdlc_rx.asm").read_text(), pau_half=1024)
+                    bench.add(EdgeScript(nrzi_ticks(bits, bit=bit, jitter=bit / 16, rnd=seeded(seed))))
+                    bench.start(0b10)
+                    bench.run(int(len(bits) * bit) + 100)
+                    self.assertFalse(bench.chip.sms[1].overrun)
+                    self.assertEqual(received(bench.received[1]), [(f + crc_bytes(f), True) for f in frames])
+
     def test_receiver_sweep(self):
         """Random settings inside what hdlc_rx.asm promises: rates from 8 to 160 clocks/bit
         (including fractional rates and 1 Mbit/s), a line up to 4 % fast or slow, every edge
         up to 1/16 bit off (sub-clock ticks), frames of 1 to 20 bytes rich in 0x00, 0xFF and
-        0x7E, back to back, with extra flags or an idle line between."""
+        0x7E, one flag between them (shared), more flags, or an idle line."""
         rnd = seeded(18)
         for trial in range(4):
             nom_bit = [8.0, 50.0, rnd.uniform(8.0, 160.0), rnd.uniform(8.0, 160.0)][trial]
@@ -169,10 +189,10 @@ class Hdlc(unittest.TestCase):
             off = rnd.uniform(-0.04, 0.04)
             frames = [[rnd.choice([0x00, 0xFF, 0x7E, rnd.randrange(256)])
                        for _ in range(rnd.randrange(1, 21))] for _ in range(4)]
-            bits = idle(rnd.randrange(7, 40))
+            bits = idle(rnd.randrange(7, 40)) + flag()
             for f in frames:
-                bits += flag() + stuffed(f + crc_bytes(f)) + flag()
-                bits += flag() * rnd.choice([0, 0, 1, 2]) + idle(rnd.choice([0, 0, rnd.randrange(7, 30)]))
+                bits += stuffed(f + crc_bytes(f)) + flag()
+                bits += rnd.choice([[], [], flag(), flag() * 2, idle(rnd.randrange(7, 30)) + flag()])
             bits += idle(10)
             bit = nom_bit * (1 + off)
             with self.subTest(trial=trial, bit=f"{nom_bit:.2f}", off=f"{off:+.2%}"):

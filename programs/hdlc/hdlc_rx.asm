@@ -28,6 +28,7 @@ hunt:                       ; 4 clocks/bit
     set pau_ctl, rx|stuff|crc   ; the run starts at the flag's last 0
 frame:
     pau crc_reset           ; CRC and stuff_err for this frame
+next:
     mov isr, null
     in pins, 8
     jmp !pau stuff_err, data
@@ -40,13 +41,17 @@ data:
     jmp !pau stuff_err, data
     mov x, isr
     jmp x!=y, abort
-    set x, 1                ; a flag: end of frame, checked 5 clocks after its last bit,
-    jmp !pau crc_ok, end    ; before the next bit feeds the CRC
+    jmp pau crc_ok, good    ; a flag: end of frame, its CRC checked and reset within 5 clocks
+    pau crc_reset           ; of its last bit, before the next frame's first bit (a shared flag)
+    set x, 1
+    jmp end
+good:
+    pau crc_reset
     set x, 3
 end:
     or isr, x
     push
-    jmp frame
+    jmp next
 abort:                      ; seven 1s after some bytes: the frame is aborted
     mov isr, y
     set x, 5
