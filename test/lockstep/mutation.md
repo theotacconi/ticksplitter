@@ -102,7 +102,8 @@ timed tests and `test/tick/`.
   channel A edges in the clock RX turns on, aligned mid-bit, with a half-bit due between them:
   edges under a clock apart, so `H` near its floor of one clock (ISA.md) and a transmitter fast
   against it. No bench reaches those lines (`pau.v:553` and `579` in the coverage report) and
-  `corners.py`'s attempt at it did not; a gap, not a proof.
+  a lockstep sweep of RX turning on at an edge (H 256 to 400 ticks, every 23 ticks) did not
+  either; a gap, not a proof.
 - **477**, `pau.v:716`: when the PAU stops driving, its second pin is released if it is configured
   (`has_p1`), on (`p_on[1]`) or has a pending event. The mutant releases it only if configured and
   on. It differs when the host reconfigures the second pin (PAU_MODE's pin2, or its pin enable)
