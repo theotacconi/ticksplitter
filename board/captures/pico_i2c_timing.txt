@@ -1,0 +1,35 @@
+# python3 board/i2c_timing.py, 2026-12-01, commit d0fd269
+the Pico: MicroPython 1.29.0 i2ctarget; 60 NACKed writes a setting; unit 579 ps
+
+100 kHz, IC_SDA_HOLD 46 (MicroPython's): 60 STOPs
+               limit (ns)     worst      mean     n
+  tHD_STA         >= 4000    4436.3    4440.8    60  ok
+  tLOW            >= 4700    6112.8    6119.8   600  ok
+  tHIGH           >= 4000    4394.1    4400.3   540  ok
+  tSU_DAT          >= 250    5689.8    5755.0   380  ok
+  tVD_DAT         <= 3450     428.2     364.7   380  ok
+  tSU_STO         >= 4000    4919.6    4925.0    60  ok
+  period         >= 10000   10510.4   10520.2   540  ok
+  not measured: tBUF (writes ms apart), tSU_STA (no repeated START), rise and fall times (one threshold)
+
+400 kHz, IC_SDA_HOLD 46 (MicroPython's): 60 STOPs
+               limit (ns)     worst      mean     n
+  tHD_STA          >= 600    1156.2    1160.0    60  ok
+  tLOW            >= 1300    1612.3    1619.6   600  ok
+  tHIGH            >= 600    1114.0    1120.6   540  ok
+  tSU_DAT          >= 100    1191.0    1254.6   380  ok
+  tVD_DAT          <= 900     427.7     364.7   380  ok
+  tSU_STO          >= 600    1360.5    1365.4    60  ok
+  period          >= 2500    2732.6    2740.1   540  ok
+  not measured: tBUF (writes ms apart), tSU_STA (no repeated START), rise and fall times (one threshold)
+
+hold time against IC_SDA_HOLD, 100 kHz: SDA's edge after SCL's fall (ns)
+    set  fall mean     sd    n  rise mean     sd    n
+      1        6.0   2.09  190      121.3   5.24  190
+     10       66.2   1.80  190      184.6   2.01  190
+     25      166.4   1.03  190      282.8   2.59  190
+     46      306.5   1.88  190      422.8   2.49  190
+     80      533.2   1.90  190      649.3   1.93  190
+    120      799.6   2.04  190      915.9   2.56  190
+    200     1333.0   0.75  190     1449.6   2.46  190
+  falling SDA: 6.6676 ns per ic_clk (149.979 MHz), -0.4 ns at 0, worst residual 0.28 ns
