@@ -182,9 +182,11 @@ async def test_id_and_registers(dut):
     got_hi = await board.read(0, 0x30, 16)                      # registers 0x30..0x3F
     want_hi = [sm_register(model.sms[0], a, 0xFF) for a in range(0x30, 0x40)]
     assert got_hi == want_hi, f"SM 0 0x30..0x3F after reset: {[hex(v) for v in got_hi]}"
-    prog = "loop:\njmp loop"
-    await board.load(0, prog)
-    assert (await board.spi(header(OP_IMEM_RD, 0), [0, 0]))[2:] == list(assemble(prog))
+    prog = list(assemble("set x, 5\nset y, 3\nmov isr, x\nloop:\njmp loop"))     # words of every kind
+    assert len(set(prog)) == 4 and 0 not in prog
+    await board.load(0, "set x, 5\nset y, 3\nmov isr, x\nloop:\njmp loop")
+    assert (await board.spi(header(OP_IMEM_RD, 0), [0] * 5))[2:] == prog          # from address 0
+    assert (await board.spi(header(OP_IMEM_RD, 0), [2, 0, 0]))[2:] == prog[2:]    # from address 2
     await board.write(0, WRAP, 0x2A05, 0xFFFF, 0x3421)          # WRAP, reserved 0x02, PINBASE
     assert await board.read(0, WRAP, 3) == [0x2A05, 0x0000, 0x3421]
     await board.write(0, UNIT, 0x0005, 0x1312, 0x1B1A)          # UNIT, TICK_PINS, OUT_TIMED
