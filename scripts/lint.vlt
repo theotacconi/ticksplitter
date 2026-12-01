@@ -1,0 +1,5 @@
+`verilator_config
+// The reference input (LEAD = 16) skips its line's first 16 taps by design (tick_in.v, LEAD).
+lint_off -rule UNUSEDSIGNAL -file "*src/tick_in.v" -lines 88
+// TAP sets the line's delays in event-driven simulation; Verilator's model has none.
+lint_off -rule UNUSEDPARAM -file "*src/tick_line.v" -lines 17
