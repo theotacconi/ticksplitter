@@ -570,6 +570,32 @@ What each program had to get right (programs/*/test_*.py hold the details):
   Decision (roadmap plan B): the silicon keeps one SM, with strict mode, LEAD / QMAX and the
   certificates; the core takes NCTX 1, 2 or 4 everywhere else (model, lockstep, formal:
   iso.sby, progress.sby, never_late.sby; FPGA).
+- Final audit of NCTX 2, 2026-12-02 (`area_blocks.py`, `area_by_reg.py` on ts_sm at NCTX 1 and 2;
+  ts21 = the full 1-SM run): synthesized cells 451.0k -> 592.8k (+141.8k), plus two SRAM macros
+  (+56k of core). Of the +141.8k: SM 1's register bank +44k (x, y, isr, osr, t_cur, half, pc,
+  configuration), SM 1's timed-write queue +42k, its FIFO +21.8k, the issuing-SM muxes on the
+  core's outputs (h_rdata, out_val, dir_val, te_*) +15.3k, per-SM copies of cond, e_cur, crc_poly,
+  crc_res, cond_cfg +11.5k, PAU +1.6k, chip +2.5k. 683 of SM 1's bits are flip-flops (33.5k).
+- What fits: ts21 grew 451k -> 489k at global placement (45.6 %) -> 597.5k routed (51.9 % of the
+  1152k the two SRAMs leave; x1.325), and 66k of the growth is post-CTS hold buffers (4033,
+  margin 0.2 ns): the step where ts20 (2 SMs, 62.9 % at global placement) died in DPL-0036. The
+  highest routed utilization signed off is G3c's 54.8 %; nothing above it ever routed. Holding the
+  routed layout to 55 %: synthesized cells <= 455k with four SRAMs, 478k with two (IMEM and FIFO
+  RAM shared by the SMs, each half), ~507k if hold buffers halve (x1.25). The 2-SM core with
+  Passo 4 (~20k) needs 140-160k out, or 106k with both of those. "63 % -> 55 % at global
+  placement" (~75k) is not the target: a design at 55 % there routes at ~65 %.
+- The levers, in synthesized area: one timed-write queue with a ctx bit -40k (breaks iso.sby by
+  head-of-line blocking) or both halved to 2 entries -37k (programs that keep 3-4 writes in
+  flight break); latches with a gated clock per word for queue entries and configuration
+  (~970 bits) -15 to -24k (latch STA, LEC, hold); an asymmetric SM 1 without its own FIFO and
+  with a stripped bank -35k; a tap in two on the input lines (and reference) -20 to -30k at twice
+  the input quantization; AREA 2 is already the strategy (AREA 3 unmeasured, ~-15k at best).
+  Every lever at its top end, isolation and input resolution given away: ~52 %. Keeping both:
+  ~58 % with two SRAMs, ~60 % with four. Plan B stands: one SM on silicon.
+- ts21 (one SM, 2026-12-02): DRC 0, LVS 0, antenna 0, setup +0.74 ns slow, hold +0.19 ns fast;
+  one max-capacitance violation (g_c[0].u_q.q_m[1][2]'s flip-flop drives 0.315 pF of a 0.300
+  limit) fails tt_signoff.py; 22 Magic illegal overlaps as in ts19. Passo 4's area adds to 51.9 %:
+  keep it to ~20k and look at the hold margin before the next run.
 
 ## Ticksplitter area, 2026-11-24 (synthesis, typical corner; layout runs in openPIO/.scratch/ll/ts*)
 
