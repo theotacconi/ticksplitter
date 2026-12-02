@@ -30,5 +30,6 @@ opt -fast
 [files]
 ../../src/ts_sm.v
 ts_sm_props.vh isa.vh
+ts_twq_props.vh none.vh
 ../../src/pau.v
 isa_check.v

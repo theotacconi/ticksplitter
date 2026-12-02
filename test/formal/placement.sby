@@ -27,4 +27,5 @@ opt -fast
 [files]
 ../../src/ts_sm.v
 ts_sm_props.vh placement.vh
+ts_twq_props.vh placement_twq.vh
 ../../src/pau.v

@@ -22,7 +22,7 @@ prove1: chparam -set N_SM 1 ticksplitter
 prove2: chparam -set N_SM 2 ticksplitter
 cover: chparam -set N_SM 1 ticksplitter
 prep -top ticksplitter
-cutpoint ticksplitter/t:ts_sm ticksplitter/t:fifo
+cutpoint ticksplitter/c:u_sm ticksplitter/t:fifo
 flatten
 memory_map
 opt -fast
@@ -31,6 +31,7 @@ opt -fast
 ../../src/ticksplitter.v
 ticksplitter_props.vh delivery.vh
 ../../src/ts_sm.v
+ts_twq_props.vh none.vh
 ../../src/pau.v
 ../../src/fifo.v
 

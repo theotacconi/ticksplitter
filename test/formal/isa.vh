@@ -2,13 +2,14 @@
 // an ISA checker written apart from it, from ISA.md and HOST.md alone (isa_check_brief.md). This
 // file only shows the checker each instruction that issues and completes in one clock, with the
 // state before it and, a clock later, after it. Every input is free (any program, any data, any
-// configuration the host writes between instructions); there is no peer SM writing our flags.
+// configuration the host writes between instructions); there is no peer SM (NCTX = 1),
+// and SM 0 keeps ownership of the core and its resources (SHARE).
 reg f_init = 1'b1;
 always @(posedge clk) f_init <= 1'b0;
 always @(*) begin
     if (f_init)
         assume (!rst_n);
-    assume (!in_we);
+    assume (!(h_we && h_addr == 6'h3C));
 end
 
 wire f_valid = rst_n & ~reset & ~h_we & ph_exec & ~stalled & done;
@@ -57,6 +58,7 @@ isa_check u_isa (
 
 // invariants that k-induction needs, proved with the rest: the queues and shift counts in range
 always @(*) if (!f_init && rst_n) begin
+    assert (share_v == 9'h1FF);
     assert (tx_len <= 5'd16 && rx_len <= 5'd16);
     assert (isr_cnt <= 5'd16 && osr_cnt <= 5'd16);
 end

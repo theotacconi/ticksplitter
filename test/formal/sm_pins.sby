@@ -25,6 +25,9 @@ smtbmc boolector
 [script]
 read -formal -DFORMAL ts_sm.v pau.v
 prep -top ts_sm
+flatten
+connect -set \f_q_allowed_w \g_c[0].u_q.f_q_allowed
+connect -set \g_c[0].u_q.f_pin_mask_w \pin_mask
 memory_map
 opt -fast
 splitnets -driver
@@ -33,4 +36,5 @@ opt -fast
 [files]
 ../../src/ts_sm.v
 ts_sm_props.vh sm_pins.vh
+ts_twq_props.vh sm_pins_twq.vh
 ../../src/pau.v
