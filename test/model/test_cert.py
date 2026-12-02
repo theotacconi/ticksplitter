@@ -13,6 +13,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+LEAD768 = Path(__file__).resolve().parent / "uart_tx_lead768.asm"   # uart_tx with a 768-tick lead
 sys.path.insert(0, str(ROOT / "sim" / "model"))
 
 import asm   # noqa: E402
@@ -334,7 +335,7 @@ class TestCertFeatures(unittest.TestCase):
         self.assertEqual(c.min_lead, 512)
 
     def test_cli(self):
-        uart_tx = ROOT / "programs" / "uart" / "uart_tx.asm"
+        uart_tx = LEAD768
         cert_py = ROOT / "sim" / "model" / "cert.py"
         r4 = subprocess.run([sys.executable, str(cert_py), str(uart_tx), "--slots", "4"],
                             capture_output=True, text=True)
@@ -352,7 +353,7 @@ class TestAssembler(unittest.TestCase):
     at the line of the first timed write the certificate cannot bound."""
 
     def test_directive(self):
-        src = (ROOT / "programs" / "uart" / "uart_tx.asm").read_text()
+        src = (LEAD768).read_text()
         self.assertTrue(asm.assemble(".certify 4\n" + src))
         with self.assertRaises(asm.AssemblerError) as e:
             asm.assemble(".certify 2\n" + src)
@@ -367,7 +368,7 @@ class TestAssembler(unittest.TestCase):
         self.assertEqual(prog.lines, [(1, "nop"), (4, "jmp loop")])
 
     def test_cli(self):
-        uart_tx = ROOT / "programs" / "uart" / "uart_tx.asm"
+        uart_tx = LEAD768
         asm_py = ROOT / "sim" / "model" / "asm.py"
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
