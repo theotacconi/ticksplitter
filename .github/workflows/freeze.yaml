@@ -1,0 +1,14 @@
+# The silicon is tag v1-safe: every push must leave src/ and info.yaml as they are there.
+name: freeze
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  freeze:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: git fetch --depth=1 origin tag v1-safe
+      - run: git diff --exit-code v1-safe -- src/ info.yaml
