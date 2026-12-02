@@ -5,7 +5,12 @@ repeat. It started as a cycle-accurate PIO (tag `openpio-v3` in this history), a
 that time keep its names. Read the relevant section before an architectural, timing or physical choice. Each
 fact names where it was measured; the commits are in this repository's history.
 
-## RTL freeze (tag `rtl-freeze`)
+## RTL freeze (tag `rtl-freeze`), lifted 2026-12-02
+
+- Lifted by the user's roadmap of 2026-12-02 (contexts, loopback calibration, verification):
+  tag `v1-safe` (15a8e36, src/ as gds run 46688386960, signed off, release with its artifacts)
+  is the fallback to submit if a later design does not close. `test/lockstep/v1_equiv.py`
+  checks the current core with one SM against it, clock by clock. The rules below held until then.
 
 - `src/` changes only to fix a bug, in this order: a failing test or a counterexample first, then
   the fix, the full regression (Testing in AGENT.md), a gds run. No new hardware feature.
@@ -542,6 +547,21 @@ What each program had to get right (programs/*/test_*.py hold the details):
   per-group paths add at most 95 ps of INL.
 - A line's INL is the sum of its taps' own delays (sd ~9 % of a tap): over half a clock about one
   tap. With the tap's quantization, an instant at gate level reads within ~2 taps (fast: 1.96).
+
+## Area by block, 2026-12-02 (`scripts/area_blocks.py`, synthesis, typical corner)
+
+- v1-safe's top is 444k um^2 of cells (laid out: 596k in a 1208k core, 51.7 % of what the two
+  SRAMs leave). Of it: the SM 180k of its own logic (61k of flip-flops), the PAU 69k, the chip
+  80k (calibration, placers' products, pins, host registers), FIFO 22k, each tick line 24.6k (x3),
+  each placer's line 4.7k (x2), SPI 7k. Largest registers in the SM (`area_by_reg.py`): the PAU
+  42k, the condition mux 13k, each event queue 12.7k, the timed-write queue's instants 12k.
+- Contexts (one core, banks per SM, shared PAU, lines and placers): 452k with 1 SM (+7.5k:
+  SHARE, LEAD, QMAX, strict), 593k with 2 (+141k): per SM a timed-write queue (~44k: instants
+  12.6k, values 7.4k, masks 6.8k, deferred writes ~12k), its registers (~40k), a FIFO (22k), and
+  the selection of the issuing SM's registers. Each SM also brings 2 SRAMs (28k um^2 each).
+- Free space: the layout runs at ~1.34x the synthesized area (v1-safe: 444k -> 596k); with 2 SMs
+  that is ~795k in the 1096k four SRAMs leave (73 %), past what routed on 6x4 (a cliff near 55 %
+  of the core at 312-327k). Global routing decides (Physical design, below).
 
 ## Ticksplitter area, 2026-11-24 (synthesis, typical corner; layout runs in openPIO/.scratch/ll/ts*)
 
