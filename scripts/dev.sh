@@ -11,6 +11,7 @@
 #   ENGINE   container engine   (podman, else docker)
 set -euo pipefail
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+[ -n "${TS_IN_CONTAINER:-}" ] && exec "${@:-bash}"     # already inside (reproduce.sh): run it here
 
 ENGINE=${ENGINE:-$(command -v podman || command -v docker || true)}
 [ -n "$ENGINE" ] || { echo "need podman or docker" >&2; exit 1; }

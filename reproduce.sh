@@ -5,7 +5,7 @@
 #
 #   ./reproduce.sh                  every step that needs only the repository
 #   ./reproduce.sh --gds DIR        and the steps on a gds run's GDS_logs artifact, unzipped in DIR
-#                                   (gh run download <run> -n GDS_logs -D DIR)
+#                                   (gh run download <run> -n GDS_logs -D DIR; DIR holds runs/wokwi)
 #   ./reproduce.sh --list           the steps
 #   ./reproduce.sh STEP ...         only those steps (--gds DIR first if any needs it)
 #
@@ -20,7 +20,8 @@ fi
 
 PDK=89d42ee6d2fd9b50b86a1aada6fee6673c3e6008     # the PDK commit of the gds runs (info: tt_signoff)
 gds=""
-[ "${1:-}" = "--gds" ] && { gds=$(realpath "$2"); shift 2; }
+[ "${1:-}" = "--gds" ] && { gds=$(realpath "$2"); shift 2;
+    [ -d "$gds/runs/wokwi/final" ] || { echo "--gds: no runs/wokwi/final in $gds" >&2; exit 2; }; }
 
 # name | expected time | needs the gds logs | command
 STEPS=(
@@ -54,7 +55,9 @@ pdk() {  # the PDK's Verilog models for gate level, at the flow's commit
              sg13cmos5l_sram/verilog/RM_IHPSG13_1P_256x16_c2_bm_bist.v \
              sg13cmos5l_sram/verilog/RM_IHPSG13_1P_core_behavioral_bm_bist.v; do
         local out=.pdk_lib/pdk/ihp-sg13cmos5l/libs.ref/$f
-        [ -f "$out" ] || { mkdir -p "$(dirname "$out")" && curl -sfL -o "$out" "$base/$f"; } || return 1
+        local src=$base/$f      # cmos5l's sram directory is a symlink to sg13g2's: raw URLs do not follow it
+        [[ $f == sg13cmos5l_sram/* ]] && src=${base/sg13cmos5l\/libs.ref/sg13g2/libs.ref}/sg13g2_sram/${f#*/}
+        [ -f "$out" ] || { mkdir -p "$(dirname "$out")" && curl -sfL -o "$out" "$src"; } || return 1
     done
 }
 

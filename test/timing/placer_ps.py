@@ -122,7 +122,10 @@ def eps(rel: dict, g: int) -> tuple[float, int]:
 
 
 def main() -> None:
-    for sdf in sorted(Path(sys.argv[1]).glob("*/*.sdf")):
+    sdfs = sorted(Path(sys.argv[1]).glob("*/*.sdf"))
+    if not sdfs:
+        raise SystemExit(f"no <corner>/*.sdf under {sys.argv[1]}")
+    for sdf in sdfs:
         arcs, drivers = load(sdf)
         inputs = {}
         for inst, a, b in arcs:
