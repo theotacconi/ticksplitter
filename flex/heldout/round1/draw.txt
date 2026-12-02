@@ -1,0 +1,10 @@
+round 34469812, randomness da0a07be28b45e91c6ad3f2871bb62b55358e0e0d2a353cb6f73646f6fda07dc
+drawn:
+em4305
+stepper_motor
+aud
+ir_rc5
+ac97
+sdcard_sd
+dmx512
+am230x
