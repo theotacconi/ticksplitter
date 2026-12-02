@@ -562,6 +562,14 @@ What each program had to get right (programs/*/test_*.py hold the details):
 - Free space: the layout runs at ~1.34x the synthesized area (v1-safe: 444k -> 596k); with 2 SMs
   that is ~795k in the 1096k four SRAMs leave (73 %), past what routed on 6x4 (a cliff near 55 %
   of the core at 312-327k). Global routing decides (Physical design, below).
+- Trial hardening with 2 SMs, 2026-12-02 (openPIO/.scratch/ll/ts20: the TT top with TS_N_SM=2,
+  four SRAMs along the bottom, IMEM 1 at x 970, FIFO 1 at 713): effective utilization 0.584 at
+  floorplan, 62.9 % in global placement, detailed placement failed after CTS (DPL-0036), as ts1
+  did. Every lever on paper (one PAU configuration, h_rdata muxed by SM first, shorter queue
+  instants, a tap in two on the input lines) recovers ~80k of the +149k: still past the cliff.
+  Decision (roadmap plan B): the silicon keeps one SM, with strict mode, LEAD / QMAX and the
+  certificates; the core takes NCTX 1, 2 or 4 everywhere else (model, lockstep, formal:
+  iso.sby, progress.sby, never_late.sby; FPGA).
 
 ## Ticksplitter area, 2026-11-24 (synthesis, typical corner; layout runs in openPIO/.scratch/ll/ts*)
 
