@@ -350,7 +350,7 @@ def random_share(chip: LockstepChip, rng: random.Random, pau_sms: list[int]) -> 
 def run(seed: int, cycles: int) -> None:
     rng = random.Random(seed)
     chip = LockstepChip(N_SM, spi_word_clocks=rng.choice([2, 3, 7]))
-    host = Host(chip)
+    host = Host(chip, deal=False)                       # random_share deals SHARE
     pau_sms: list[int] = []
     used_pins = 0
     will_pau = [rng.random() < .6 for _ in chip.sms]

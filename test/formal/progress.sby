@@ -1,0 +1,34 @@
+# No SM waits on another (progress.vh, in ts_sm.v's scope): one issuer per clock, and an SM that
+# runs and holds a slot issues within 4 clocks of any other SM's doing, from any reachable state.
+#   sby -f progress.sby n2      k-induction, 2 SMs
+#   sby -f progress.sby n4      k-induction, 4 SMs
+#   sby -f progress.sby cover   an SM that waits 3 clocks for its slot
+[tasks]
+n2
+n4
+cover
+
+[options]
+n2: mode prove
+n4: mode prove
+~cover: depth 6
+cover: mode cover
+cover: depth 8
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -DFORMAL ts_sm.v pau.v
+n2: chparam -set NCTX 2 ts_sm
+n4: chparam -set NCTX 4 ts_sm
+cover: chparam -set NCTX 2 ts_sm
+prep -top ts_sm
+memory_map
+opt -fast
+
+[files]
+../../src/ts_sm.v
+ts_sm_props.vh progress.vh
+ts_twq_props.vh none.vh
+../../src/pau.v

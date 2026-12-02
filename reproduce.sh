@@ -39,6 +39,7 @@ STEPS=(
 "top_lockstep|15 s|-|cd test/lockstep && python3 top_lockstep.py --runs 10 --cycles 20000"
 "programs_lockstep|80 min|-|cd test/lockstep && python3 programs.py"
 "formal|15 min|-|cd test/formal && for p in fifo:prove sm_pins:prove placement:prove placer:prove1 placer:prove2 tick_in:prove tick_enc:prove delivery:prove1 delivery:prove2 events:prove isa:bmc isa:prove; do sby -f \${p%%:*}.sby \${p#*:} >/dev/null || { echo \$p FAIL; exit 1; }; sby -f \${p%%:*}.sby cover >/dev/null || { echo \${p%%:*} cover FAIL; exit 1; }; echo \$p ok; done && yosys -q -s host_wdata_top.ys"
+"formal_ctx|10 min|-|cd test/formal && python3 iso_gen.py && for p in iso:c1 iso:c2 progress:n2 progress:n4 progress:cover never_late:n1 never_late:n2 never_late:cover; do sby -f \${p%%:*}.sby \${p#*:} >/dev/null || { echo \$p FAIL; exit 1; }; echo \$p ok; done"
 "sram|4 min|-|test/formal/sram.sh"
 "formal_mutants|3 min|-|python3 test/formal/mutants.py"
 "rtl_mutation|45 min|-|cd test/lockstep && python3 mutation.py --count 24 --seed 2 --benches sm_fuzz,chip_lockstep,top_lockstep --min-score 75 -j 6 --out /tmp/rtl_mutation.md"

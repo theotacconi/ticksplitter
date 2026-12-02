@@ -1566,7 +1566,7 @@ module ts_twq (
     /* verilator lint_off UNUSEDSIGNAL */
     wire [23:0] q_nd   = now_n - q_t[q_nh][31:8];               // its clock at or before now + 1
     /* verilator lint_on UNUSEDSIGNAL */
-    wire        h_late_n = (q_keep != 3'd0 | ~run) ? q_f[q_nh] | ~q_nd[23] : qw_f;
+    wire        h_late_n = (q_keep != 3'd0 | ~run) ? q_f[q_nh] | ~q_nd[23] : qw & qw_f;   // an empty queue: 0
     wire [1:0]  q_last = q_n[1:0] - 2'd1;
     wire [23:0] q_tail = q_t[q_last][31:8];        // the last entry's clock (kept when q_keep != 0)
 

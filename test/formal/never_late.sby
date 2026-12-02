@@ -1,0 +1,33 @@
+# Never late in strict mode (never_late.vh in ts_sm's scope, never_late_twq.vh in each SM's
+# timed-write queue): every write that leaves is due in the next clock at its delay; a late one is
+# dropped. Every input free: any instructions (IMEM free), host traffic, STEP / RESET, stops.
+#   sby -f never_late.sby n1      k-induction, 1 SM
+#   sby -f never_late.sby n2      k-induction, 2 SMs (each queue)
+#   sby -f never_late.sby cover
+[tasks]
+n1
+n2
+cover
+
+[options]
+n1: mode prove
+n2: mode prove
+~cover: depth 4
+cover: mode cover
+cover: depth 10
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -DFORMAL ts_sm.v pau.v
+n2: chparam -set NCTX 2 ts_sm
+prep -top ts_sm
+memory_map
+opt -fast
+
+[files]
+../../src/ts_sm.v
+ts_sm_props.vh never_late.vh
+ts_twq_props.vh never_late_twq.vh
+../../src/pau.v
