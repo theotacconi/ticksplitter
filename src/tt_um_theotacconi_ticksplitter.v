@@ -32,8 +32,11 @@ module tt_um_theotacconi_ticksplitter #(
     input  wire       rst_n
 );
 
-    localparam N_SM = 1;                 // its area (ISA.md, Multiple state machines)
-    localparam NC   = 2 * N_SM;
+`ifndef TS_N_SM
+`define TS_N_SM 1                        // SMs on the core: its area (ISA.md, Multiple state machines)
+`endif
+    localparam N_SM = `TS_N_SM;
+    localparam NC   = 2;                 // timed input lines and placers, shared by the SMs
 
     wire        h_valid;
     wire [2:0]  h_op;
@@ -147,11 +150,19 @@ module tt_um_theotacconi_ticksplitter #(
             end
     end
 
-    // the SM's IMEM and FIFO SRAM, named for the macro placement (src/config.json)
-    imem u_imem0 (.clk(clk), .addr(imem_addr), .we(imem_we[0]), .wdata(imem_wdata),
-                  .rdata(imem_rdata));
-    fifo_ram u_ram0 (.clk(clk), .addr(ram_addr), .we(ram_we[0]), .re(ram_re[0]),
-                     .wdata(ram_wdata), .rdata(ram_rdata));
+    // each SM's IMEM and FIFO SRAM, named for the macro placement (src/config.json)
+    imem u_imem0 (.clk(clk), .addr(imem_addr[7:0]), .we(imem_we[0]), .wdata(imem_wdata),
+                  .rdata(imem_rdata[15:0]));
+    fifo_ram u_ram0 (.clk(clk), .addr(ram_addr[7:0]), .we(ram_we[0]), .re(ram_re[0]),
+                     .wdata(ram_wdata[15:0]), .rdata(ram_rdata[15:0]));
+    generate
+        if (N_SM > 1) begin : g_sm1
+            imem u_imem1 (.clk(clk), .addr(imem_addr[15:8]), .we(imem_we[1]), .wdata(imem_wdata),
+                          .rdata(imem_rdata[31:16]));
+            fifo_ram u_ram1 (.clk(clk), .addr(ram_addr[15:8]), .we(ram_we[1]), .re(ram_re[1]),
+                             .wdata(ram_wdata[31:16]), .rdata(ram_rdata[31:16]));
+        end
+    endgenerate
 
     assign uo_out  = {pads[15:10], host_irq, miso};
     assign uio_out = pads[7:0];

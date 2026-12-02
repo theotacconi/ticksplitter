@@ -31,13 +31,13 @@ from vsim import VSim                                                   # noqa: 
 from asm import IMEM_WORDS, Program                                     # noqa: E402
 from chip import (CLK_TICKS, COUNTS, CTRL, GPIO, IRQ, ISR, NOW_HI, NOW_LO, OP_IMEM_RD,  # noqa: E402
                   OP_IMEM_WR, OP_REG_RD, OP_REG_WR, OP_RX_POP, OP_TX_PUSH, OSR, PADS_BIDIR,
-                  PIN_INV, T_HI, T_LO, TICK_CFG, TT_PADS, FIFO_SPLIT, PAU_CFG, PAU_CODE, X, Y, Chip, placer_sel)
+                  PIN_INV, SHARE, T_HI, T_LO, TICK_CFG, TT_PADS, FIFO_SPLIT, PAU_CFG, PAU_CODE, X, Y, Chip, placer_sel)
 from emu import pad_outputs                                             # noqa: E402
 from host import Host                                                   # noqa: E402
 from sm_fuzz import random_sm, random_word                              # noqa: E402
 
 SOURCES = ["pau.v", "ts_sm.v", "fifo.v", "ticksplitter.v"]
-SM_REGS = [*range(0x20), *range(0x30, 0x3C)]
+SM_REGS = [*range(0x20), *range(0x30, 0x3F)]
 CHIP_REGS = [a for a in range(0x20, 0x30) if a != NOW_LO]     # NOW_LO: a read snapshots NOW_HI
 
 
@@ -55,8 +55,8 @@ class LockstepChip(Chip):
         super().__init__(n_sm, fifo_depth, spi_word_clocks, pads)
         assert pads == TT_PADS, "the RTL core is built with the Tiny Tapeout pads"
         self.rtl = VSim(SOURCES, "ticksplitter", {"N_SM": n_sm})
-        self.pl_sel = [0] * (2 * n_sm)            # each placer's select
-        self.pl_hold = [False] * (2 * n_sm)       # a placed edge the clock before
+        self.pl_sel = [0] * 2                     # each placer's select
+        self.pl_hold = [False] * 2                # a placed edge the clock before
         self.imem = [[0] * IMEM_WORDS for _ in range(n_sm)]
         self.ram = [[0] * 256 for _ in range(n_sm)]
         self.im_out = [0] * n_sm
@@ -86,7 +86,7 @@ class LockstepChip(Chip):
     def _front_ends(self) -> None:
         """The front ends' codes at this clock's start: the halves of the clock before, which
         the model delivered for the next clock at the end of its step."""
-        r, n_ch = self.rtl, 2 * len(self.sms)
+        r, n_ch = self.rtl, 2                    # the lines, shared by the SMs (SHARE)
         due = self.now                           # the model has stepped: its now is the next clock
         by_pin: dict[int, list] = {}
         for bank, pin, close, k, level in self.delivered:
@@ -180,10 +180,10 @@ class LockstepChip(Chip):
         after a placed one (n != 0), the same (the edge may still be in the line); else 0."""
         r = self.rtl
         en, pins, taps = r["pl_en"], r["pl_pin"], r["pl_n"]
-        rtl = {pins >> 4 * p & 15 for p in range(2 * len(self.sms)) if en >> p & 1}
+        rtl = {pins >> 4 * p & 15 for p in range(2) if en >> p & 1}
         model = set().union(*(sm._timed_out_pins() for sm in self.sms))
         self._check("timed outputs", sorted(rtl), sorted(model))
-        for p in range(2 * len(self.sms)):
+        for p in range(2):
             pin = pins >> 4 * p & 15
             if pin in self.launches:
                 self.pl_sel[p] = placer_sel(self.launches[pin][0], self.placer_g)
@@ -232,7 +232,8 @@ def random_load(chip: LockstepChip, host: Host, n: int, rng: random.Random, tick
               "pau_code", "pau_cfg", "crc_cfg", "crc_poly", "crc_res", "unit", "tick_pins",
               "out_timed")
     cfg = {f: getattr(sm, f) for f in fields}
-    cfg.update(cond_cfg=tuple(sm.cond_cfg), pau_half=sm.H, fifo_split=sm.fifo_split_cfg, start=sm.pc)
+    cfg.update(cond_cfg=tuple(sm.cond_cfg), pau_half=sm.H, fifo_split=sm.fifo_split_cfg, start=sm.pc,
+               strict=rng.random() < .25)
     if pau_prog and ticks:
         # Both channels on pins with input and output pads (TT_PADS).
         free = [ab for ab in PAU_PIN_PAIRS if not (used_pins & (1 << ab[0] | 1 << ab[1]))]
@@ -331,14 +332,32 @@ def _pau_feeder(chip: LockstepChip, pau_sms: list[int], rng: random.Random) -> t
 N_SM = 2                                                 # --n-sm
 
 
+def random_share(chip: LockstepChip, rng: random.Random, pau_sms: list[int]) -> None:
+    """Slots and resources (SHARE) dealt among the SMs: each slot and resource to one SM, or
+    claimed by several (the highest wins), or by none; the PAU to an SM with a PAU program."""
+    n = len(chip.sms)
+    share = [0] * n
+    for b in range(9):
+        if b == 4 and pau_sms and rng.random() < .8:
+            share[rng.choice(pau_sms)] |= 1 << b
+            continue
+        for i in rng.sample(range(n), rng.choice([1, 1, 1, 2, 0])):
+            share[i] |= 1 << b
+    for i in range(n):
+        chip.host(OP_REG_WR, i, SHARE, share[i])
+
+
 def run(seed: int, cycles: int) -> None:
     rng = random.Random(seed)
     chip = LockstepChip(N_SM, spi_word_clocks=rng.choice([2, 3, 7]))
     host = Host(chip)
     pau_sms: list[int] = []
     used_pins = 0
+    will_pau = [rng.random() < .6 for _ in chip.sms]
+    if len(chip.sms) > 1:                                # before the loads: their RESETs take it
+        random_share(chip, rng, [n for n, w in enumerate(will_pau) if w])
     for n in range(len(chip.sms)):
-        if random_load(chip, host, n, rng, pau_prog=rng.random() < .6, used_pins=used_pins):
+        if random_load(chip, host, n, rng, pau_prog=will_pau[n], used_pins=used_pins):
             pau_sms.append(n)
             sm = chip.sms[n]
             used_pins |= 1 << (sm.tick_pins & 15) | 1 << (sm.tick_pins >> 8 & 15)
@@ -378,6 +397,12 @@ def run(seed: int, cycles: int) -> None:
             chip.host(OP_IMEM_RD, n, rng.randrange(IMEM_WORDS))
         elif k < .565:
             chip.host(OP_REG_WR, 0, GPIO, rng.randrange(256))
+        elif k < .567 and len(chip.sms) > 1:             # slots and resources change hands
+            v = rng.randrange(1 << 4) | chip.share[n] & ~0xF if rng.random() < .7 else rng.randrange(1 << 9)
+            moved = (v ^ chip.share[n]) & 0x1F0
+            chip.host(OP_REG_WR, n, SHARE, v)
+            if moved:                                    # HOST.md: the new owners are RESET
+                chip.host(OP_REG_WR, 0, CTRL, chip.en | ((1 << len(chip.sms)) - 1) << 4)
         elif k < .57:
             reg = rng.choice([TICK_CFG, PIN_INV])
             val = rng.randrange(1 << 16)
