@@ -25,7 +25,7 @@ COND_CFG01, COND_CFG23, PAU_MODE, CRC_CFG, CRC_POLY_LO, CRC_POLY_HI, CRC_RES_LO,
 (IRQ, PC, X, Y, ISR, OSR, COUNTS, COND01, COND23, CRC_LO, CRC_HI, SM_STATUS, FIFO_LEVEL,
  IRQ_MASK) = range(16, 30)
 (PAU_CODE, PAU_CFG, FIFO_SPLIT, UNIT, TICK_PINS, OUT_TIMED,
- PAU_HALF_LO, PAU_HALF_HI, T_LO, T_HI, E_LO, E_HI) = range(0x30, 0x3C)
+ PAU_HALF_LO, PAU_HALF_HI, T_LO, T_HI, E_LO, E_HI, SHARE, LEAD, QMAX) = range(0x30, 0x3F)
 
 # Chip registers (HOST.md)
 (CTRL, GPIO, PINS, PINS_OE, PINS_IN, IRQ_SUM, ID, PADS_OUT, PADS_IN, PADS_BIDIR,
@@ -37,6 +37,7 @@ OP_NOP, OP_REG_WR, OP_REG_RD, OP_TX_PUSH, OP_RX_POP, OP_IMEM_WR, OP_IMEM_RD = 0,
 ISA_VERSION = 1
 PAU_MODE_BITS, PAU_CFG_BITS, CRC_CFG_BITS = 0x0FFF, 0x0003, 0x007F
 TICK_PINS_BITS, OUT_TIMED_BITS = 0x1F1F, 0x1F1F
+SHARE_BITS, SHARE_SM0 = 0x01FF, 0x01FF  # SHARE: [3:0] issue slots, [8:4] PAU, lines 0, 1, placers 0, 1
 TAP_TYP = 68.3e-12 * 256 * 50e6         # typical tap delay in ticks (68.3 ps at 50 MHz)
 REF_RESET = 0x9100                      # 145 taps in Q8.8 (ISA.md, Timed inputs)
 GAIN_RESET = 770                        # TICK_CFG[15:6]: placer taps per reference tap * 512
@@ -72,8 +73,8 @@ def sm_register(sm: StateMachine, addr: int, irq_mask: int) -> int:
         WRAP: lambda: sm.wrap_top << 8 | sm.wrap_bottom,
         PINBASE: lambda: sm.set_count << 12 | sm.set_base << 8 | sm.out_base << 4 | sm.in_base,
         PIN_MASK: lambda: sm.pin_mask,
-        MISC: lambda: (sm.pull_thresh << 12 | sm.push_thresh << 8 | sm.shift_out_right << 1
-                       | sm.shift_in_right),
+        MISC: lambda: (sm.pull_thresh << 12 | sm.push_thresh << 8 | sm.strict << 2
+                       | sm.shift_out_right << 1 | sm.shift_in_right),
         COND_CFG01: lambda: c[1] << 8 | c[0],
         COND_CFG23: lambda: c[3] << 8 | c[2],
         PAU_MODE: lambda: sm.pau_mode,
@@ -89,6 +90,8 @@ def sm_register(sm: StateMachine, addr: int, irq_mask: int) -> int:
         T_HI: lambda: sm.T >> 16,
         E_LO: lambda: sm.E & 0xFFFF,
         E_HI: lambda: sm.E >> 16,
+        LEAD: lambda: sm.lead,
+        QMAX: lambda: sm.qmax,
         CRC_CFG: lambda: sm.crc_cfg,
         CRC_POLY_LO: lambda: sm.crc_poly & 0xFFFF,
         CRC_POLY_HI: lambda: sm.crc_poly >> 16,
@@ -103,8 +106,8 @@ def sm_register(sm: StateMachine, addr: int, irq_mask: int) -> int:
         COUNTS: lambda: sm.osr_count << 8 | sm.isr_count,
         COND01: lambda: sm.cond[1] << 8 | sm.cond[0],
         COND23: lambda: sm.cond[3] << 8 | sm.cond[2],
-        CRC_LO: lambda: sm.crc & 0xFFFF,
-        CRC_HI: lambda: sm.crc >> 16,
+        CRC_LO: lambda: sm.crc & 0xFFFF if sm.owned & 1 else 0,     # no PAU: 0
+        CRC_HI: lambda: sm.crc >> 16 if sm.owned & 1 else 0,
         SM_STATUS: lambda: sm.status_word(),
         FIFO_LEVEL: lambda: sm.rx_level << 8 | sm.tx_level,
         IRQ_MASK: lambda: irq_mask,
@@ -155,6 +158,8 @@ class Chip:
         self.spi_word_clocks = spi_word_clocks
         self.pads_out, self.pads_in, self.pads_bidir = pads
         self.tap = tap
+        self.share = [SHARE_SM0 if i == 0 else 0 for i in range(n_sm)]
+        self._resolve_share()
         self.en = 0
         self.stepping = 0               # CTRL STEP: SM i runs for one clock
         self.spi_sm = 0                 # the SM of the last SPI transaction (the header's MISO)
@@ -273,7 +278,7 @@ class Chip:
             if not (active >> sm.index & 1):
                 sm._ch_a_pin_tracked = None
                 continue
-            ch_a = sm.tick_pins & 0x1F
+            ch_a = sm.tick_pins & 0xF | (sm.tick_pins >> 4 & (sm.lines > 0)) << 4
             if sm._ch_a_pin_tracked != ch_a:
                 sm._ch_a_base_level = self._deliv_level[ch_a & 0xF] if (ch_a >> 4) else 0
                 sm._ch_a_pin_tracked = ch_a
@@ -294,9 +299,9 @@ class Chip:
             for sm in self.sms:
                 if not (active >> sm.index & 1):
                     continue
-                if (sm.tick_pins >> 4 & 1) and (sm.tick_pins & 0xF) == pin:
+                if (sm.tick_pins >> 4 & (sm.lines > 0)) and (sm.tick_pins & 0xF) == pin:
                     sm.deliver_event(0, instant, level)
-                if (sm.tick_pins >> 12 & 1) and (sm.tick_pins >> 8 & 0xF) == pin:
+                if (sm.tick_pins >> 12 & (sm.lines > 1)) and (sm.tick_pins >> 8 & 0xF) == pin:
                     sm.deliver_event(1, instant, level)
 
     def _advance_reference(self) -> None:
@@ -325,7 +330,7 @@ class Chip:
         for sm in reversed(self.sms):
             sm._timed_mask_out = claimed
             for shift in (0, 8):
-                if sm.out_timed >> (shift + 4) & 1:
+                if sm.out_timed >> (shift + 4) & (shift // 8 < sm.placers):
                     p = sm.out_timed >> shift & 15
                     if sm.pin_mask >> p & 1:
                         claimed |= 1 << p
@@ -466,8 +471,10 @@ class Chip:
         # Step 2: each enabled (or stepping) SM in parallel
         for sm in self.sms:
             if active >> sm.index & 1:
+                sm.turn = self.slot_owner[self.now >> 8 & 3] == sm.index
                 sm.step()
-                self.stepping &= ~(1 << sm.index)
+                if sm.turn:
+                    self.stepping &= ~(1 << sm.index)
         for sm in self.sms:
             sm.end_clock()
 
@@ -524,12 +531,23 @@ class Chip:
                 | int(sm.stalled) << 4 | (self.en >> sm.index & 1) << 5
                 | int(sm.late) << 6 | int(sm.overrun) << 7 | sm.pc << 8)
 
+    def _resolve_share(self) -> None:
+        """Each slot and resource to the highest SM that claims it (HOST.md, SHARE)."""
+        self.slot_owner = [max((i for i, s in enumerate(self.share) if s >> k & 1), default=None)
+                           for k in range(4)]
+        for sm in self.sms:
+            sm.owned = sum(1 << b for b in range(5)
+                           if max((i for i, s in enumerate(self.share) if s >> (4 + b) & 1),
+                                  default=None) == sm.index)
+
     def reg_read(self, n: int, addr: int) -> int:
         if 0x20 <= addr < 0x30:
             return self._chip_read(addr)
         sm = self.sms[n]
         if addr == STATUS:
             return self._sm_status_reg(sm)
+        if addr == SHARE:
+            return self.share[n]
         return sm_register(sm, addr, self.irq_mask[n])
 
     def reg_write(self, n: int, addr: int, val: int) -> None:
@@ -547,6 +565,7 @@ class Chip:
             sm.pin_mask = val
         elif addr == MISC:
             sm.shift_in_right, sm.shift_out_right = bool(val & 1), bool(val >> 1 & 1)
+            sm.strict = bool(val >> 2 & 1)
             sm.push_thresh, sm.pull_thresh = val >> 8 & 0xF, val >> 12 & 0xF
         elif addr == COND_CFG:
             sm.cond_cfg[val >> 8 & 3] = val & 0xFF
@@ -586,6 +605,9 @@ class Chip:
                     sm.irq_flags[i] = True
         elif addr == IRQ_MASK:
             self.irq_mask[n] = val & 0x3FF
+        elif addr == SHARE:
+            self.share[n] = val & SHARE_BITS
+            self._resolve_share()
         elif stopped and addr == PC:
             sm.pc = val % IMEM_WORDS
         elif stopped and addr == X:

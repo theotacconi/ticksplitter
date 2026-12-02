@@ -8,8 +8,9 @@ and the tests. For a guide to writing programs, with every encoding, see `MANUAL
 
 Ticksplitter rests on two ideas; everything else is the least that serves them.
 
-1. **Time as data.** Every state machine (SM) executes one 16-bit instruction per clock from its
-   own 256-word memory, with known stalls and no cache or shared bus. Instead of timing pins by
+1. **Time as data.** Every state machine (SM) executes one 16-bit instruction per clock (per
+   issue slot, when several SMs share the core) from its own 256-word memory, with known stalls
+   and no cache or shared bus. Instead of timing pins by
    instruction counts on the clock grid, pin changes carry the instant they must happen at, and
    input edges carry the instant they happened at, both in **ticks** (1/256 of a clock, 78.125 ps
    at 50 MHz). The SM schedules instants ahead of time; one issued too late still happens, at the
@@ -401,6 +402,12 @@ writes at instant `T` through the SM's 4-entry FIFO **timed-write queue**.
   the exact same instant `T` coalesce with the later write winning. Two writes to the same timed
   output at different instants within the same clock cannot both fire in that clock: the second
   remains at the head, sets `late`, and applies at the next rising clock edge.
+- **Strict timing** (`MISC[2] = 1`, `HOST.md`): a pin changes at its instant or not at all. A
+  timed write that is not on time when it issues is dropped (not queued, not applied) and sets
+  `late`; so is a queued entry that is late at the head of the queue (behind a later instant) or
+  conflicts there with an earlier entry on its timed output, and a `SET PAU_CTL @t` that would
+  start TX late (the whole write: `PAU_CTL` keeps its value). The program tests `late` (SM status 11) to give up the transaction.
+  Timed samples (`IN PINS @t`) keep their rules: an input is read late, never invented.
 - **Untimed writes** (`SET PINS/PINDIRS`, `OUT PINS/PINDIRS`, `ALU PINS/PINDIRS` without `@t`):
   if the timed-write queue is non-empty, the SM stalls until the queue is empty (the last queued
   entry has been launched), then applies the write at the next rising clock edge (`now + 256`).
@@ -416,8 +423,9 @@ to a tick. A write that stalls (queue full, untimed rules) advances `T` only whe
 
 ## Timed outputs
 
-The chip has 4 edge placers, 2 per SM. Each SM's `OUT_TIMED` host register names the pin driven by
-each placer (`pin0` with enable, `pin1` with enable; reset off).
+The chip has 2 edge placers, owned by the SMs (Multiple state machines): an SM's timed output 0
+is the first placer it owns, output 1 the second. Each SM's `OUT_TIMED` host register names the
+pin driven by each of its timed outputs (`pin0` with enable, `pin1` with enable; reset off).
 
 - Each timed output is one launch flip-flop followed by a tapped delay line: the flip-flop takes
   the new level at rising edge `T & ~255`, and the line delays it by `n` taps chosen from
@@ -466,9 +474,10 @@ sample appears on `gpio_in` at clock `target = s(T) + 512`.
 
 ## Timed inputs
 
-The chip has 4 timed input channels (2 per SM: channels **A** and **B**) plus a shared reference
-line fed by the system clock. Each SM's `TICK_PINS` register selects the pin watched by A and B
-(0..15) and enables each channel (reset off). A disabled channel produces no events.
+The chip has 2 timed input lines plus a shared reference line fed by the system clock. An SM's
+channels **A** and **B** take the first and the second line it owns (Multiple state machines).
+Each SM's `TICK_PINS` register selects the pin watched by A and B (0..15) and enables each
+channel (reset off). A disabled channel, or one without a line, produces no events.
 
 - **Two-bank capture**: each channel freezes its delay line twice a clock (`src/tick_in.v`):
   - Bank 0 (low half): `(256n - 128, 256n]`, frozen at rising edge `close = 256n`.
@@ -764,16 +773,38 @@ RX: PUSH -> front (4) -> SRAM ring -> OUT register -> host
 
 ## Multiple state machines
 
-- **Chip resources**: per SM two timed input channels (A and B) and 2 timed outputs, plus 1
-  reference line for the chip. The number of SMs is a build parameter (`HOST.md` `ID`): the Tiny
-  Tapeout chip has 1 (its area), and so has the FPGA build, the same top; the model and the RTL
-  core take 1, 2 or 4.
+- **One core, several SMs.** The number of SMs is a build parameter (`HOST.md` `ID`: 1, 2 or 4).
+  The SMs share one core: each has its own registers, PC, `T`, timed-write queue, FIFOs and host
+  registers, and they take turns at the decoder and the ALU.
+- **Issue slots.** Clock `n` is slot `now[9:8]` (`n mod 4`). An SM issues (step 2.2 of Timing
+  within a clock: an instruction or a stall's re-evaluation; with it the `passed` update of 2.1
+  and the conditions of 2.4) only in the slots it holds (`SHARE[3:0]`, `HOST.md`); the slot's
+  holder is the highest-numbered SM that claims it, and a slot nobody holds issues nothing. In
+  its other clocks an enabled SM is frozen but for what keeps time: its timed-write queue head
+  pops (2.1), its channels deliver events (1.2) and its PAU runs (2.3). At reset SM 0 holds
+  every slot. An instruction takes one of its SM's slots, so with 2 slots of 4 a program runs at
+  half the rate; instants, leads (a timed write is on time 2 clocks ahead) and the PAU's timing
+  stay in ticks and do not change. "Each clock" in the descriptions of instructions means
+  "each slot of the SM".
+- **Leads with fewer slots.** A timed write issued `k` instructions after `T` was set is
+  `k` slots later: a program that writes 2 clocks ahead with every slot is late with 2 of 4.
+  `cert.py` bounds `T - now` at every timed write for an SM holding 1, 2 or 4 evenly spaced
+  slots (2: slots 0 and 2, or 1 and 3); `.certify N` in a program makes the assembler refuse it,
+  at the line, unless the bound is at least 512 ticks with `N` slots.
+- **Shared resources.** The chip has 2 timed input lines, 2 edge placers and 1 PAU, plus 1
+  reference line, each owned by one SM (`SHARE[8:4]`; the highest-numbered claimant owns it; at
+  reset SM 0 owns them all). An SM's channel A takes the first line it owns and B the second;
+  its timed output 0 the first placer it owns and output 1 the second. A channel without a line
+  delivers no events; a timed output without a placer is an ordinary pin (`@t` writes round up
+  to the clock, as on any other pin); for an SM without the PAU, `SET PAU_CTL` and the `CTRL`
+  PAU group are NOPs, the PAU stays off, and its state (PAU status but the line state 8..11,
+  `CRC`) reads 0. The PAU's state and a line's queued events stay with the resource: change
+  `SHARE` with the SMs concerned stopped, then `CTRL.RESET` the new owners.
 - **Peer**: SM `i` and SM `i XOR 1` are peers when both exist (0 and 1). Peer IRQ flags are the
-  peer's own flags; an SM without a peer reads them as 0 and its writes to them are lost. Peers act
-  in parallel: an SM reads its peer's flags as at the start of the clock, and its writes
-  to them land at the end (after the peer's own write to the same flag in that clock).
+  peer's own flags; an SM without a peer reads them as 0 and its writes to them are lost. An SM
+  reads its peer's flags as at the start of the clock, and its writes to them land at the end.
 - **Shared timebase**: all SMs share `now`. Two SMs that schedule timed writes at the same instant
-  `T` change their pins together to a tick.
+  `T` change their pins together to a tick, whatever slots they issue in.
 - **Pin positions**: the ISA has 16 pins, 0..15. An implementation connects each to pads (`HOST.md`,
   Pins). A pin without an input pad reads 0; one without an output pad drives nothing; on an
   output-only pad the direction latch and open drain have no effect.
@@ -789,7 +820,7 @@ RX: PUSH -> front (4) -> SRAM ring -> OUT register -> host
   never drives high: it is pulled low when its direction bit is 1 and its output value is 0, and
   floats otherwise.
 - **Start**: the host enables, resets or single-steps any set of SMs with one write (`HOST.md`
-  `CTRL`), so SMs can start on the same clock.
+  `CTRL`), so SMs can start on the same clock. A `STEP` runs the SM in its next slot.
 
 ## Timing within a clock
 
@@ -810,7 +841,8 @@ match it clock for clock and instant for instant):
       the state at the start of the clock (before step 2); `RX_POP` pops before the SMs and step 4;
       host writes land at the end of the clock, after the SMs' writes (host wins) and after step 4.
 2. **Each enabled SM** (and any stopped SM executing a `CTRL.STEP`), in parallel (reading peer IRQ
-   flags and pin latches as at the start of the clock):
+   flags and pin latches as at the start of the clock); steps 2.2, 2.4 and the `passed` update
+   only in the SM's slots (Multiple state machines):
    1. **`passed` and timed-write queue head.** If `now` is at or after `T` (bit 31 of `now - T` is
       0), set `passed = 1`. Inspect the timed-write queue head: pop all consecutive entries whose
       scheduled instant falls in the upcoming clock `[now + 256, now + 512)` (stopping before any

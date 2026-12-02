@@ -4,22 +4,68 @@ transactions (Chip.spi), as the firmware of the board's microcontroller would.
     host = Host(chip)
     host.load(0, assemble(source), in_base=3)   # IMEM, every register, RESET, PC / X / Y
     host.start(0b01)
+
+With several SMs, each load deals the issue slots and the shared resources (HOST.md, SHARE) among
+the programs loaded: the slots in turn, the PAU, timed input lines and placers to the programs
+that use them (share()).
 """
 
 from __future__ import annotations
 
 from typing import Sequence
 
-from asm import CONFIG_RESET, Program
+from asm import CONFIG_RESET, Program, disassemble
 from chip import (COND_CFG, CTRL, FIFO_LEVEL, GPIO, IRQ, OP_IMEM_WR, OP_REG_RD, OP_REG_WR, OP_RX_POP,
-                  OP_TX_PUSH, PADS_BIDIR, PAU_CODE, PAU_MODE, PC, PIN_INV, PINBASE, WRAP, Chip, header)
+                  OP_TX_PUSH, PADS_BIDIR, PAU_CODE, PAU_MODE, PC, PIN_INV, PINBASE, SHARE, WRAP, Chip,
+                  header)
+
+
+def needs(program: Program, **over) -> tuple[bool, int, int]:
+    """What a program uses of the shared resources: (the PAU, timed input lines, placers). A
+    channel B or an output 1 takes the second line or placer (ISA.md, Multiple state machines)."""
+    c = {**program.config(), **over}
+    pau = any(disassemble(w).split()[0] == "pau" or "pau_ctl" in disassemble(w) for w in program)
+    pau |= any(112 <= b & 0x7F < 120 or b & 0x7F == 124 for b in c["cond_cfg"])   # PAU status
+    lines = 2 if c["tick_pins"] >> 12 & 1 else c["tick_pins"] >> 4 & 1
+    placers = 2 if c["out_timed"] >> 12 & 1 else c["out_timed"] >> 4 & 1
+    return pau, lines, placers
+
+
+def share(loaded: dict[int, tuple[bool, int, int]], n_sm: int) -> list[int]:
+    """SHARE of each SM for the programs loaded ({SM: needs()}): one program holds every slot and
+    resource; several take the slots in turn (SM order) and the resources they use, the lower SM
+    first. Over-subscribed resources raise ValueError."""
+    words = [0] * n_sm
+    sms = sorted(loaded)
+    if len(sms) == 1:
+        words[sms[0]] = 0x1FF
+        return words
+    for slot in range(4):
+        words[sms[slot % len(sms)]] |= 1 << slot
+    pau = [n for n in sms if loaded[n][0]]
+    if len(pau) > 1:
+        raise ValueError(f"SMs {pau} each use the PAU: the chip has one")
+    if pau:
+        words[pau[0]] |= 1 << 4
+    for kind, shift in ((1, 5), (2, 7)):                 # lines at bits 5, 6; placers at 7, 8
+        free = 0
+        for n in sms:
+            for _ in range(loaded[n][kind]):
+                if free == 2:
+                    raise ValueError(f"the programs use more than 2 {('lines', 'placers')[kind - 1]}")
+                words[n] |= 1 << (shift + free)
+                free += 1
+    return words
 
 
 class Host:
     """SPI master of the chip (HOST.md)."""
 
-    def __init__(self, chip: Chip) -> None:
+    def __init__(self, chip: Chip, deal: bool = True) -> None:
+        """deal: each load deals SHARE among the programs loaded (False: the caller sets it)."""
         self.chip = chip
+        self.deal = deal and len(getattr(chip, "sms", ())) > 1
+        self.loaded: dict[int, tuple[bool, int, int]] = {}    # each SM's program's needs()
 
     def write(self, n: int, addr: int, *words: int) -> None:
         """REG_WR burst from `addr` of SM n (chip registers: any n)."""
@@ -34,7 +80,8 @@ class Host:
         (keyword arguments override its fields; jmp_pin moves the `pin` condition), RESET it and
         preset PC, X and Y. The SM is left stopped; the program's open-drain and inverted pins are
         added to GPIO and PIN_INV. Open drain on a pin without a bidirectional pad is refused
-        (PADS_BIDIR)."""
+        (PADS_BIDIR). With several SMs, SHARE is dealt again first (share()), so the RESET puts
+        the resources SM n takes in their reset state (HOST.md, SHARE)."""
         unknown = set(over) - set(CONFIG_RESET) - {"jmp_pin"}
         if unknown:
             raise TypeError(f"unknown configuration fields: {sorted(unknown)}")
@@ -46,13 +93,17 @@ class Host:
             raise ValueError(f"open drain on pins without a bidirectional pad: {c['open_drain_mask']:#06x}")
         en = self.read(0, CTRL)[0] & ~(1 << n)
         self.write(0, CTRL, en)
+        if self.deal:
+            self.loaded[n] = needs(program, **{k: v for k, v in over.items() if k != "jmp_pin"})
+            for i, word in enumerate(share(self.loaded, len(self.chip.sms))):
+                self.write(i, SHARE, word)
         self.chip.spi(header(OP_IMEM_WR, n), [0, *program])
         self.write(n, WRAP, c["wrap_top"] << 8 | c["wrap_bottom"])
         self.write(n, PINBASE,                                   # PINBASE .. MISC
                    c["set_count"] << 12 | c["set_base"] << 8 | c["out_base"] << 4 | c["in_base"],
                    c["pin_mask"],
                    (c["pull_thresh"] & 0xF) << 12 | (c["push_thresh"] & 0xF) << 8
-                   | c["shift_out_right"] << 1 | c["shift_in_right"])
+                   | c["strict"] << 2 | c["shift_out_right"] << 1 | c["shift_in_right"])
         for slot, byte in enumerate(cond):
             self.write(n, COND_CFG, slot << 8 | byte)
         self.write(n, PAU_MODE, c["pau_mode"], c["crc_cfg"], c["crc_poly"] & 0xFFFF,   # .. CRC_RES_HI

@@ -28,6 +28,7 @@ SEPARATOR = "-----+-----+------------------------+------------+--------+--------
 PAU_QUEUE_BITS = 16                 # each PAU queue holds one word
 PIN_BITS = 16                       # pin positions (ISA.md, Pins)
 PIN_ALL = (1 << PIN_BITS) - 1
+OWN_PAU, OWN_ALL = 1, 0x1F         # SHARE[8:4] >> 4: PAU, lines 0, 1, placers 0, 1
 SRAM_WORDS = 256                    # the FIFO SRAM: both rings (ISA.md, FIFOs)
 SRAM_TX_REFILL, SRAM_TX_STORE, SRAM_RX_STORE, SRAM_RX_FETCH = range(4)   # SRAM port requests
 TICK_MASK = 0xFFFFFFFF
@@ -173,6 +174,8 @@ class StateMachine:
         self.bus = bus if bus is not None else PinBus()
         self.pin_mask = pin_mask & PIN_ALL
         self.now = 0                                      # chip-wide timebase (ticks), not reset by CTRL.RESET
+        self.turn = True                # the SM issues this clock (Chip.sched: contexts take turns)
+        self.min_lead = 1 << 31         # least T - now of a timed write at its issue (statistics)
 
         # Host configuration (kept across CTRL.RESET)
         self.wrap_bottom = wrap_bottom
@@ -195,6 +198,8 @@ class StateMachine:
         self.unit = unit & 0xF
         self.tick_pins = tick_pins & 0x1F1F
         self.out_timed = out_timed & 0x1F1F
+        self.owned = OWN_ALL            # SHARE[8:4] as the chip resolves it: PAU, lines 0, 1, placers 0, 1
+        self.strict = False             # MISC[2]: a timed write that is not on time is dropped
         self._timed_mask_out = 0                          # pins where a higher SM owns OUT_TIMED
 
         self.fifo_depth = fifo_depth
@@ -265,11 +270,21 @@ class StateMachine:
     def pau_half(self, val: int) -> None:
         self.H = val & TICK_MASK
 
+    @property
+    def lines(self) -> int:
+        """Timed input lines the SM owns: channel A takes the first, B the second."""
+        return (self.owned >> 1 & 1) + (self.owned >> 2 & 1)
+
+    @property
+    def placers(self) -> int:
+        """Placers the SM owns: timed output 0 takes the first, output 1 the second."""
+        return (self.owned >> 3 & 1) + (self.owned >> 4 & 1)
+
     def _timed_out_pins(self) -> set[int]:
         """Pins configured as timed outputs of this SM (in PIN_MASK, not overridden by a higher SM)."""
         pins: set[int] = set()
         for shift in (0, 8):
-            if self.out_timed >> (shift + 4) & 1:
+            if self.out_timed >> (shift + 4) & 1 and shift // 8 < self.placers:
                 p = self.out_timed >> shift & 15
                 if (self.pin_mask >> p & 1) and not (self._timed_mask_out >> p & 1):
                     pins.add(p)
@@ -331,6 +346,8 @@ class StateMachine:
         self.passed = True
         self.late = False
         self.overrun = False
+        self.lead = 0xFFFF              # LEAD: least (T - now) >> 8 of a timed write, clamped 0..0xFFFF
+        self.qmax = 0                   # QMAX: most entries seen in the timed-write queue, queues A, B
         self.timeout_flag = False
         self.event_level = 0
         self.event_channel = 0
@@ -614,6 +631,10 @@ class StateMachine:
 
     def _set_pau_ctl(self, val: int, at_t: bool = False) -> None:
         was_driving = self.tx_drives
+        if (self.strict and at_t and val & 1 and not self.pau_ctl & 1 and not was_driving
+                and (self.passed or sdiff(self.T, self.now) < 512)):
+            self.late = True                            # strict: a late TX start is dropped, whole
+            return
         old, self.pau_ctl = self.pau_ctl, val & 0x1F
         if val & 1 and not (old & 1):
             self.tx_bit_err = False
@@ -874,6 +895,8 @@ class StateMachine:
                 self.rx_idle = True
 
     def _pau_status(self, idx: int) -> int:
+        if not self.owned & OWN_PAU and not 8 <= idx <= 11:  # no PAU: its state reads 0
+            return 0
         if idx == 0:
             return int(not self.tx_active and not self._tx_pending
                        and (bool(self.pau_ctl & 1) or (not self._pau_next and not self._pau_pin_val)))
@@ -961,7 +984,8 @@ class StateMachine:
                     break
                 self.tw_queue.popleft()
                 self.late = True
-                self._latch_now.append((latch, mask, val))
+                if not self.strict:
+                    self._latch_now.append((latch, mask, val))
                 popped = True
                 break
             if d >= CLK_TICKS:
@@ -970,6 +994,9 @@ class StateMachine:
                 conflict = any((mask >> p & 1) and p in armed and armed[p] != d for p in timed_pins)
                 if conflict:
                     self.late = True
+                    if self.strict:                     # dropped: the next entry waits a clock
+                        self.tw_queue.popleft()
+                        popped = True
                     break
             self.tw_queue.popleft()
             popped = True
@@ -993,10 +1020,15 @@ class StateMachine:
         """Enqueue an on-time write, or apply/queue a late write (caller already checked len < 4)."""
         mask &= self.pin_mask
         val &= mask
-        if not self.passed and sdiff(self.T, self.now) >= 512:
+        d = sdiff(self.T, self.now)
+        self.min_lead = min(self.min_lead, d)
+        self.lead = min(self.lead, max(0, min(d >> 8, 0xFFFF)))
+        if not self.passed and d >= 512:
             self.tw_queue.append((self.T, latch, mask, val, False))
         else:
             self.late = True
+            if self.strict:
+                return
             if not self.tw_queue and not self._tw_popped_this_clock:
                 self._latch_now.append((latch, mask, val))
             else:
@@ -1081,6 +1113,8 @@ class StateMachine:
 
     def _clock(self) -> None:
         """Step 2 of ISA.md Timing within a clock."""
+        self.qmax = max(self.qmax & 7, len(self.tw_queue)) | max(self.qmax >> 4 & 7, len(self.ev_a)) << 4 \
+            | max(self.qmax >> 8 & 7, len(self.ev_b)) << 8
         self.cycle_count += 1
         trace_pc = self.pc
         self._crc_feed_bit = None
@@ -1093,13 +1127,15 @@ class StateMachine:
         self._pau_next.clear()
 
         # Step 2.1: passed flag and timed-write queue head
-        if at_or_after(self.now, self.T):
+        if self.turn and at_or_after(self.now, self.T):
             self.passed = True
         self._pop_tw_queue()
 
         # Step 2.2: instruction (or stall re-evaluation); the PAU keeps H as at the clock start
         self._pau_h = self.H
-        if self.stalled:
+        if not self.turn:
+            pass
+        elif self.stalled:
             if self.stall_reason == "RETRY":
                 self.stalled = False
                 self._execute()
@@ -1119,6 +1155,8 @@ class StateMachine:
         self._ch_b_delivered.clear()
 
         # Step 2.4: conditions state for the next clock
+        if not self.turn:
+            return
         self.prev_gpio_in = self.gpio_in & PIN_ALL
         if self._pending_cond is not None:
             slot, val = self._pending_cond
@@ -1498,7 +1536,7 @@ class StateMachine:
                 self.ev_a.clear()
             if a & 4:
                 self.ev_b.clear()
-        elif ctype == CT_PAU and (a >> 4 == 3 or not (a & 0xF)):
+        elif ctype == CT_PAU and (a >> 4 == 3 or not (a & 0xF)) and self.owned & OWN_PAU:
             action = a >> 4
             if action != 2 and self.tx_append:
                 return self._stall("RETRY")
@@ -1543,7 +1581,7 @@ class StateMachine:
             self.x = val
         elif dest == 3:
             self.y = val
-        else:
+        elif self.owned & OWN_PAU:              # an SM without the PAU: a NOP (no T advance)
             self._set_pau_ctl(val, at_t=bool(at_t))
             if plus:
                 self._advance_t()

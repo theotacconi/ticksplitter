@@ -14,9 +14,9 @@ from asm import assemble                                             # noqa: E40
 from chip import (                                                   # noqa: E402
     COND_CFG01, COND_CFG23, CRC_HI, CTRL, E_HI, E_LO, FIFO_LEVEL, FIFO_SPLIT,
     GPIO, ID, IRQ, IRQ_MASK, IRQ_SUM, NOW_HI, NOW_LO, OP_IMEM_RD, OP_IMEM_WR,
-    OP_REG_RD, OP_RX_POP, OP_TX_PUSH, OUT_TIMED, PADS_BIDIR, PADS_IN, PADS_OUT,
+    LEAD, MISC, OP_REG_RD, OP_RX_POP, QMAX, OP_TX_PUSH, OUT_TIMED, PADS_BIDIR, PADS_IN, PADS_OUT,
     PAU_CFG, PAU_CODE, PAU_HALF_HI, PAU_HALF_LO, PC, PIN_INV, PIN_MASK, PINS, PINS_IN,
-    PINS_OE, REF_FALL, REF_RISE, SM_STATUS, STATUS, T_HI, T_LO, TICK_CFG,
+    PINS_OE, REF_FALL, REF_RISE, SHARE, SM_STATUS, STATUS, T_HI, T_LO, TICK_CFG,
     TICK_PINS, UNIT, WRAP, X, Chip, TAP_TYP, header, placer_factor, placer_sel,
 )
 from host import Host                                                # noqa: E402
@@ -24,7 +24,14 @@ from seeds import seeded                                             # noqa: E40
 
 
 def load(chip, n, program, **cfg):
-    Host(chip).load(n, program, **cfg)
+    Host(chip, deal=False).load(n, program, **cfg)              # the tests set SHARE
+
+
+def two_contexts(chip):
+    """SM 0 issues in slots 0 and 2 with the PAU, line 0 and placer 0; SM 1 in slots 1 and 3
+    with line 1 and placer 1, its channel A and timed output 0 (HOST.md, SHARE)."""
+    chip.reg_write(0, SHARE, 0x0B5)
+    chip.reg_write(1, SHARE, 0x14A)
 
 
 class HostInterface(unittest.TestCase):
@@ -147,6 +154,7 @@ class HostInterface(unittest.TestCase):
         chip.spi(header(OP_IMEM_WR, 1), [0x0128, 0x1234])            # address 40: its low 8 bits
         self.assertEqual(chip.spi(header(OP_IMEM_RD, 1), [39, 0, 0])[2:], [0, 0x1234])
         chip.reg_write(1, WRAP, 2 << 8)
+        chip.reg_write(1, SHARE, 0xF)                                   # SM 1 takes every slot
         chip.spi(header(OP_TX_PUSH, 1), [0x1111, 0x2222, 0x3333, 0x4444, 0x5555])
         chip.reg_write(1, CTRL, 0b10)
         chip.step(40)
@@ -343,16 +351,19 @@ class HostInterface(unittest.TestCase):
         chip.step()
         self.assertEqual((chip.reg_read(0, IRQ), chip.sms[1].peer_irq_flags[7]), (0, False))
 
-    def test_peers_act_in_parallel(self):
+    def test_peers_take_turns(self):
+        """SM 0 issues in clocks 0, 2, SM 1 in 1, 3: a peer's flag written in its slot is seen in
+        the other's next slot."""
         setter = "irq peer 0\nh: jmp h"
         tester = "jmp irq 0, 3\njmp irq 0, 5\nh: jmp h\nset x, 1\nh1: jmp h1\nset x, 2\nh2: jmp h2"
-        for n in (0, 1):
+        for n, x in ((0, 1), (1, 2)):
             chip = Chip(2)
+            two_contexts(chip)
             load(chip, n, assemble(setter))
             load(chip, 1 - n, assemble(tester))
             chip.reg_write(0, CTRL, 0b11)
-            chip.step(4)
-            self.assertEqual(chip.sms[1 - n].x, 2)
+            chip.step(8)
+            self.assertEqual(chip.sms[1 - n].x, x)
 
     def test_host_access_in_one_clock(self):
         chip = Chip(2)
@@ -365,6 +376,7 @@ class HostInterface(unittest.TestCase):
         chip.step()
         self.assertEqual((chip.sms[0].osr, chip.sms[0].stalled), (0xABCD, False))
         load(chip, 1, assemble("set x, 9\nmov isr, x\npush\nh: jmp h"))
+        chip.reg_write(1, SHARE, 0xF)
         chip.reg_write(0, CTRL, 0b10)
         chip.step(4)
         self.assertEqual(chip.host(OP_RX_POP, 1), 0)
@@ -378,14 +390,109 @@ class HostInterface(unittest.TestCase):
         self.assertEqual(chip.reg_read(0, X), 0x1234)
 
 
+class Contexts(unittest.TestCase):
+    """Several SMs on one core: issue slots, owned resources, strict timing, monitors."""
+
+    def test_share_reset_and_slots(self):
+        chip = Chip(2)
+        self.assertEqual([chip.reg_read(n, SHARE) for n in (0, 1)], [0x1FF, 0])
+        prog = assemble("loop:\njmp x--, loop\nh: jmp h")
+        for n in (0, 1):
+            load(chip, n, prog, x=0)
+            chip.reg_write(n, X, 100)
+        two_contexts(chip)
+        chip.reg_write(1, SHARE, 0x148)                     # SM 1: slot 3 only
+        chip.reg_write(0, CTRL, 0b11)
+        chip.step(40)
+        self.assertEqual((100 - chip.sms[0].x, 100 - chip.sms[1].x), (20, 10))
+
+    def test_step_waits_for_a_slot(self):
+        chip = Chip(2)
+        load(chip, 1, assemble("set x, 7\nh: jmp h"))
+        chip.reg_write(1, SHARE, 0x8)                       # slot 3
+        chip.reg_write(0, CTRL, 0b10 << 8)
+        while chip.now >> 8 & 3 != 3:
+            self.assertEqual((chip.sms[1].x, chip.stepping), (0, 0b10))
+            chip.step()
+        chip.step()
+        self.assertEqual((chip.sms[1].x, chip.stepping), (7, 0))
+
+    def test_resources_go_to_their_owner(self):
+        """Without a line a channel gives no events, without a placer a timed write rounds up to
+        the clock, without the PAU SET PAU_CTL is a NOP."""
+        src = """
+            .tick_a 3
+            .timed_out 1
+            .set_pins 1 1
+            .unit 4
+                set pindirs, 1
+                time now + 60
+                set pins, 1 @t
+                set pau_ctl, 1
+                wait event a
+                set x, 1
+            h:  jmp h
+        """
+        for owner in (0, 1):
+            chip = Chip(2)
+            chip.reg_write(1, SHARE, 0xF | (0x1F0 if owner else 0))
+            load(chip, 1, assemble(src))
+            chip.reg_write(0, CTRL, 0b10)
+            edges = []
+            for _ in range(8):
+                chip.pin_in ^= 1 << 3
+                chip.edges_in = [((chip.now - 100) & 0xFFFFFFFF, 3, chip.pin_in >> 3 & 1)]
+                chip.step()
+                edges.extend(e for e in chip.edges_out if e[1] == 1 and e[2] == 1)
+            sm = chip.sms[1]
+            self.assertEqual(sm.x, owner, "an event only on an owned line")
+            self.assertEqual(sm.pau_ctl, owner, "SET PAU_CTL only with the PAU")
+            self.assertEqual(edges[0][0] & 0xFF != 0, bool(owner), "placed only with a placer")
+
+    def test_strict_drops_a_late_write(self):
+        src = ".set_pins 0 1\n{}set pindirs, 1\ntime now + 1\nset pins, 1 @t\nh: jmp h"
+        for strict in (0, 1):
+            chip = Chip(1)
+            load(chip, 0, assemble(src.format(".strict\n" if strict else "")))
+            self.assertEqual(chip.reg_read(0, MISC) >> 2 & 1, strict)
+            chip.reg_write(0, CTRL, 1)
+            chip.step(10)
+            self.assertTrue(chip.sms[0].late)
+            self.assertEqual(chip.bus.out & 1, 1 - strict)
+
+    def test_lead_and_queue_monitors(self):
+        chip = Chip(1)
+        load(chip, 0, assemble("""
+            .set_pins 0 1
+            .unit 4
+                time now + 500
+                set pins, 1 @t      ; lead 8000 - 256 ticks
+                time + 100
+                set pins, 0 @t
+                time now + 60
+                set pins, 1 @t      ; lead 960 - 256 = 704 ticks: 2 clocks
+            h:  jmp h
+        """))
+        self.assertEqual((chip.reg_read(0, LEAD), chip.reg_read(0, QMAX)), (0xFFFF, 0))
+        chip.reg_write(0, CTRL, 1)
+        chip.step(8)
+        self.assertEqual(chip.reg_read(0, LEAD), 2)
+        self.assertEqual(chip.reg_read(0, QMAX) & 7, 3)
+        chip.reg_write(0, CTRL, 1 << 4)                     # RESET restores them
+        self.assertEqual((chip.reg_read(0, LEAD), chip.reg_read(0, QMAX)), (0xFFFF, 0))
+
+
 class MultiSm(unittest.TestCase):
 
     def test_synchronized_start_and_shared_timebase(self):
         chip = Chip(2)
-        load(chip, 0, assemble(".timed_out 0\n.set_pins 0 1\nset pindirs, 1\ntime now + 511\n"
-                               "time + 100\nset pins, 1 @t\nend: jmp end"))
-        load(chip, 1, assemble(".timed_out 1\n.set_pins 1 1\nset pindirs, 1\ntime now + 511\n"
-                               "time + 100\nset pins, 1 @t\nend: jmp end"))
+        two_contexts(chip)
+        load(chip, 0, assemble(".timed_out 0\n.set_pins 0 1\nset pindirs, 1\nset pins, 1 @t\nend: jmp end"))
+        load(chip, 1, assemble(".timed_out 1\n.set_pins 1 1\nset pindirs, 1\nset pins, 1 @t\nend: jmp end"))
+        t = chip.now + 2000
+        for n in (0, 1):                                                # one instant for both
+            chip.reg_write(n, T_LO, t & 0xFFFF)
+            chip.reg_write(n, T_HI, t >> 16)
         chip.reg_write(0, CTRL, 0b11)
         edges = []
         for _ in range(10):
@@ -397,19 +504,27 @@ class MultiSm(unittest.TestCase):
 
     def test_highest_sm_wins_and_pin_mask(self):
         chip = Chip(2)
-        load(chip, 0, assemble("set pins, 1\nend: jmp end"), set_count=1)
-        load(chip, 1, assemble("set pins, 0\nend: jmp end"), set_count=1)
-        chip.reg_write(0, CTRL, 0b11)
-        chip.step()
+        two_contexts(chip)
+        load(chip, 0, assemble("set pins, 1 @t\nend: jmp end"), set_count=1)
+        load(chip, 1, assemble("set pins, 0 @t\nend: jmp end"), set_count=1)
+
+        def run():                                  # both write pin 0 at one instant
+            t = chip.now + 2000
+            for n in (0, 1):
+                chip.reg_write(n, T_LO, t & 0xFFFF)
+                chip.reg_write(n, T_HI, t >> 16)
+            chip.reg_write(0, CTRL, 0b11)
+            chip.step(12)
+        run()
         self.assertEqual(chip.bus.out & 1, 0, "SM 1 wins pin 0")
         chip.reg_write(0, CTRL, 0b110000)
         chip.reg_write(1, PIN_MASK, 0xFE)
-        chip.reg_write(0, CTRL, 0b11)
-        chip.step()
+        run()
         self.assertEqual(chip.bus.out & 1, 1, "PIN_MASK keeps SM 1 off pin 0")
 
     def test_peer_irq(self):
         chip = Chip(2)
+        two_contexts(chip)
         load(chip, 0, assemble("irq peer 2\nend: jmp end"))
         load(chip, 1, assemble("wait 1 irq 2\nirq 0\nend: jmp end"))
         chip.reg_write(0, CTRL, 0b11)
