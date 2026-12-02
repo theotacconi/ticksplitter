@@ -1,0 +1,14 @@
+# python3 board/bridge.py, 2026-12-02T22:10Z, Tang Nano 20K at 27 MHz, bitstream sha256 9208a1f2646cabd4 (v1-safe), main a939d80
+ok    spi_uart  SCK   250 kHz -> UART 0.115 Mbaud: UART 64/64, FIFO 64/64
+ok    spi_uart  SCK   250 kHz -> UART 1.000 Mbaud: UART 64/64, FIFO 64/64
+ok    spi_uart  SCK   250 kHz -> UART 3.000 Mbaud: UART 64/64, FIFO 64/64
+ok    spi_uart  SCK   500 kHz -> UART 0.115 Mbaud: UART 64/64, FIFO 64/64
+ok    spi_uart  SCK   500 kHz -> UART 1.000 Mbaud: UART 64/64, FIFO 64/64
+ok    spi_uart  SCK   500 kHz -> UART 3.000 Mbaud: UART 64/64, FIFO 64/64
+ok    spi_uart  SCK   889 kHz -> UART 0.115 Mbaud: UART 64/64, FIFO 64/64
+ok    spi_uart  SCK   889 kHz -> UART 1.000 Mbaud: UART 64/64, FIFO 64/64
+ok    spi_uart  SCK   889 kHz -> UART 3.000 Mbaud: UART 64/64, FIFO 64/64
+ok    uart_spi  UART 0.115 Mbaud -> SPI 1 MHz: sigrok 64/64, FIFO 64/64
+ok    uart_spi  UART 0.500 Mbaud -> SPI 1 MHz: sigrok 64/64, FIFO 64/64
+ok    uart_spi  UART 1.000 Mbaud -> SPI 1 MHz: sigrok 64/64, FIFO 64/64
+12 / 12 ok

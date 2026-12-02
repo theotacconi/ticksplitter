@@ -1,9 +1,11 @@
 # Captures
 
-Logic analyzer recordings of the Tang Nano 20K build, 8x4 RTL (dae4071), recorded on
-2026-11-07 with `sigrok-cli` and a Saleae Logic clone (`fx2lafw`, 8 channels). Each one is a
-sigrok session file, as PulseView saves it. `test/learn/test_captures.py` checks what the
-learner finds in each one, without a board.
+Logic analyzer recordings made on 2026-11-07 and 08 with `sigrok-cli` and a Saleae Logic clone
+(`fx2lafw`, 8 channels), when the Tang Nano 20K ran Ticksplitter's predecessor, openPIO (8x4 RTL,
+dae4071; its programs counted clocks with CLKDIV). Each one is a sigrok session file, as
+PulseView saves it. They are the learner's inputs: `test/learn/test_captures.py` checks what it
+finds in each one, without a board, and it reads only the line, so which chip drove it does not
+change the result. The logs (`.txt`) are of the Ticksplitter build.
 
 The chip's clock is 27 MHz. The bridge is wired as in [README.md](../README.md), and pio 0 is
 FPGA pin 27, pio 1 pin 28.
@@ -64,3 +66,8 @@ link pulses, and down when they stop (`board/ethernet_link.py`, [board/DEMO.md](
 `usb_enumeration.txt` is not a recording but a log: a PC enumerating the board as a low-speed USB
 device on 2026-11-29 (`board/usb_device.py`, [board/DEMO.md](../DEMO.md), section 5), with what the
 script printed, the kernel's lines and `lsusb -v`.
+
+`bridge.txt` is a log of `board/bridge.py` (2026-12-02): `programs/bridge` on the board, two
+protocols on one SM. SPI to UART, the Pico's SPI controller in and its UART out, at 250 to 889 kHz
+and 115200 baud to 3 Mbaud; UART to SPI, the Pico's UART in and the SPI read by the analyzer with
+sigrok's decoder. Every byte through, 12 trials of 12.
