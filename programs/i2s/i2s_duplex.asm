@@ -1,4 +1,5 @@
 .program i2s_duplex
+.certify 2
 ; I2S master, full duplex on one SM: 16-bit stereo, Philips format, BCLK and LRCLK (low = left)
 ; to a codec, SDOUT to its DAC and SDIN from its ADC. Every bit is one instant on the timeline:
 ; the program places SDOUT and BCLK's falling edge at it, BCLK's rising edge half a period later,

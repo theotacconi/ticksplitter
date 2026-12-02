@@ -1,4 +1,5 @@
 .program usb_rx
+.certify 1
 ; USB low-speed receiver. Pins: D- = in_base = tick_a (0), D+ = in_base + 1 (1).
 ; PAU half-bit H in ticks (default: 1.5 Mbit/s at 50 MHz, H = 4267 ticks, 78 ppm; minimum bit
 ; >= 8 clocks, H >= 1024 ticks). Override pau_half for any rate.

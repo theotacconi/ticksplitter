@@ -1,4 +1,5 @@
 .program eth_rx
+.certify 1
 ; 10BASE-T receiver: RD+ = in_base = tick_a (0) (through a line receiver). Manchester via the
 ; PAU at 10 Mbit/s from 50 MHz (H = 640 ticks = 2.5 clocks = 50 ns, 0 ppm; override pau_half
 ; for other rates, minimum H >= 640 ticks). Finds the SFD (two 1s in a row after the preamble's

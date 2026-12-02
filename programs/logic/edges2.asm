@@ -1,4 +1,5 @@
 .program edges2
+.certify 1
 ; Edges of two pins in one stream, timed input A (tick_a) and B (tick_b): one word an edge, the
 ; interval since the edge before it in 4-tick units in bits 15:2 (312.5 ps at 50 MHz; 16383 for
 ; 16383 units or more: up to 256 clocks), bit 1 the channel (1: B), bit 0 the pin's new level.

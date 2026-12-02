@@ -1,4 +1,5 @@
 .program fourb5b_rx
+.certify 1
 ; Biphase mark (BMC) decoded by the PAU, 4b5b symbols framed in software: the USB Power Delivery
 ; receive path. Pin: in_base = tick_a (0).
 ; PAU half-bit H in ticks (default: 300 kbit/s at 50 MHz, H = 21333 ticks, 15.6 ppm; override

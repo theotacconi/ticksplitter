@@ -1,4 +1,5 @@
 .program uart_duplex
+.certify 1
 ; Full-duplex UART, 8N1, LSB first, on one SM: both directions on the PAU (NRZ), which keeps
 ; exact tick bit timing for each while the program serves whichever is ready.
 ; Pins: TX = out_base = set_base (0, timed output), RX = tick_a (1).

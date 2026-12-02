@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "test" / "shared"))
 sys.path.insert(0, str(HERE.parents[1] / "sim" / "model"))
 sys.path.insert(0, str(HERE))
-from bench import Bench                                      # noqa: E402
+from bench import Bench, EdgeScript                          # noqa: E402
 from chip import IRQ                                         # noqa: E402
 import devices                                               # noqa: E402
 from devices import J, K, SE0, SE1, UsbHost, UsbRx, UsbTx, crc16_usb, usb_states  # noqa: E402
@@ -203,18 +203,29 @@ class UsbRxTest(unittest.TestCase):
                                   for x in [0x80, pid] + p + [crc16_usb(p) & 0xFF, crc16_usb(p) >> 8]])
 
     def test_loopback(self):
-        """The transmitter program into the receiver program, on two SMs, at 1.5 Mbit/s."""
-        bench = Bench()
-        bench.load(0, (HERE / "usb_tx.asm").read_text())
-        bench.load(1, (HERE / "usb_rx.asm").read_text())
+        """The transmitter program's wire waveform into the receiver program, at 1.5 Mbit/s."""
+        tx_bench = Bench()
+        tx_bench.load(0, (HERE / "usb_tx.asm").read_text())
         p = [0xFF] * 6 + [0x00, 0x42]
-        bench.send(0, [0x80 | DATA0 << 8, len(p)] + p)
-        bench.start(0b11)
-        bench.run(6000, until=lambda: any(bench.chip.sms[1].irq_flags))
-        self.assertFalse(bench.chip.sms[0].late)
-        self.assertFalse(bench.chip.sms[1].overrun)
-        self.assertTrue(bench.chip.sms[1].irq_flags[0])
-        self.assertEqual([w >> 8 for w in bench.received[1]][2:-2], p)
+        tx_bench.send(0, [0x80 | DATA0 << 8, len(p)] + p)
+        tx_bench.start(1)
+        tx_bench.run(6000, until=lambda: tx_bench.chip.sms[0].irq_flags[0])
+        self.assertFalse(tx_bench.chip.sms[0].late)
+
+        events = {}
+        for pin in (DM, DP):
+            for t, lv in tx_bench.ticks(pin):
+                events.setdefault(t, {})[pin] = lv
+        t_idle = min(events)
+        steps = [(0, {DM: 1, DP: 0})] + [(t, d) for t, d in sorted(events.items()) if t > t_idle]
+        rx_bench = Bench()
+        rx_bench.load(0, (HERE / "usb_rx.asm").read_text())
+        rx_bench.add(EdgeScript(steps))
+        rx_bench.start(1)
+        rx_bench.run(tx_bench.t + 200, until=lambda: any(rx_bench.chip.sms[0].irq_flags))
+        self.assertFalse(rx_bench.chip.sms[0].overrun)
+        self.assertTrue(rx_bench.chip.sms[0].irq_flags[0])
+        self.assertEqual([w >> 8 for w in rx_bench.received[0]][2:-2], p)
 
 
 

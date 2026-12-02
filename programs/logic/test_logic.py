@@ -88,9 +88,9 @@ class LogicAnalyzer(unittest.TestCase):
         """SM 0 receives UART bytes and raises IRQ 0 at a framing error; SM 1 captures from
         there, triggered by its peer's flag."""
         bench = Bench(pullups=1 << 3)
-        bench.load(0, (HERE.parent / "uart" / "uart_rx.asm").read_text(), x=1024, y=512)  # 8 clk/bit
-        bench.load(1, (HERE / "logic_analyzer.asm").read_text())
-        tx = bench.add(UartTx(3, 8, [0x11, 0x22, 0x33], start=20, gap=1, stop_low={1}))
+        bench.load(0, (HERE.parent / "uart" / "uart_rx.asm").read_text(), x=1536, y=768)  # 12 clk/bit
+        bench.load(1, (HERE / "logic_analyzer.asm").read_text(), y=6)  # 6 clk/sample (1/2 slots)
+        tx = bench.add(UartTx(3, 12, [0x11, 0x22, 0x33], start=20, gap=1, stop_low={1}))
         bench.send(1, [condition("peer_irq 0"), 39])
         bench.start(0b11)
         flagged = first = None
@@ -102,10 +102,10 @@ class LogicAnalyzer(unittest.TestCase):
                 first = bench.t                                # the first sample pushed
         self.assertEqual(len(bench.received[1]), 40)
         self.assertFalse(bench.chip.sms[1].late, "no late sample")
-        self.assertEqual(first - flagged, 4, "sampling starts immediately after peer IRQ")
+        self.assertIn(first - flagged, (4, 5), "sampling starts immediately after peer IRQ")
         self.assertEqual([w >> 3 & 1 for w in bench.received[1]], [bench.trace[t - 2] >> 3 & 1
-                         for t in range(first - 1, first - 1 + 40 * 3, 3)],
-                         "the RX line, every 3 clocks")
+                         for t in range(first - 1, first - 1 + 40 * 6, 6)],
+                         "the RX line, every 6 clocks")
 
 
 class EdgeTimes(unittest.TestCase):

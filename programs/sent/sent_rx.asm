@@ -1,4 +1,5 @@
 .program sent_rx
+.certify 1
 ; SENT (SAE J2716) receiver, fast channel: sensor frames on in_base = tick_a (pin 0).
 ; Every pulse starts with a falling edge; its falling-to-falling length in SENT ticks is 56 for
 ; sync, 12 + value (12..27) for status, data and CRC nibbles. Channel A timestamps every falling

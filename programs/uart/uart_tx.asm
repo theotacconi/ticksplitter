@@ -1,4 +1,5 @@
 .program uart_tx
+.certify 1
 ; UART transmitter, 8N1, LSB first. Pin: set_base = out_base (TX, timed output).
 ; X = bit duration in 2^U ticks (default: 115200 baud at 50 MHz, U = 1, X = 55556, 8 ppm).
 ; Override unit (>= 1) and x for any rate (minimum bit >= 5 clocks).
@@ -14,7 +15,13 @@
     set pindirs, 1
 .wrap_target
     pull block
-    time at least now + 768ticks    ; after idle: 3 clocks ahead; back-to-back: keep T
+    set y, 24                       ; 24 << 5 = 768 units = 1536 ticks (6 clocks at U = 1)
+    add y, y
+    add y, y
+    add y, y
+    add y, y
+    add y, y
+    time at least now + y           ; after idle: 6 clocks ahead; back-to-back: keep T
     set pins, 0 @t                  ; start bit (>= 2 clocks ahead -> on time)
     set y, 7
 bit:

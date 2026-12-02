@@ -1,4 +1,5 @@
 .program hdlc_rx
+.certify 1
 ; HDLC frame receiver on an NRZI line (pairs with hdlc_tx). Pin: in_base = tick_a (0).
 ; PAU half-bit H in ticks (default: 1 Mbit/s at 50 MHz, H = 6400 ticks, 0 ppm; override
 ; pau_half for any rate, minimum bit >= 8 clocks, H >= 1024 ticks).

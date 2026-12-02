@@ -1,4 +1,5 @@
 .program i2s_in
+.certify 1
 ; I2S input from a codec's ADC, sharing the chip timebase with i2s_out on the peer SM (started by
 ; the same CTRL write, same .unit and Y = BCLK half-period H).
 ; Pins: SDIN = 3 (in_base). ISR shifts left.
@@ -14,13 +15,15 @@
     nop                     ; the exact same T_0 on the same clock
     nop
     time now + y            ; T = T_0
+    time + 256ticks         ; +1 clock so wait until t; in pins samples >= s(T) + 512
     time + y                ; T_0 + H
     time + y                ; T_0 + 2H
     time + y                ; T_0 + 3H
     time + y                ; T_0 + 4H
     time + y                ; T_0 + 5H (first left MSB rising edge)
 .wrap_target
-    in pins, 1 @t           ; sample SDIN at BCLK rising edge
+    wait until t
+    in pins, 1              ; sample SDIN after BCLK rising edge
     push iffull noblock     ; every 16 bits, never stalls
     time + y
     time + y                ; next BCLK rising edge (+ 2H)

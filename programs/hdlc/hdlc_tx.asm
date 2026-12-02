@@ -1,4 +1,5 @@
 .program hdlc_tx
+.certify 1
 ; HDLC frame transmitter on an NRZI line (a 0 is a transition), as AX.25 packet radio.
 ; Pin: out_base = set_base = 0 (timed output).
 ; Y = half-bit duration H in 2^U ticks (U = 2; default: 1 Mbit/s at 50 MHz, Y = 1600, H = 6400

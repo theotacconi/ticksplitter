@@ -1,4 +1,5 @@
 .program skew
+.certify 1
 ; The skew between two timed inputs: for each edge on channel A, the next edge on channel B.
 ; Pushes one word per edge: bit 15 the level B went to, bits 14:0 (E_B - E_A + 255) in ticks,
 ; so B may lead A by up to 255 ticks. U = 0: a tick is 1/256 of a clock (145 ps at 27 MHz,

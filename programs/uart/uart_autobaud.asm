@@ -1,4 +1,5 @@
 .program uart_autobaud
+.certify 1
 ; UART receiver, 8N1, that learns the baud rate from the first character, 0x55 ('U', as LIN's
 ; sync byte): from its start bit's falling edge to its fifth falling edge are 8 bit times,
 ; measured on timed input channel A in 16-tick units (U = 4); their sixteenth, rounded, is set

@@ -1,4 +1,5 @@
 .program sd_command
+.certify 1
 ; SD card commands in SPI mode through the PAU: NRZ on MOSI, bit clock on SCK (PAU pin2), CRC-7
 ; (0x09) appended by the PAU, then the end bit 1, CS_N framing each command.
 ; Pins: MOSI = 0 (out_base), SCK = 1 (out_base + 1), CS_N = 2 (set_base + 2).

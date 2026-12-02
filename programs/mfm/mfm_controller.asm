@@ -1,4 +1,5 @@
 .program mfm_controller
+.certify 1
 ; Floppy-style disk controller in MFM (Miller code), MSB first.
 ; Pins: WR = out_base = set_base (0, timed output), RD = in_base = tick_a (1).
 ; Rate: PAU half-cell H = pau_half ticks (default: 500 kbit/s HD floppy at 50 MHz, H = 1 us =

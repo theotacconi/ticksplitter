@@ -40,19 +40,23 @@ first:
     jmp first
 got_start:
     time event + y          ; the middle of the start bit
+    time + 256ticks         ; +1 clock so wait until t; in pins samples >= s(T) + 512
     mov isr, null
     set x, 7                ; 8 data bits
 bit:
     time + y
     time + y                ; the middle of the next data bit
-    in pins, 1 @t
+    wait until t
+    in pins, 1
     flush a                 ; data edges: we only sample
     jmp x--, bit
     pau crc_feed 8
     push                    ; the byte, bits 15:8
     time + y
     time + y                ; the middle of the first stop bit
-    in pins, 1 @t
+    wait until t
+    in pins, 1
+    time - 256ticks
     mov x, isr
     mov isr, null
     jmp x--, next           ; stop bit high: good
@@ -96,7 +100,7 @@ gap:
     mov x, isr
 byte:
     pull block
-    time at least now + 768ticks
+    time at least now + 1536ticks
     set pins, 2 @t          ; start bit (DI = 0, DE = 1)
 tx_bit:
     time + y

@@ -1,4 +1,5 @@
 .program spi_target
+.certify 1
 ; SPI target (peripheral), mode 0, MSB first, words of 1 to 16 bits (push_thresh, 8 here).
 ; Pins: SCK = 0, MOSI = 1 (in_base), CS_N = 2, MISO = 3 (out_base, set_base), driven only while
 ;   CS_N is low.

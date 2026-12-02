@@ -1,4 +1,5 @@
 .program onewire
+.certify 1
 ; 1-Wire master, standard speed. DQ = set_base = in_base (pin 4, timed output 0), in the chip
 ; open-drain mask with a pull-up; PIN_MASK: DQ. ISR shifts right (LSB first), push_thresh 8.
 ; Rate: .unit 4 (16 ticks = 1.25 ns at 50 MHz), Y = base time unit (6 us; 4800 units at 50 MHz,

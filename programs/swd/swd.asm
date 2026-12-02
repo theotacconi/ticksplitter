@@ -29,8 +29,8 @@ top:
     pull block
     mov y, osr              ; save request (bit 2 = RnW)
     jmp !y 0, raw           ; no start bit: a raw sequence
-    time at least now + 80ns ; >= 4 clocks ahead after idle; back-to-back keeps exact T
     set x, 7
+    time at least now + 120ns ; >= 6 clocks ahead after idle; back-to-back keeps exact T
 req:
     out pins, 1 @t          ; SWDIO bit at falling edge
     time + 312.5ns          ; rising edge
@@ -156,7 +156,7 @@ raw:                        ; N - 1 in bits 15:8, then N words of SWDIO bits, LS
 rword:
     pull block
     set y, 15
-    time at least now + 80ns
+    time at least now + 120ns
 rbit:
     out pins, 1 @t
     time + 312.5ns

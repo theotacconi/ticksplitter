@@ -1,4 +1,5 @@
 .program ws2812
+.certify 1
 ; WS2812B LED chain (NeoPixel): 800 kHz (1250 ns/bit). Pin: set_base = out_base (DIN, timed out).
 ; X = T0H (400 ns), Y = T1L (450 ns), in 2^U ticks (default: U = 2, 312.5 ps at 50 MHz).
 ; A 0 is high X (400 ns) then low X + Y (850 ns); a 1 is high 2X (800 ns) then low Y (450 ns),
@@ -17,7 +18,7 @@
     set pindirs, 1
 .wrap_target
     pull ifempty block              ; wait low when FIFO empty (50 us latches)
-    time at least now + 768ticks    ; after idle/latch: 3 clocks ahead; back-to-back: keep T
+    time at least now + 1536ticks   ; after idle/latch: 6 clocks ahead; back-to-back: keep T
     set pins, 1 @t                  ; rising edge at T
     time + x                        ; T + 400 ns
     out pins, 1 @t                  ; 0 falls here (T0H = X); 1 stays high

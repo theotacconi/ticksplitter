@@ -74,7 +74,7 @@ send:
     mov isr, osr
     pau crc_reset
     pau crc_feed, 16        ; the byte's parity
-    time now + 16           ; 4 clocks ahead (on time)
+    time now + 24           ; 6 clocks ahead (on time)
     set pins, 1 @t          ; inhibit: CLK low, DATA released
     time + y                ; +inhibit duration (>= 100 us)
     set pins, 0 @t          ; DATA low (start bit)

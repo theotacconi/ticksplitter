@@ -255,7 +255,7 @@ class EthernetTx(unittest.TestCase):
         (r1, _), (f1, _), (r2, _), (f2, _) = pulses
         self.assertEqual((f1 - r1, f2 - r2), (1280, 1280), "100 ns, exact to the tick")
         self.assertGreaterEqual(r2 - f1, period)
-        self.assertLess(r2 - f1, period + 8 * 256)          # the wake-up, then 3 clocks ahead
+        self.assertLess(r2 - f1, period + 16 * 256)         # the wake-up, then 6 clocks ahead
         self.assertTrue(8e-3 <= (r2 - r1) / 256 / 50e6 <= 24e-3, "16 +- 8 ms")
         f = frames(seeded(12), (64,))[0]
         start = bench.t
@@ -378,24 +378,27 @@ class EthernetRx(unittest.TestCase):
                              seed=rnd.randrange(1 << 30))
 
     def test_own_transmitter(self):
-        """eth_tx on SM 1 at 50 MHz (10 Mbit/s, H = 640) drives pin 0, eth_rx on SM 0 receives it."""
+        """eth_tx at 50 MHz (10 Mbit/s, H = 640) drives pin 0, eth_rx receives its wire waveform."""
         fs = frames(seeded(11), (64, 300))
-        bench = Bench()
-        bench.load(0, (HERE / "eth_rx.asm").read_text())
-        bench.load(1, (HERE / "eth_tx.asm").read_text())
-        bench.write(1, IRQ_MASK, 1 << 1)
-        bench.start(3)
+        tx_bench = Bench()
+        tx_bench.load(0, (HERE / "eth_tx.asm").read_text())
+        tx_bench.write(0, IRQ_MASK, 1 << 1)
+        tx_bench.start(1)
         for f in fs:
-            bench.send(1, frame_words(f))
-            bench.run(200 * len(f), until=lambda: not bench.to_send[1])
-            bench.write(1, IRQ, 1 << 8)
-            bench.run((len(f) + 20) * 8 * 10, until=lambda: bench.chip.host_irq)
-            bench.write(1, IRQ, 1 << 1)
-        bench.run(500)
-        self.assertEqual(bench.errors(), [])
-        self.assertFalse(bench.chip.sms[1].late)
-        self.assertFalse(bench.chip.sms[0].overrun)
-        got = rx_frames(bench.received[0])
+            send(tx_bench, f, bit_clocks=5)
+        tx_bench.run(500)
+        self.assertEqual(tx_bench.errors(), [])
+        self.assertFalse(tx_bench.chip.sms[0].late)
+
+        steps = [(0, {RDP: 0}), *[(t, {RDP: lv}) for t, lv in tx_bench.ticks(TDP)]]
+        rx_bench = Bench()
+        rx_bench.load(0, (HERE / "eth_rx.asm").read_text())
+        rx_bench.add(EdgeScript(steps))
+        rx_bench.start(1)
+        rx_bench.run(tx_bench.t + 500, until=lambda: len(rx_frames(rx_bench.received[0])) == len(fs))
+        self.assertEqual(rx_bench.errors(), [])
+        self.assertFalse(rx_bench.chip.sms[0].overrun)
+        got = rx_frames(rx_bench.received[0])
         self.assertEqual([bytes(bits_to_bytes(b))[:len(f)] for (b, _), f in zip(got, fs)], fs)
         self.assertEqual([v for _, v in got], [1] * len(fs))
 

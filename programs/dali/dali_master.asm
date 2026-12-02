@@ -1,4 +1,5 @@
 .program dali_master
+.certify 1
 ; DALI (IEC 62386-101) bus master through an inverting transceiver: pin out_base high pulls the
 ; bus low, pin in_base reads the bus inverted; INV makes the PAU work with bus levels.
 ; Manchester (1 = bus rising mid-bit), half-bit Te = Y << U ticks (default: 1200 baud at 50 MHz,

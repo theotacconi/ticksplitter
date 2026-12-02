@@ -1,4 +1,5 @@
 .program iso7816_clk
+.certify 2
 ; ISO/IEC 7816-3 card clock (CLK) on pin set_base (1, timed output): square wave with half-period
 ; X << U ticks (default: 5 MHz from 50 MHz, U = 4 = 1.25 ns/unit, X = 100 ns = 5 clocks, 0 ppm).
 ; Started with iso7816_reader.asm in one CTRL write; every edge is placed on the tick grid with
@@ -11,7 +12,7 @@
 .pin_mask 1
 
     set pindirs, 1
-    time now + 60ns             ; 3 clocks ahead
+    time now + 120ns            ; 6 clocks ahead
 .wrap_target
     set pins, 1 @t
     time + x

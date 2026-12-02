@@ -22,7 +22,10 @@
     set pins, 0             ; TCK idle low
 word:
     pull block              ; 8 cycles in OSR
-    time at least now + 60ns ; >= 3 clocks ahead after idle; back-to-back keeps exact T
+    jmp !status passed, bt_back
+    time now + 200ns        ; after idle: 10 clocks ahead
+bt_back:
+    time at least now + 60ns ; back-to-back: keep exact T (>= 3 clocks ahead)
     out pins, 2 @t          ; cycle 0 TDI/TMS while TCK is low
     set y, 7
 cycle:

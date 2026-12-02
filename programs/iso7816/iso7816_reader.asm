@@ -44,18 +44,22 @@ start_edge:
     jmp event_level, start_edge ; take a start bit only as a falling edge
     pau crc_reset
     time event + y              ; E + 0.5 ETU (middle of start bit)
+    time + 256ticks             ; +1 clock so wait until t; in pins samples >= s(T) + 512
     set x, 7
 rbit:
     time + y
     time + y                    ; E + 1.5 .. 8.5 ETU
-    in pins, 1 @t
+    wait until t
+    in pins, 1
     flush a                     ; drop data edges so ev_a never overruns
     jmp x--, rbit
     time + y
     time + y                    ; E + 9.5 ETU (parity bit)
-    in pins, 1 @t
+    wait until t
+    in pins, 1
     flush a
     pau crc_feed, 9             ; even parity: 0
+    time - 256ticks
     time + y
     time + y                    ; E + 10.5 ETU
     jmp pau crc_ok, good
@@ -85,7 +89,7 @@ send:
 again:
     pau crc_reset
     pau crc_feed, 16            ; parity of the byte (16 clocks)
-    time at least now + 60ns    ; after idle: 3 clocks ahead; back-to-back: keep T = 12.0 ETU
+    time at least now + 120ns   ; after idle: 6 clocks ahead; back-to-back: keep T = 12.0 ETU
     set pins, 4 @t              ; start bit
     set x, 7
 tbit:

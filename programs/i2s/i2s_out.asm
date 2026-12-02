@@ -1,4 +1,5 @@
 .program i2s_out
+.certify 1
 ; I2S master, 16-bit stereo, Philips format: BCLK, LRCLK (low = left) and SDOUT to a codec's DAC;
 ; i2s_in on a second SM reads the ADC on the shared timebase; i2s_duplex.asm does both on one.
 ; Pins: SDOUT = 0 (out_base), BCLK = 1 (set_base), LRCLK = 2 (set_base + 1). PIN_MASK: 0, 1, 2.

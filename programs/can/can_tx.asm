@@ -1,4 +1,5 @@
 .program can_tx
+.certify 1
 ; CAN 2.0A frame transmitter. TX = out_base = set_base (0, timed output),
 ; RX = in_base = tick_a (1).
 ; Y = half-bit duration H in 2^U ticks (default: 1 Mbit/s at 50 MHz, U = 2, Y = 1600, 0 ppm).
@@ -45,7 +46,10 @@ next:
     time now + y            ; middle of the ACK slot on RX (TX + 1 clock transceiver delay)
     jmp pau bit_err, lost
     mov isr, null
-    in pins, 1 @t           ; sample RX at mid-ACK
+    time + 256ticks         ; +1 clock so wait until t; in pins samples >= s(T) + 512
+    wait until t
+    in pins, 1              ; sample RX at mid-ACK
+    time - 256ticks
     jmp pau bit_err, lost
     mov x, isr
     jmp !x, acked           ; dominant (0): acknowledged

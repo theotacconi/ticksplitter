@@ -1,4 +1,5 @@
 .program spi_pau_target
+.certify 1
 ; SPI target (peripheral) through the PAU on SCK, its external bit clock: mode 0 (CPOL and CPHA
 ; in PAU_MODE give the others), MSB first, 8-bit words. The PAU samples MOSI on channel A at
 ; channel B's sampling edges and shifts MISO; the program only moves bytes.

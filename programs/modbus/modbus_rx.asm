@@ -1,4 +1,5 @@
 .program modbus_rx
+.certify 1
 ; Modbus RTU receiver: 11-bit characters (start, 8 data bits LSB first, 2 stop bits: RTU without
 ; parity), a frame ends after 2.86 characters of silence, CRC-16/MODBUS checked on the chip. The
 ; next frame may start 3.5 characters after the last (the least Modbus allows), from a
@@ -26,19 +27,23 @@ first:
     jmp first
 got_start:
     time event + y          ; E + 0.5 bit (middle of start bit)
+    time + 256ticks         ; +1 clock so wait until t; in pins samples >= s(T) + 512
     mov isr, null
     set x, 7                ; 8 data bits
 bit:
     time + y
     time + y                ; middle of next data bit (E + 1.5 .. E + 8.5)
-    in pins, 1 @t           ; sample bit centre
+    wait until t
+    in pins, 1              ; sample bit centre
     flush a                 ; drop data edge so ev_a never overruns
     jmp x--, bit
     pau crc_feed 8          ; feed the 8 bits (LSB first) into CRC16
     push                    ; push byte in bits 15:8 (clears ISR)
     time + y
     time + y                ; middle of first stop bit (E + 9.5)
-    in pins, 1 @t           ; sample stop bit -> ISR[15]
+    wait until t
+    in pins, 1              ; sample stop bit -> ISR[15]
+    time - 256ticks
     mov x, isr
     mov isr, null
     jmp x--, next           ; non-zero (stop bit 1): good

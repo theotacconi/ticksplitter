@@ -1,4 +1,5 @@
 .program echo
+.certify 1
 ; A device's answer time: drives pin set_base high, then low, and times each edge's answer on
 ; channel A from the edge itself, read back on channel B (the pin's own pad: the chip's output
 ; delay is not counted). Pushes one word per edge, rising first: E_A - E_B in ticks (up to 256

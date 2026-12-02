@@ -1,4 +1,5 @@
 .program uart_rx
+.certify 1
 ; UART receiver, 8N1, LSB first, with framing check. Pin: in_base = tick_a (RX).
 ; X = bit duration, Y = half-bit duration, in 2^U ticks (default: 115200 baud at 50 MHz,
 ; U = 1, X = 55556, Y = 27778). Override unit / x / y for any rate (minimum bit >= 8 clocks).
@@ -25,17 +26,16 @@ start:
     wait event a         ; wait indefinitely for an edge (no 167 ms wrap)
     jmp event_level, start          ; ignore rising edges
     time event + y                  ; middle of start bit (E + 0.5 bit)
-    time + 256ticks                 ; +1 clock so jmp reads gpio_in of E + 0.5 bit
+    time + 256ticks                 ; +1 clock so jmp/in read gpio_in of >= E + 0.5 bit
     wait until t
     jmp in_base 0, false_start      ; high again: a glitch, not a start bit
-    time - 256ticks
 bit:
     time + x                        ; middle of next data bit
-    in pins, 1 @t                   ; sample bit centre
+    wait until t
+    in pins, 1                      ; sample bit centre
     flush a                         ; drop data edge so channel A never overruns
     jmp !isr_full, bit              ; loop until 8 bits shifted (ISR[15:8])
     time + x                        ; middle of stop bit (E + 9.5 bit)
-    time + 256ticks                 ; +1 clock so jmp reads gpio_in of E + 9.5 bit
     wait until t
     jmp in_base 0, good             ; stop bit high?
     mov isr, null                   ; framing error: drop byte

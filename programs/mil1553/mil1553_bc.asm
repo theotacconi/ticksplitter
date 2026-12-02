@@ -32,7 +32,7 @@ msg:
     pull block
     mov y, osr                  ; words to send - 1
     pull block                  ; command word
-    time now + 80ns             ; 4 clocks ahead (T aligned to clock grid)
+    time now + 120ns            ; 6 clocks ahead (T aligned to clock grid)
     set pins, 1 @t              ; command sync: high 1.5 bits
     pau crc_reset
     time + 1500ns

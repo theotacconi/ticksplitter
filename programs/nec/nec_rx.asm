@@ -1,4 +1,5 @@
 .program nec_rx
+.certify 1
 ; NEC infrared remote receiver, on the output of an IR receiver module (active low, idle high).
 ; IR = in_base = tick_a (pin 0). ISR shifts right, push_thresh 16 (autopush).
 ; Rate: .unit 7 (128 ticks = 10 ns at 50 MHz, 0.5 us at 1 MHz), Y = NEC base unit 562.5 us

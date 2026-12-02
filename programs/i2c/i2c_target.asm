@@ -1,4 +1,5 @@
 .program i2c_target
+.certify 1
 ; I2C target (peripheral) at a 7-bit address. SCL = pin 2 (in_base, set_base bit 0), SDA = pin 3
 ; (out_base, set_base bit 1; set_count 2). Both pins in the chip open-drain mask with pull-ups;
 ; their output latches stay 0, so a direction of 1 pulls a line low and 0 releases it.

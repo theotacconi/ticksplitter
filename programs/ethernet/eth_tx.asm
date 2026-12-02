@@ -1,4 +1,5 @@
 .program eth_tx
+.certify 2
 ; 10BASE-T transmitter: TD+ = out_base = set_base (0), TD- = TD+ + 1 (1), both timed outputs
 ; (set_count 2). Manchester via the PAU at 10 Mbit/s from 50 MHz (H = 640 ticks = 2.5 clocks =
 ; 50 ns, 0 ppm; override pau_half for other clock rates, e.g. 512 at 40 MHz, 768 at 60 MHz).
@@ -33,7 +34,7 @@ quiet:
     wait 1 irq 0 until t    ; the host has loaded a frame, or 655 us of quiet
     jmp !timeout, frame
     jmp x--, quiet
-    time at least now + 768ticks
+    time at least now + 1536ticks
     set pins, 1 @t          ; NLP: TD+ high, TD- low
     time + 100ns
     set pins, 0 @t          ; idle

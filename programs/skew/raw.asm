@@ -1,4 +1,5 @@
 .program raw
+.certify 1
 ; skew.asm for raw mode (TICK_CFG[0] = 1, ISA.md, Timed inputs): for each edge on channel A,
 ; the next edge on channel B, as the codes the chip would convert, {bank, k}. The host converts
 ; them, with whatever reference line it likes (host.py, raw_offset): the chip's correction,

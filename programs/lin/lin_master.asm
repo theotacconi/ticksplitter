@@ -29,7 +29,7 @@
 start:
     pull block
     mov isr, osr            ; save header
-    time at least now + 1024ticks   ; 4 clocks ahead after idle, else keep T
+    time at least now + 1536ticks   ; 6 clocks ahead after idle, else keep T
     set pins, 0 @t          ; break: 14 bits dominant (28 half-bits; LIN requires >= 13)
     set x, 27
 brk:
@@ -91,8 +91,10 @@ rwait:
     time event + y          ; E + 0.5 bit: a start bit if no edge comes before
     mov osr, null           ; the OSR counts the 8 bits
     wait event a until t
-    jmp timeout, rbit
+    jmp timeout, rbit_go
     jmp rquiet              ; a glitch: wait again, from it
+rtmo_pad:
+    jmp rbit_go             ; unreachable; keeps rbit_go label outside rtick
 rtick:
     jmp y--, rtmo
     mov y, osr
@@ -100,14 +102,18 @@ rtick:
     mov isr, x
     push block
     jmp start
+rbit_go:
+    time + 256ticks         ; +1 clock so wait until t; in pins samples >= s(T) + 512
 rbit:
     time + y
     time + y                ; middle of next data bit
-    in pins, 1 @t           ; sample bit centre
+    wait until t
+    in pins, 1              ; sample bit centre
     flush a                 ; drop data edge so ev_a never overruns
     out null, 1
     jmp !osre, rbit         ; 8 bits -> ISR[15:8]
     push block
+    time - 256ticks
     time + y
     time + y                ; E + 9.5 bit (middle of stop bit)
 rnext:
@@ -126,7 +132,7 @@ pub:
     jmp pnext
 pbyte:
     pull block
-    time at least now + 768ticks
+    time at least now + 1536ticks
     set pins, 0 @t          ; start bit
 pbit:
     wait until t            ; one bit ahead of the line, as sbit

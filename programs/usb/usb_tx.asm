@@ -1,4 +1,5 @@
 .program usb_tx
+.certify 1
 ; USB low-speed data packet transmitter. Pins: D- = out_base = set_base (0), D+ = D- + 1 (1),
 ; both timed outputs (set_count 2).
 ; X = half-bit duration H in ticks (U = 0; default: 1.5 Mbit/s at 50 MHz, X = 4267, 78 ppm;

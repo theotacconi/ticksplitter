@@ -1,4 +1,5 @@
 .program record
+.certify 1
 ; Recording of all 16 pins: first the initial pin levels, then at every change the elapsed time
 ; since the previous change in 2^U ticks (default: U = 8 = 1 clock, up to 65535 clocks; override
 ; unit for longer gaps) and the new pin levels.

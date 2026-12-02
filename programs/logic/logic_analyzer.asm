@@ -1,4 +1,5 @@
 .program logic_analyzer
+.certify 1
 ; Logic analyzer with a trigger the host picks at run time: any condition of ISA.md (a pin, an
 ; in_base pin, an IRQ flag, a bit of X or Y, an SM or PAU status; inverted with bit 7), taken
 ; when it becomes true; then n samples of the 16 pins, one every Y units (default: U = 8 = 1

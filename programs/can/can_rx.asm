@@ -1,4 +1,5 @@
 .program can_rx
+.certify 1
 ; CAN 2.0A frame receiver. RX = in_base = tick_a (1), TX = set_base (0, timed output, to ACK).
 ; Y = half-bit duration H in 4-tick units (U = 2; default: 1 Mbit/s at 50 MHz, Y = 1600, 0 ppm;
 ; minimum bit >= 18 clocks, H >= 2304 ticks).

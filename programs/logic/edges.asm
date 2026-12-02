@@ -1,4 +1,5 @@
 .program edges
+.certify 1
 ; Edge intervals of pin tick_a (channel A): first the initial pin levels (bit 0 = pin 0), then
 ; the interval (E - T) >> U (16 bits) between each pair of consecutive edges, starting from the
 ; first edge. Default U = 0 (1 tick = 78.125 ps at 50 MHz, intervals up to 256 clocks); override
