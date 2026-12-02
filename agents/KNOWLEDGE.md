@@ -299,9 +299,15 @@ fact names where it was measured; the commits are in this repository's history.
   becomes constant 0 is proved). Placement and routing keep instance names, so the routed netlist
   against the synthesis netlist is proved whole; the router renames nets and swaps the pins of
   symmetric cells, so never pair by net name. The RTL against the synthesis netlist pairs flops
-  by register name (yosys keeps it on the Q net, through `assign` aliases); 323 of 11138 ports
-  stay undecided, all time arithmetic (event times `ea_t`/`eb_t`/`pev_t`, the out lines' `sel`):
-  ABC's `iprove`, `&cec` and `dprove` did not close `sel[0]` in 30 minutes. Traps that made
+  by register name (yosys keeps it on the Q net, through `assign` aliases); the sweep leaves 323
+  of 11138 ports undecided, all time arithmetic. Given alone to ABC's SAT solver (each port's
+  cone, `dsat -C 0`, `LEC_PORT_SECONDS`), 247 close in 2 minutes and 49 more within an hour:
+  11111 of 11138 proved, 0 refuted, 27 undecided after an hour each (2026-12-02, gds
+  46502057922): the low bits of the event times `ea_t`/`eb_t` (codes times the reference's
+  scale) and the placers' fine select `sel[3:0]` (fraction times gain), cones of 206 and 410
+  inputs. The sweep's 2000-conflict limit was the obstacle, not the miter. `iprove`, `&cec`
+  and `dprove` on the whole miter had not closed `sel[0]` in 30 minutes. Next idea for the 27:
+  cut both sides at the products' operands (registered on both) and prove the products apart. Traps that made
   earlier miters vacuous (proved with a constant 0): `-ignore_gold_x`, `expose -input` on
   undriven cut wires, `$anyseq` cuts, a mutant xor that was `x ^ 1'h0`. Run a mutant first.
 - **Capture-recapture, round 1** (2026-12-01, commit 2dd04e8, `docs/capture/`): a fresh Claude
