@@ -180,7 +180,7 @@ async def test_id_and_registers(dut):
     want_lo = [sm_register(model.sms[0], a, 0xFF) for a in range(1, 32)]
     assert got_lo == want_lo, f"SM 0 0x01..0x1F after reset: {[hex(v) for v in got_lo]}"
     got_hi = await board.read(0, 0x30, 16)                      # registers 0x30..0x3F
-    want_hi = [model.reg_read(0, a) for a in range(0x30, 0x40)]   # SHARE is the chip's
+    want_hi = [sm_register(model.sms[0], a, 0xFF) for a in range(0x30, 0x40)]
     assert got_hi == want_hi, f"SM 0 0x30..0x3F after reset: {[hex(v) for v in got_hi]}"
     prog = list(assemble("set x, 5\nset y, 3\nmov isr, x\nloop:\njmp loop"))     # words of every kind
     assert len(set(prog)) == 4 and 0 not in prog

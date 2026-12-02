@@ -5,9 +5,9 @@ Random configurations (written through the host registers, as HOST.md) and 256 r
 instruction words from a random PC, biased to the time unit: short durations, the timed-write
 queue, `@t` and `@t+`, events and waits on them. Between clocks: random input pins, timed-input
 events on both channels (handed to the RTL the clock before they are due, as the chip does), TX
-FIFO words, RX FIFO reads, host IRQ writes (one SM on the core: no peer; chip_lockstep.py has
-peers). Each clock compares the FIFO handshakes, the latch writes, the timed outputs' edges and
-delays and the state; every few clocks every host register.
+FIFO words, RX FIFO reads, the peer's IRQ flags, host IRQ writes. Each clock compares the FIFO
+handshakes, the latch writes, the timed outputs' edges and delays, the peer flag writes and the
+state; every few clocks every host register.
 
     python3 test/lockstep/sm_fuzz.py [--seed N] [--programs N] [--cycles N] [--pau]
 
@@ -202,7 +202,6 @@ def random_sm(rng: random.Random, pau: bool, size: int = IMEM_WORDS,
         sm.wrap_bottom = rng.randrange(n)
         sm.wrap_top = rng.randrange(sm.wrap_bottom, n)
     sm.shift_in_right, sm.shift_out_right = rng.random() < .5, rng.random() < .5
-    sm.strict = rng.random() < .2
     sm.fifo_split_cfg = rng.randrange(32)
     sm.reset(base if (is_pau_prog or loop) else rng.randrange(size))     # the host presets PC, X, Y
     sm.x = rng.choice([0, 769, 1025, 1023, rng.randrange(1 << 16)])   # T = now + X by a clock edge
@@ -217,9 +216,10 @@ class Bench:
         self.c = c = Core(net)
         self.sm, self.irq_mask = sm, irq_mask
         self.instr = 0
-        for k in ("en", "run", "reset", "rcv", "now", "now_n", "h_we", "h_sm", "h_addr", "h_wdata",
-                  "gpio_in", "latch_out", "latch_dir", "ev_v", "ev_t", "ev_l", "ev_lvl",
-                  "tx_empty", "tx_data", "rx_full", "tx_fifo_empty", "rx_fifo_full"):
+        for k in ("en", "run", "reset", "rcv", "now", "now_n", "h_we", "h_addr", "h_wdata", "gpio_in",
+                  "latch_out", "latch_dir", "tout_lost", "ev_v", "ev_t", "ev_l", "ev_a_lvl",
+                  "tx_empty", "tx_data", "rx_full", "tx_fifo_empty", "rx_fifo_full", "peer_irq",
+                  "in_we", "in_idx", "in_val"):
             c.set(k, 0)
         c.set("rst_n", 0)
         self.clock()
@@ -265,7 +265,8 @@ class Bench:
         c.set("rx_full", len(sm.rx_fifo) >= FIFO_DEPTH)
         c.set("tx_fifo_empty", sm.tx_level == 0)
         c.set("rx_fifo_full", sm.rx_level >= sm.rx_capacity)
-        c.set("ev_lvl", sm._ch_a_delivered[-1][1] if sm._ch_a_delivered else sm._ch_a_base_level)
+        c.set("peer_irq", bits(sm.peer_irq_flags))
+        c.set("ev_a_lvl", sm._ch_a_delivered[-1][1] if sm._ch_a_delivered else sm._ch_a_base_level)
 
     def events(self, evs: list[tuple[int, int, int] | None]) -> None:
         """The events due next clock: A0, A1, B0, B1 as (instant, level), or None."""
@@ -316,33 +317,31 @@ def random_events(rng: random.Random, now: int, paired: bool = False,
 
 
 def compare_state(c: Core, sm: StateMachine, pau: bool = False) -> list[str]:
-    g = lambda n: c.get(f"g_c[0].{n}")                 # noqa: E731  SM 0's bank
+    g = c.get
     checks = [
-        ("pc", c.get("pc"), sm.pc), ("x", g("x_r"), sm.x), ("y", g("y_r"), sm.y),
-        ("isr", g("isr_r"), sm.isr), ("osr", g("osr_r"), sm.osr),
-        ("isr_cnt", g("isr_cnt_r"), sm.isr_count), ("osr_cnt", g("osr_cnt_r"), sm.osr_count),
-        ("stalled", c.get("stalled"), int(sm.stalled)), ("irq", c.get("irq"), bits(sm.irq_flags)),
-        ("tmo_flag", g("tmo_flag_r"), int(sm.timeout_flag)),
-        ("cond", g("cond_r"), sum(v << 8 * i for i, v in enumerate(sm.cond))),
-        ("T", g("t_cur_r"), sm.T), ("E", g("e_cur_r"), sm.E), ("S", g("step_s_r"), sm.S),
-        ("H", g("half_r"), sm.H), ("passed", g("passed_r"), int(sm.passed)),
-        ("late", c.get("late"), int(sm.late)), ("overrun", c.get("overrun"), int(sm.overrun)),
-        ("ev_level", g("ev_level_r"), sm.event_level), ("ev_chan", g("ev_chan_r"), sm.event_channel),
-        ("tw_queue", g("u_q.q_n"), len(sm.tw_queue)),
-        ("ev_a", c.get("en_n0"), len(sm.ev_a)), ("ev_b", c.get("en_n1"), len(sm.ev_b)),
-        ("lead", g("lead_r"), sm.lead), ("qmax", g("qmax_r"),
-                                         (sm.qmax & 7) | (sm.qmax >> 4 & 7) << 3 | (sm.qmax >> 8 & 7) << 6),
+        ("pc", g("pc"), sm.pc), ("x", g("x"), sm.x), ("y", g("y"), sm.y),
+        ("isr", g("isr"), sm.isr), ("osr", g("osr"), sm.osr),
+        ("isr_cnt", g("isr_cnt"), sm.isr_count), ("osr_cnt", g("osr_cnt"), sm.osr_count),
+        ("stalled", g("stalled"), int(sm.stalled)), ("irq", g("irq"), bits(sm.irq_flags)),
+        ("tmo_flag", g("tmo_flag"), int(sm.timeout_flag)),
+        ("cond", g("cond"), sum(v << 8 * i for i, v in enumerate(sm.cond))),
+        ("T", g("t_cur"), sm.T), ("E", g("e_cur"), sm.E), ("S", g("step_s"), sm.S),
+        ("H", g("half"), sm.H), ("passed", g("passed"), int(sm.passed)),
+        ("late", g("late"), int(sm.late)), ("overrun", g("overrun"), int(sm.overrun)),
+        ("ev_level", g("ev_level"), sm.event_level), ("ev_chan", g("ev_chan"), sm.event_channel),
+        ("tw_queue", g("q_n"), len(sm.tw_queue)),
+        ("ev_a", g("ea_n"), len(sm.ev_a)), ("ev_b", g("eb_n"), len(sm.ev_b)),
     ]
     if pau:
         checks += [
-            ("pau_ctl", c.get("u_pau.ctl"), sm.pau_ctl),
-            ("tx_queue", c.get("u_pau.tq_len"), len(sm.tx_queue)),
-            ("rx_queue", c.get("u_pau.rq_len"), len(sm.rx_queue)),
-            ("crc_append", c.get("u_pau.a_cnt"), sm.tx_append),
-            ("crc", c.get("u_pau.crc_r"), sm.crc),
-            ("bit_err", c.get("u_pau.t_err"), int(sm.tx_bit_err)),
-            ("stuff_err", c.get("u_pau.r_serr"), int(sm.rx_stuff_err)),
-            ("rx_ovr", c.get("u_pau.r_ovr"), int(sm.rx_overrun)),
+            ("pau_ctl", g("u_pau.ctl"), sm.pau_ctl),
+            ("tx_queue", g("u_pau.tq_len"), len(sm.tx_queue)),
+            ("rx_queue", g("u_pau.rq_len"), len(sm.rx_queue)),
+            ("crc_append", g("u_pau.a_cnt"), sm.tx_append),
+            ("crc", g("u_pau.crc_r"), sm.crc),
+            ("bit_err", g("u_pau.t_err"), int(sm.tx_bit_err)),
+            ("stuff_err", g("u_pau.r_serr"), int(sm.rx_stuff_err)),
+            ("rx_ovr", g("u_pau.r_ovr"), int(sm.rx_overrun)),
         ]
     return [f"{n}: rtl={h:#x} model={e:#x}" for n, h, e in checks if h != e]
 
@@ -352,7 +351,7 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
     sm, irq_mask = random_sm(rng, pau)
     b = Bench(net, sm, irq_mask)
     c = b.c
-    regs = [a for a in [*range(1, 32), *range(0x30, 0x3C), 0x3D, 0x3E] if a != FIFO_LEVEL]
+    regs = [a for a in [*range(1, 32), *range(0x30, 0x3C)] if a != FIFO_LEVEL]
     paired = rng.random() < .4
     loop_a = pau and rng.random() < .8
     pending_a: list[tuple[int, int]] = []
@@ -395,13 +394,13 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
         c.set("instr", b.instr)
         c.eval()
         out = {k: c.get(k) for k in ("tx_pop", "rx_push", "rx_data", "out_we", "out_val", "dir_we",
-                                     "dir_val", "te_we", "te_val", "te_d", "pl_pin",
-                                     "pau_pin", "pau_on", "pau_val", "pau_hit", "pau_d", "imem_addr")}
+                                     "dir_val", "te_we", "te_val", "te_d", "tout", "tout_on",
+                                     "pau_pin", "pau_on", "pau_val", "pau_hit", "pau_d",
+                                     "peer_we", "peer_idx", "peer_val", "imem_addr")}
         tx_len, rx_len = len(sm.tx_fifo), len(sm.rx_fifo)
-        latch, dirs = sm.bus.out, sm.bus.dirs
+        latch, dirs, peer = sm.bus.out, sm.bus.dirs, bits(sm.peer_irq_flags)
 
         sm.step()
-        sm.peer_irq_flags = [False] * 8                  # one SM: no peer, its writes vanish
         if irq_w is not None:                            # lands at the end of the clock
             for i in range(8):
                 if irq_w >> i & 1:
@@ -425,7 +424,7 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
         launches = {}
         for j in range(2):
             if out["te_we"] >> j & 1:
-                p = out["pl_pin"] >> 4 * j & 15
+                p = out["tout"] >> 4 * j & 15
                 out_l = out_l & ~(1 << p) | (out["te_val"] >> j & 1) << p
                 if out["te_d"] >> 8 * j & 0xFF:
                     launches[p] = (out["te_d"] >> 8 * j & 0xFF, out["te_val"] >> j & 1)
@@ -438,6 +437,9 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
             if out["pau_hit"] >> j & 1:
                 launches[p] = (out["pau_d"], val if on else None)
         pushed = len(sm.rx_fifo) > rx_len
+        peer_rtl = peer
+        if out["peer_we"]:
+            peer_rtl = peer & ~(1 << out["peer_idx"]) | out["peer_val"] << out["peer_idx"]
         errs = [f"{n}: rtl={h} model={e}" for n, h, e in [
             ("tx_pop", out["tx_pop"], int(len(sm.tx_fifo) < tx_len)),
             ("rx_push", out["rx_push"], int(pushed)),
@@ -445,6 +447,7 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
             ("gpio_out", hex(out_l), hex(sm.bus.out)),
             ("pindirs", hex(dirs & ~out["dir_we"] | out["dir_val"] & out["dir_we"]), hex(sm.bus.dirs)),
             ("timed launches", launches, sm.launches),
+            ("peer_irq", peer_rtl, bits(sm.peer_irq_flags)),
             ("pins", hex(sm.bus.out & ~pau_m | pau_v & pau_m), hex(sm.apply_pau_override(sm.bus.out))),
         ] if h != e]
         errs += compare_state(c, sm, pau)
@@ -464,6 +467,8 @@ def run_program(net: Netlist, rng: random.Random, cycles: int, pau: bool,
             sm.tx_fifo.append(rng.randrange(1 << 16))
         if rng.random() < .2 and sm.rx_fifo:
             sm.rx_fifo.popleft()
+        if rng.random() < .03:
+            sm.peer_irq_flags[rng.randrange(8)] ^= True
     return []
 
 

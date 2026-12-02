@@ -64,7 +64,7 @@ the model takes no register there.
 | `0x02` | - | - | `0x0000` | reserved (read 0, writes ignored) |
 | `0x03` | `PINBASE` | RW | `0x5000` | `[3:0]` `in_base` (0), `[7:4]` `out_base` (0), `[11:8]` `set_base` (0), `[14:12]` `set_count` (5) |
 | `0x04` | `PIN_MASK` | RW | `0xFFFF` | `[15:0]` pins this SM may change |
-| `0x05` | `MISC` | RW | `0x0003` | `[0]` ISR shift right (1), `[1]` OSR shift right (1), `[2]` strict timing: a timed write that is not on time is dropped (0; `ISA.md`, Timed writes), `[11:8]` push threshold (0 = 16), `[15:12]` pull threshold (0 = 16) |
+| `0x05` | `MISC` | RW | `0x0003` | `[0]` ISR shift right (1), `[1]` OSR shift right (1), `[11:8]` push threshold (0 = 16), `[15:12]` pull threshold (0 = 16) |
 | `0x06` | - | - | `0x0000` | reserved (read 0, writes ignored) |
 | `0x07` | `COND_CFG` | W | - | `{Slot[9:8], condition[7:0]}`, one condition per write (`ISA.md`, Conditions); reads 0 |
 | `0x08` | `COND_CFG01` | R | `0x6160` | `COND_CFG` slots 1 `[15:8]`, 0 `[7:0]` |
@@ -102,10 +102,7 @@ the model takes no register there.
 | `0x39` | `T_HI` | RW* | `0x0000` | cursor `T[31:16]`; writing clears `passed` |
 | `0x3A` | `E_LO` | R | `0x0000` | last popped event instant `E[15:0]` |
 | `0x3B` | `E_HI` | R | `0x0000` | last popped event instant `E[31:16]` |
-| `0x3C` | `SHARE` | RW | SM 0 `0x01FF`, others `0x0000` | the core and the chip's resources (`ISA.md`, Multiple state machines): `[3:0]` issue slots held, bit `s` = clocks with `now[9:8] = s`; owned: `[4]` the PAU, `[5]` timed input line 0, `[6]` line 1, `[7]` placer 0, `[8]` placer 1. A slot or a resource claimed by several SMs goes to the highest-numbered. The PAU's state and a line's queued events stay with the resource: move one only while the SMs involved are stopped, then `CTRL.RESET` the new owner, which puts it in its reset state (`host.py` `Host.load` does); until then what the new owner sees of it is undefined |
-| `0x3D` | `LEAD` | R | `0xFFFF` | the least lead of a timed write since `CTRL.RESET`: `(T - now) >> 8` in clocks at its issue, `0` when not ahead, at most `0xFFFF` |
-| `0x3E` | `QMAX` | R | `0x0000` | the most entries seen since `CTRL.RESET` at a clock's start: `[2:0]` timed-write queue, `[6:4]` event queue A, `[10:8]` event queue B |
-| `0x3F` | - | - | `0x0000` | reserved (read 0, writes ignored) |
+| `0x3C..0x3F` | - | - | `0x0000` | reserved (read 0, writes ignored) |
 
 `RW*`: written only while the SM is stopped (`CTRL.EN = 0`); writes while it runs are ignored.
 Bits outside the fields above read 0.
@@ -120,7 +117,7 @@ Bits outside the fields above read 0.
 | `0x23` | `PINS_OE` | R | `0xFC00` | output enables of the output pads (`1` on output-only pads, `0` on bidirectional at reset) |
 | `0x24` | `PINS_IN` | R | - | `gpio_in`, bit = pin (reflects synchronized pad levels) |
 | `0x25` | `IRQ_SUM` | R | `0x0000` | bit `i`: SM `i` requests `HOST_IRQ` (its `IRQ_MASK`) |
-| `0x26` | `ID` | R | `0x1154` | `[15:12]` ISA version (`1`), `[11:8]` number of SMs sharing the core (`1` on the Tiny Tapeout chip and the FPGA build), `[7:0]` `0x54` (`'T'`) |
+| `0x26` | `ID` | R | `0x1154` | `[15:12]` ISA version (`1`), `[11:8]` number of SMs (`1` on the Tiny Tapeout chip and the FPGA build), `[7:0]` `0x54` (`'T'`) |
 | `0x27` | `PADS_OUT` | R | `0xFCFF` | pins with an output pad |
 | `0x28` | `PADS_IN` | R | `0xF8FF` | pins with an input pad |
 | `0x29` | `PADS_BIDIR` | R | `0x00FF` | pins whose output and input pads are one bidirectional line |
@@ -135,13 +132,12 @@ Bits outside the fields above read 0.
   `isr_count = 0`, `osr_count = 16`, `T = E = S = 0`, `passed = 1`, `late = 0`, `overrun = 0`, timeout
   flag = 0, event level = 0, event channel = 0, `COND = COND_CFG`, IRQ flags cleared, FIFOs
   cleared (applying `FIFO_SPLIT`), timed-write queue and event queues A/B cleared, PAU reset
-  (TX/RX off, queues and sticky errors cleared, `CRC` = initial value), `LEAD = 0xFFFF`,
-  `QMAX = 0`. Configuration registers (including `PAU_HALF_LO/HI`, `UNIT`, `TICK_PINS`,
-  `OUT_TIMED`, `SHARE`), `IMEM`, shared pin latches and chip-wide `now` are kept.
-- **`STEP`** (bit `i`, SM stopped): runs SM `i` for one clock, its first slot after the `CTRL`
-  write lands. A slot comes every 4 clocks or sooner, so the `STEP` of an SM that holds one
-  finishes before any subsequent SPI word can arrive, and `IMEM_WR` / `IMEM_RD` on the next
-  transaction never collide with it.
+  (TX/RX off, queues and sticky errors cleared, `CRC` = initial value). Configuration registers
+  (including `PAU_HALF_LO/HI`, `UNIT`, `TICK_PINS`, `OUT_TIMED`), `IMEM`, shared pin latches and
+  chip-wide `now` are kept.
+- **`STEP`** (bit `i`, SM stopped): runs SM `i` for one clock (the clock after the `CTRL` write
+  lands). Because every clock is a step, the `STEP` finishes before any subsequent SPI word can
+  arrive, so `IMEM_WR` / `IMEM_RD` on the next transaction never collide with it.
 - A `CTRL` write sets `EN` to bits `[3:0]` and applies `RESET` then `STEP` in the same clock: SMs
   enabled together start on the same clock.
 

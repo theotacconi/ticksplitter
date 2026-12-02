@@ -162,7 +162,7 @@ CONFIG_RESET = dict(
     wrap_bottom=0, wrap_top=IMEM_WORDS - 1, in_base=0, out_base=0, set_base=0, set_count=5,
     pin_mask=0xFFFF, shift_in_right=True, shift_out_right=True, push_thresh=0, pull_thresh=0,
     cond_cfg=tuple(COND_RESET), pau_mode=0, pau_code=0x00FA, pau_cfg=0, pau_half=256,
-    crc_cfg=0, crc_poly=0, crc_res=0, fifo_split=0, unit=0, tick_pins=0, out_timed=0, strict=False,
+    crc_cfg=0, crc_poly=0, crc_res=0, fifo_split=0, unit=0, tick_pins=0, out_timed=0,
     open_drain_mask=0, pin_inv=0, start=0, x=0, y=0)
 
 
@@ -427,7 +427,6 @@ class _Assembler:
     def __init__(self) -> None:
         self.cfg: dict = {}
         self.name = "program"
-        self.certify: tuple[int, _At] | None = None   # .certify: slots, and its line
         self.clock = DEFAULT_CLOCK_HZ
         self.unit = 0
         self.dur_clocks: set[Fraction] = set()
@@ -567,16 +566,6 @@ class _Assembler:
             raise at.error(".start requires a label")
         self.start = args[0].lower(), at
 
-    def d_certify(self, d, args, at):
-        if len(args) > 1 or (args and args[0] not in ("1", "2", "4")):
-            raise at.error(".certify takes the issue slots the SM holds of every 4: 1, 2 or 4")
-        self.certify = (int(args[0]) if args else 4, at)
-
-    def d_strict(self, d, args, at):
-        if args:
-            raise at.error(".strict takes no argument")
-        self.cfg["strict"] = True
-
     def d_fifo_split(self, d, args, at):
         message = ".fifo_split takes 1..31 (the TX ring in 8 words)"
         if len(args) != 1:
@@ -685,12 +674,8 @@ class _Assembler:
             self.cfg["start"] = self.labels[label]
         self.cfg.setdefault("wrap_bottom", 0)
         self.cfg.setdefault("wrap_top", max(0, len(self.lines) - 1))
-        prog = Program(words, name=self.name, cond_cfg=self.conds.cfg, pin_slot=self.conds.pin_slot,
+        return Program(words, name=self.name, cond_cfg=self.conds.cfg, pin_slot=self.conds.pin_slot,
                        **self.cfg)
-        prog.lines = [(at.line_num, text) for text, at, _, _ in self.lines]   # each word's source
-        if self.certify is not None:
-            certified(prog, *self.certify)
-        return prog
 
     def encode(self, text: str, at: _At, clock: Fraction, unit: int) -> int:
         if text.startswith(".word "):
@@ -914,7 +899,7 @@ class _Assembler:
         ".tick_a": d_tick, ".tick_b": d_tick, ".timed_out": d_timed_out,
         **dict.fromkeys(PIN_LISTS, d_pin_list), **dict.fromkeys(BASE_PINS, d_base),
         ".shift_in": d_shift, ".shift_out": d_shift, ".x": d_preset, ".y": d_preset,
-        ".start": d_start, ".fifo_split": d_fifo_split, ".strict": d_strict, ".certify": d_certify,
+        ".start": d_start, ".fifo_split": d_fifo_split,
         ".push_thresh": d_thresh, ".pull_thresh": d_thresh,
         **dict.fromkeys((f".cond{s}" for s in range(4)), d_cond), ".pau": d_pau, ".crc": d_crc,
         ".wrap_target": d_wrap_target, ".wrap": d_wrap, ".word": d_word,
@@ -924,20 +909,6 @@ class _Assembler:
         **dict.fromkeys(ALU_OPS + ["not"], i_alu), "wait": i_wait, "irq": i_irq,
         "push": i_fifo, "pull": i_fifo, "flush": i_flush, "pau": i_pau, "set": i_set,
     }
-
-
-def certified(prog: Program, slots: int, at: _At | None = None) -> None:
-    """Raise AssemblerError at the first instruction cert.py cannot prove on time when the SM
-    issues in `slots` of every 4 clocks (ISA.md, Multiple state machines)."""
-    from cert import certify                     # cert.py imports this module
-    c = certify(prog, slots=slots)
-    if c.ok:
-        return
-    pc, line_num, text, bound = c.failures[0]
-    why = ("a jump to a computed address" if bound is None else
-           "no bound on T - now" if bound == float("-inf") else f"T - now may be {bound} ticks")
-    raise AssemblerError(f"not certified on time at {slots} slot(s) of 4: {why} "
-                         f"(needs 512 ticks; cert.py)", line_num, text)
 
 
 def assemble(source_code: str) -> Program:
@@ -953,16 +924,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Ticksplitter Assembler (ISA v1)")
     parser.add_argument("input", help="Source assembly file (.asm)")
     parser.add_argument("-o", "--output", help="Output binary file (.bin)")
-    parser.add_argument("--certify", type=int, choices=(1, 2, 4),
-                        help="refuse a program not certified on time at this many issue slots of 4")
     args = parser.parse_args()
 
     with open(args.input, "r", encoding="utf-8") as f:
         src = f.read()
     try:
         words = assemble(src)
-        if args.certify:
-            certified(words, args.certify)
     except AssemblerError as e:
         sys.stderr.write(f"Assembly Error: {e}\n")
         sys.exit(1)

@@ -1,5 +1,5 @@
 // ticksplitter.v - the Ticksplitter chip without its pads, delay lines and memories
-// (sim/model/chip.py): N state machines on one core (ts_sm.v) with their FIFOs, chip time, the timed inputs' event
+// (sim/model/chip.py): N state machines with their FIFOs, chip time, the timed inputs' event
 // pipeline and calibration, the shared pin latches with the timed outputs' taps, the chip
 // registers and the host access.
 //
@@ -7,8 +7,8 @@
 // reads take the clock-start state, its writes land at the end, over the SMs' and after the
 // FIFO moves. IMEM_RD reads the SRAM, so its word comes a clock later (h_imem_rdata).
 //
-// Timed inputs: line c (its owner's channel A or B, ts_sm.v) is a src/tick_in.v outside, on
-// the pin its owner's TICK_PINS names; its codes (tk_*) come registered at the rising edge that starts clock
+// Timed inputs: channel c (SM c / 2, A when c is even) is a src/tick_in.v outside, on the pin
+// its TICK_PINS names; its codes (tk_*) come registered at the rising edge that starts clock
 // m + 1 and describe the halves frozen at 256 m and 256 m + 128 ticks. They are calibrated during
 // that clock (one multiply per event) and enter the SM's queues at its end: delivered at clock
 // m + 2, as ISA.md's latency rule says. The reference line is a tick_in fed by the clock: its
@@ -23,11 +23,11 @@
 `default_nettype none
 
 module ticksplitter #(
-    parameter N_SM       = 2,              // 1, 2 or 4 contexts: peers are SM i and i ^ 1
+    parameter N_SM       = 2,              // 2 or 4: peers are SM i and i ^ 1
     parameter PADS_OUT   = 16'hFCFF,       // pins with an output pad (HOST.md, Pins)
     parameter PADS_IN    = 16'hF8FF,       // pins with an input pad
     parameter PADS_BIDIR = 16'h00FF,       // pins whose output and input are one line
-    parameter NC         = 2               // timed input lines, and placers: 2, shared (SHARE)
+    parameter NC         = 2 * N_SM        // timed inputs, and timed outputs
 ) (
     input  wire               clk,
     input  wire               rst_n,
@@ -61,7 +61,7 @@ module ticksplitter #(
     input  wire [7:0]         ref_k0,        // the reference line: a falling edge 128 ticks old
     input  wire [7:0]         ref_k1,        // and a rising one
 
-    // timed outputs: placer p drives pin pl_pin, delayed by pl_n taps this clock
+    // timed outputs: output p = 2 SM + j drives pin pl_pin, delayed by pl_n taps this clock
     output wire [NC-1:0]      pl_en,
     output wire [4*NC-1:0]    pl_pin,
     output reg  [9*NC-1:0]    pl_n,
@@ -105,14 +105,12 @@ module ticksplitter #(
     wire        h_chip = h_reg[5:4] == 2'b10;               // 0x20..0x2F
     wire        h_wr   = h_valid & h_op == OP_REG_WR;
     wire        ctrl_wr = h_wr & h_reg == A_CTRL;
-    wire [N_SM-1:0] rst_req = ctrl_wr ? h_wdata[4 +: N_SM] : {N_SM{1'b0}};
     wire [3:0]  sm_mask = (4'd1 << N_SM) - 4'd1;
     wire [3:0]  en_new  = h_wdata[3:0] & sm_mask;
-    wire [3:0]  run_n;                                                  // next clock
+    wire [N_SM-1:0] rst_req = ctrl_wr ? h_wdata[4 +: N_SM] : {N_SM{1'b0}};
+    wire [3:0]  run_n   = ctrl_wr ? en_new | (h_wdata[11:8] & sm_mask & ~en_new) : en;   // next clock
     reg  [3:0]  run4;                    // en | stepping, its own flip-flops: placed by the SMs
                                          // (en drives STATUS, at the SPI; KNOWLEDGE.md)
-    wire [3:0]  turn4;                   // the SM issues this clock: a STEP ends there
-    wire [3:0]  step_n = (stepping & ~turn4) | (ctrl_wr ? h_wdata[11:8] & sm_mask & ~en_new : 4'd0);
 
     // ------------------------------------------------------------------ event calibration
     // An event d ticks before its bank froze has code k; offset = (k + 1.5) taps in ticks
@@ -150,89 +148,113 @@ module ticksplitter #(
     endgenerate
 
     // ------------------------------------------------------------------ the SMs and FIFOs
-    wire [16*N_SM-1:0] sm_imem_rd, out_we, out_val, dir_we, dir_val;
-    wire [16*N_SM-1:0] tx_data, rx_data, fifo_rdata;
+    wire [16*N_SM-1:0] sm_rdata, out_we, out_val, dir_we, dir_val;
+    wire [16*N_SM-1:0] tx_data, rx_data, fifo_rdata, te_d;
     wire [8*N_SM-1:0]  irq, tx_level, rx_level;
-    wire [8*N_SM-1:0]  pc, sm_imem;
-    wire [10*N_SM-1:0] irq_mask;
-    wire [5*N_SM-1:0]  fifo_split;
-    wire [15:0]        sm_rdata, te_d;
-    wire [7:0]         pau_d;
-    wire [3:0]         pau_pin;
-    wire [1:0]         te_we, te_val, pau_on, pau_val, pau_hit;
-    wire [N_SM-1:0]    stalled, late, overrun, tx_empty, tx_pop, rx_full, rx_push, h_room, turn;
-    wire [N_SM-1:0]    irq_req, tx_fifo_empty;
+    wire [8*N_SM-1:0]  pc, sm_imem, pau_d;
+    wire [10*N_SM-1:0] irq_mask, tout;
+    wire [4*N_SM-1:0]  pau_pin;
+    wire [13*N_SM-1:0] tpins;
+    wire [3*N_SM-1:0]  peer_idx;
+    wire [2*N_SM-1:0]  te_we, te_val, tout_on, pau_on, pau_val, pau_hit;
+    wire [N_SM-1:0]    stalled, late, overrun, peer_we, peer_val, tx_empty, tx_pop, rx_full, rx_push,
+                       h_room;
+    wire [N_SM-1:0]    irq_req;
     wire [N_SM-1:0]    rx_fifo_full;     // the whole RX FIFO
     wire [3:0]         stalled4 = {{(4-N_SM){1'b0}}, stalled};
     wire [3:0]         room4    = {{(4-N_SM){1'b0}}, h_room};
     wire [3:0]         rxfull4  = {{(4-N_SM){1'b0}}, rx_fifo_full};
     wire [3:0]         late4    = {{(4-N_SM){1'b0}}, late};
     wire [3:0]         ovr4     = {{(4-N_SM){1'b0}}, overrun};
-    assign turn4 = {{(4-N_SM){1'b0}}, turn};
-    assign run_n = (ctrl_wr ? en_new : en) | step_n;
-    assign sm_imem_rd = imem_rdata;
 
-    ts_sm #(.NCTX(N_SM)) u_sm (
-        .clk           (clk),
-        .rst_n         (rst_n),
-        .en            (en[N_SM-1:0]),
-        .run           (run4[N_SM-1:0]),
-        .reset         (rst_req),
-        .rcv           (run_n[N_SM-1:0]),
-        .now           (now),
-        .now_n         (now_n),
-        .turn          (turn),
-        .imem_addr     (sm_imem),
-        .instr         (sm_imem_rd),
-        .h_we          (h_valid & h_op == OP_REG_WR & ~h_chip),
-        .h_sm          (hsm),
-        .h_addr        (h_reg),
-        .h_wdata       (h_wdata),
-        .h_rdata       (sm_rdata),
-        .gpio_in       (gpio_in),
-        .latch_out     (latch_out),
-        .latch_dir     (latch_dir),
-        .out_we        (out_we),
-        .out_val       (out_val),
-        .dir_we        (dir_we),
-        .dir_val       (dir_val),
-        .te_we         (te_we),
-        .te_val        (te_val),
-        .te_d          (te_d),
-        .pl_on         (pl_en),
-        .pl_pin        (pl_pin),
-        .tk_pin        (tk_pin),
-        .pau_pin       (pau_pin),
-        .pau_on        (pau_on),
-        .pau_val       (pau_val),
-        .pau_hit       (pau_hit),
-        .pau_d         (pau_d),
-        .ev_v          (tk_ev),
-        .ev_t          (ev_t),
-        .ev_l          (ev_l),
-        .ev_lvl        ({tk_lvl[1] ^ tk_ev[2] ^ tk_ev[3], tk_lvl[0] ^ tk_ev[0] ^ tk_ev[1]}),
-        .tx_empty      (tx_empty),
-        .tx_data       (tx_data),
-        .tx_pop        (tx_pop),
-        .rx_full       (rx_full),
-        .rx_push       (rx_push),
-        .rx_data       (rx_data),
-        .tx_fifo_empty (tx_fifo_empty),
-        .rx_fifo_full  (rx_fifo_full),
-        .irq           (irq),
-        .irq_mask      (irq_mask),
-        .fifo_split    (fifo_split),
-        .pc            (pc),
-        .stalled       (stalled),
-        .late          (late),
-        .overrun       (overrun)
-    );
+    // timed outputs: a pin taken by a higher SM's timed output is lost to the lower ones
+    reg  [2*N_SM-1:0] lost;
+    integer q, p;
+    always @(*) begin
+        lost = {2*N_SM{1'b0}};
+        for (q = 0; q < N_SM; q = q + 1) begin
+            for (p = q + 1; p < N_SM; p = p + 1) begin
+                if ((tout[10*p + 8] & (tout[10*p +: 4]     == tout[10*q +: 4]))
+                  | (tout[10*p + 9] & (tout[10*p + 4 +: 4] == tout[10*q +: 4])))
+                    lost[2*q] = 1'b1;
+                if ((tout[10*p + 8] & (tout[10*p +: 4]     == tout[10*q + 4 +: 4]))
+                  | (tout[10*p + 9] & (tout[10*p + 4 +: 4] == tout[10*q + 4 +: 4])))
+                    lost[2*q + 1] = 1'b1;
+            end
+        end
+    end
 
     genvar i;
     generate
         for (i = 0; i < N_SM; i = i + 1) begin : g_sm
             wire sel = h_valid & hsm == i;
-            assign tx_fifo_empty[i] = tx_level[8*i +: 8] == 8'd0;
+            wire tx_fifo_empty = tx_level[8*i +: 8] == 8'd0;
+            wire [4:0] fifo_split;
+            // the peer (ISA.md, Multiple state machines): none for the last SM of an odd count
+            localparam P = (i ^ 1) < N_SM ? i ^ 1 : i;
+            localparam HAS_P = (i ^ 1) < N_SM;
+
+            ts_sm u_sm (
+                .clk           (clk),
+                .rst_n         (rst_n),
+                .en            (en[i]),
+                .run           (run4[i]),
+                .reset         (rst_req[i]),
+                .rcv           (run_n[i]),
+                .now           (now),
+                .now_n         (now_n),
+                .imem_addr     (sm_imem[8*i +: 8]),
+                .instr         (imem_rdata[16*i +: 16]),
+                .h_we          (sel & h_op == OP_REG_WR & ~h_chip),
+                .h_addr        (h_reg),
+                .h_wdata       (h_wdata),
+                .h_rdata       (sm_rdata[16*i +: 16]),
+                .gpio_in       (gpio_in),
+                .latch_out     (latch_out),
+                .latch_dir     (latch_dir),
+                .out_we        (out_we[16*i +: 16]),
+                .out_val       (out_val[16*i +: 16]),
+                .dir_we        (dir_we[16*i +: 16]),
+                .dir_val       (dir_val[16*i +: 16]),
+                .te_we         (te_we[2*i +: 2]),
+                .te_val        (te_val[2*i +: 2]),
+                .te_d          (te_d[16*i +: 16]),
+                .tout          (tout[10*i +: 10]),
+                .tout_lost     (lost[2*i +: 2]),
+                .tout_on       (tout_on[2*i +: 2]),
+                .tick_pins     (tpins[13*i +: 13]),
+                .pau_pin       (pau_pin[4*i +: 4]),
+                .pau_on        (pau_on[2*i +: 2]),
+                .pau_val       (pau_val[2*i +: 2]),
+                .pau_hit       (pau_hit[2*i +: 2]),
+                .pau_d         (pau_d[8*i +: 8]),
+                .ev_v          (tk_ev[4*i +: 4]),
+                .ev_t          (ev_t[128*i +: 128]),
+                .ev_l          (ev_l[4*i +: 4]),
+                .ev_a_lvl      (tk_lvl[2*i] ^ tk_ev[4*i] ^ tk_ev[4*i + 1]),
+                .tx_empty      (tx_empty[i]),
+                .tx_data       (tx_data[16*i +: 16]),
+                .tx_pop        (tx_pop[i]),
+                .rx_full       (rx_full[i]),
+                .rx_push       (rx_push[i]),
+                .rx_data       (rx_data[16*i +: 16]),
+                .tx_fifo_empty (tx_fifo_empty),
+                .rx_fifo_full  (rx_fifo_full[i]),
+                .irq           (irq[8*i +: 8]),
+                .peer_irq      (HAS_P ? irq[8*P +: 8] : 8'd0),
+                .peer_we       (peer_we[i]),
+                .peer_idx      (peer_idx[3*i +: 3]),
+                .peer_val      (peer_val[i]),
+                .in_we         (HAS_P & peer_we[P]),
+                .in_idx        (peer_idx[3*P +: 3]),
+                .in_val        (peer_val[P]),
+                .irq_mask      (irq_mask[10*i +: 10]),
+                .fifo_split    (fifo_split),
+                .pc            (pc[8*i +: 8]),
+                .stalled       (stalled[i]),
+                .late          (late[i]),
+                .overrun       (overrun[i])
+            );
 
             fifo u_fifo (
                 .clk       (clk),
@@ -247,7 +269,7 @@ module ticksplitter #(
                 .tx_level  (tx_level[8*i +: 8]),
                 .rx_level  (rx_level[8*i +: 8]),
                 .rx_fifo_full (rx_fifo_full[i]),
-                .split     (fifo_split[5*i +: 5]),
+                .split     (fifo_split),
                 .h_push    (sel & h_op == OP_TX_PUSH),
                 .h_wdata   (h_wdata),
                 .h_room    (h_room[i]),
@@ -264,12 +286,16 @@ module ticksplitter #(
             assign irq_req[i] = |(irq[8*i +: 8] & irq_mask[10*i +: 8])
                                 | (irq_mask[10*i + 8] & rx_level[8*i +: 8] != 8'd0)
                                 | (irq_mask[10*i + 9] & tx_level[8*i +: 8] <= 8'd64);
+
+            assign tk_pin[10*i +: 10] = {tpins[13*i + 12 -: 5], tpins[13*i +: 5]};
+            assign pl_en[2*i +: 2]    = tout_on[2*i +: 2];
+            assign pl_pin[8*i +: 8]   = tout[10*i +: 8];
         end
     endgenerate
 
     // ------------------------------------------------------------------ pins
-    // At the next edge: the latch writes in SM order (the highest SM wins), then the placers'
-    // edges; the PAU drives over the latch; PIN_INV, then open drain on the
+    // At the next edge: the latch writes in SM order (the highest SM wins), then the timed
+    // outputs' edges; the PAUs drive over the latch in SM order; PIN_INV, then open drain on the
     // bidirectional pads (outside, after a timed output's delay).
     reg [15:0] lo_d, ld_d, pm_d, pv_d;
     reg [3:0]  pq;
@@ -284,15 +310,18 @@ module ticksplitter #(
             lo_d = (lo_d & ~out_we[16*k +: 16]) | (out_val[16*k +: 16] & out_we[16*k +: 16]);
             ld_d = (ld_d & ~dir_we[16*k +: 16]) | (dir_val[16*k +: 16] & dir_we[16*k +: 16]);
         end
-        for (b = 0; b < 2; b = b + 1)
-            if (te_we[b])
-                lo_d[pl_pin[4*b +: 4]] = te_val[b];
-        for (b = 0; b < 2; b = b + 1)
-            if (pau_on[b]) begin
-                pq = pau_pin + b[3:0];
-                pm_d[pq] = 1'b1;
-                pv_d[pq] = pau_val[b];
-            end
+        for (k = 0; k < N_SM; k = k + 1) begin
+            for (b = 0; b < 2; b = b + 1)
+                if (te_we[2*k + b])
+                    lo_d[tout[10*k + 4*b +: 4]] = te_val[2*k + b];
+        end
+        for (k = 0; k < N_SM; k = k + 1)
+            for (b = 0; b < 2; b = b + 1)
+                if (pau_on[2*k + b]) begin
+                    pq = pau_pin[4*k +: 4] + b[3:0];
+                    pm_d[pq] = 1'b1;
+                    pv_d[pq] = pau_val[2*k + b];
+                end
     end
 
     // a pin that can clock a device comes from one flip-flop, not from the latch, the PAU's
@@ -310,7 +339,7 @@ module ticksplitter #(
     // SM places this clock, a timed write's or its PAU's, d ticks into the clock, is
     // n = min((d * G + 2^10) >> 11, 511) placer taps; the coarse line takes n >> 4 groups of 16,
     // the fine line, whose taps are 5/4 of a coarse one (each drives a mux), (4 (n & 15) + 2) / 5.
-    // Two products, of operands from registers (a timed write's delay comes from its
+    // Two products per SM, of operands from registers (a timed write's delay comes from its
     // queue, the PAU's is its tx_d): n_x, the timed write (placer 1's when both have one); n_p,
     // the PAU's delay (placer 0's timed write when both have one). pin_hit, which the
     // instruction decides, only picks among them at the end.
@@ -351,10 +380,10 @@ module ticksplitter #(
     reg  [NC-1:0]   pl_hold;               // one the clock before
     genvar s;
     generate
-        for (s = 0; s < 1; s = s + 1) begin : g_pl
+        for (s = 0; s < N_SM; s = s + 1) begin : g_pl
             wire [3:0]  pp0 = pl_pin[8*s +: 4];
             wire [3:0]  pp1 = pl_pin[8*s + 4 +: 4];
-            wire [3:0]  pb  = pau_pin;
+            wire [3:0]  pb  = pau_pin[4*s +: 4];
             wire [3:0]  pb1 = pb + 4'd1;
 
             wire        te0 = te_we[2*s];
@@ -362,8 +391,8 @@ module ticksplitter #(
             wire [7:0]  td0 = te_d[16*s +: 8];
             wire [7:0]  td1 = te_d[16*s + 8 +: 8];
 
-            wire [7:0]  xd  = pau_d;
-            wire [1:0]  ph  = pau_hit;
+            wire [7:0]  xd  = pau_d[8*s +: 8];
+            wire [1:0]  ph  = pau_hit[2*s +: 2];
 
             // register-only operands for both products
             wire [8:0]  n_p = place(te0 & te1 ? td0 : xd, pl_g);
@@ -494,15 +523,17 @@ module ticksplitter #(
             pl_hold <= pl_new;
             now <= now_n;
             now_n <= now_n + 24'd1;
-            stepping  <= step_n;
+            stepping  <= stepping & ~run4;
             run4      <= run_n;
             im_rd_v   <= im_host & h_op == OP_IMEM_RD;
             im_rd_sm  <= hsm;
             if (h_valid & h_op == OP_REG_RD & h_reg == A_NOW_LO)
                 now_hi <= now[23:8];
             if (h_wr) begin
-                if (h_reg == A_CTRL)
+                if (h_reg == A_CTRL) begin
                     en <= en_new;
+                    stepping <= (stepping & ~run4) | (h_wdata[11:8] & sm_mask & ~en_new);
+                end
                 if (h_reg == A_GPIO)     od_mask <= h_wdata;
                 if (h_reg == A_TICK_CFG) begin
                     raw     <= h_wdata[0];
@@ -553,7 +584,7 @@ module ticksplitter #(
     end
 
     // bits the arithmetic drops by design
-    wire _unused = &{1'b0, dv_left[27], mg_acc[13:0], run4};
+    wire _unused = &{1'b0, tpins, dv_left[27], mg_acc[13:0]};
 
 `ifdef FORMAL
     // the properties of the proof being run: test/formal/<proof>.vh, read as ticksplitter_props.vh

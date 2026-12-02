@@ -8,8 +8,6 @@ Writes a Markdown report with the score, per-mutant outcomes and survivors.
     scripts/dev.sh bash -c 'cd test/lockstep && python3 mutation.py -j 6'
     python3 test/lockstep/mutation.py --list
     python3 test/lockstep/mutation.py --write 886 /tmp/m886    # its src/, for TS_SRC or SRC_DIR
-    python3 mutation.py --count 24 --benches sm_fuzz,chip_lockstep,top_lockstep --min-score 75
-                                    # reproduce.sh's quick sample: fails below 75 % killed
 """
 from __future__ import annotations
 
@@ -141,8 +139,7 @@ def apply_line(line: str, site: Site) -> str:
     return line[:site[2]] + site[4] + line[site[2] + len(site[3]):]
 
 
-def run_mutant(site: Site, src_lines: list[str], timeout: int,
-               benches: list[tuple[str, list[str]]] = BENCHES) -> str:
+def run_mutant(site: Site, src_lines: list[str], timeout: int) -> str:
     """Mutate a temporary copy of src/ and run the benches in order."""
     fname, ln = site[0], site[1]
     with tempfile.TemporaryDirectory(prefix="ts_mut_") as tmp:
@@ -152,7 +149,7 @@ def run_mutant(site: Site, src_lines: list[str], timeout: int,
         mut[ln - 1] = apply_line(mut[ln - 1], site)
         (tmp_src / fname).write_text("".join(mut))
         env = {**os.environ, "TS_SRC": str(tmp_src)}
-        for name, cmd in benches:
+        for name, cmd in BENCHES:
             try:
                 res = subprocess.run(cmd, cwd=HERE, env=env, capture_output=True, text=True, timeout=timeout)
             except subprocess.TimeoutExpired:
@@ -194,7 +191,6 @@ def write_report(
     survivors = [(i, s[0], s[1]) for i, s in sampled if outcomes[i] == "SURVIVED"]
     md.extend(["", "## Survivors", ""] + ([f"- **{i}** (`{f}:{ln}`)\n  why: " for i, f, ln in survivors] or ["None."]))
     out_path.write_text("\n".join(md) + "\n")
-    args.score = 100 * killed / denom if denom else 0.0
     return f"score: {killed}/{denom} ({pct}), {invalid} invalid, {timeouts} timed out -> {out_path}"
 
 
@@ -207,8 +203,6 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("-j", "--jobs", type=int, default=4)
     ap.add_argument("--out", type=Path, default=Path("mutation.md"))
-    ap.add_argument("--benches", help="comma-separated benches to run (default: all, in order)")
-    ap.add_argument("--min-score", type=float, help="exit 1 when fewer than this %% are killed")
     ap.add_argument("--write", nargs=2, metavar=("INDEX", "DIR"), help="write a mutant's src/ to DIR")
     args = ap.parse_args()
 
@@ -233,15 +227,14 @@ def main() -> int:
     sampled = [(i, sites[i]) for i in picked]
     outcomes: dict[int, str] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        benches = BENCHES if not args.benches else [b for b in BENCHES if b[0] in args.benches.split(",")]
-        futs = {pool.submit(run_mutant, s, file_lines[s[0]], args.timeout, benches): (i, s) for i, s in sampled}
+        futs = {pool.submit(run_mutant, s, file_lines[s[0]], args.timeout): (i, s) for i, s in sampled}
         for done, fut in enumerate(concurrent.futures.as_completed(futs), 1):
             idx, s = futs[fut]
             outcomes[idx] = fut.result()
             print(f"[{done}/{len(sampled)}] #{idx} {s[0]}:{s[1]} {outcomes[idx]}", flush=True)
 
     print(write_report(args.out, args, sampled, outcomes, file_lines))
-    return 1 if args.min_score is not None and args.score < args.min_score else 0
+    return 0
 
 
 if __name__ == "__main__":

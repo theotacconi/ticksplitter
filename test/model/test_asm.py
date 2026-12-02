@@ -404,7 +404,7 @@ class DirectivesAndHost(unittest.TestCase):
         stub_chip.__dict__.update(
             WRAP=WRAP, PINBASE=PINBASE, COND_CFG=COND_CFG, PAU_MODE=PAU_MODE, IRQ=IRQ, PC=PC,
             FIFO_LEVEL=FIFO_LEVEL, PAU_CODE=PAU_CODE, CTRL=CTRL, GPIO=GPIO, PADS_BIDIR=PADS_BIDIR,
-            PIN_INV=PIN_INV, SHARE=0x3C,
+            PIN_INV=PIN_INV,
             OP_REG_WR=OP_REG_WR, OP_REG_RD=OP_REG_RD, OP_TX_PUSH=OP_TX_PUSH, OP_RX_POP=OP_RX_POP,
             OP_IMEM_WR=OP_IMEM_WR, Chip=object,
             header=lambda op, sm=0, addr=0: (op & 7) << 13 | (sm & 3) << 11 | (addr & 0x3F),
