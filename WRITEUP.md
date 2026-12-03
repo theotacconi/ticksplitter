@@ -18,7 +18,7 @@ whose bit time is also in ticks, does the per-bit work.
 What that gives, with what it costs:
 
 - **Any rate, exactly.** 115200 baud from 50 MHz is 434.03 clocks a bit: a clock-grid PIO counts
-  434 (72 ppm fast) or dithers a clock. Here each edge lands on its instant (8 ppm, from the
+  434 (64 ppm fast) or dithers a clock. Here each edge lands on its instant (8 ppm, from the
   tick's own rounding, no jitter). 10BASE-T's 50 ns half-bit is 2.5 clocks: the Ethernet
   receiver and transmitter run at 50 MHz.
 - **Measurement.** Two timed inputs give the delay between two edges. On the FPGA build a 3.89 m
@@ -28,11 +28,12 @@ What that gives, with what it costs:
   chains. Placing an edge between clocks is shown at gate level with the routed delays only: the
   FPGA build's outputs land on its clock (its pads have no line to place them with), so the
   first hardware evidence of placement will be the chip's.
-- **A protocol is still a program.** 24 protocols and a logic analyzer, 6 to 161 instructions
+- **A protocol is still a program.** 24 protocols and a logic analyzer, 7 to 161 instructions
   each, on the chip's one state machine.
-- **The cost.** None of these protocols needs an edge between clocks to *work*: a clock-grid PIO
-  with a phase accumulator gets the same average rates, an edge up to a clock off. The ticks buy
-  measurement and edges without that clock of jitter (10BASE-T, WS2812's 150 ns tolerance). They
+- **The cost.** Most of these protocols do not need an edge between clocks to *work*: a
+  clock-grid PIO with a phase accumulator gets the same average rates, an edge up to a clock off
+  (the ablation below names the six functions that do need the ticks). The ticks buy measurement
+  and edges without that clock of jitter (10BASE-T, WS2812's 150 ns tolerance). They
   cost area: with 32-bit time registers and event queues, a second state machine no longer fit
   8 x 4 tiles, so the chip runs one protocol at a time where an RP2040 PIO block runs four. The
   parts are not new in industry (TI C2000's HRPWM and HRCAP, XMOS's timed ports, FPGA TDCs);
@@ -48,16 +49,18 @@ against a judge that did not write the design; *on the board* when the FPGA buil
 |---|---|---|---|
 | The RTL does what the model does, every clock | tested | the model, itself checked against the documents; 56 of 58 non-equivalent planted bugs caught | [test](https://github.com/theotacconi/ticksplitter/actions/runs/46862234323), [fresh seeds nightly](https://github.com/theotacconi/ticksplitter/actions/workflows/fresh.yaml) |
 | A protocol handed to a fresh agent with only the manual and the simulator: 7 of 8 pass tests they never saw | tested | 8 protocols drawn by a public beacon; hidden tests sealed by hash before any solver | [flex/heldout/round1/](flex/heldout/round1/results.md) |
-| 24 protocols run as programs on one state machine | tested | 164 tests against devices written from the protocols' specifications; sigrok's decoders for 17 | [model](https://github.com/theotacconi/ticksplitter/actions/workflows/model.yaml) |
+| 24 protocols run as programs on one state machine | tested | 171 tests against devices written from the protocols' specifications; sigrok's decoders for 17 | [model](https://github.com/theotacconi/ticksplitter/actions/workflows/model.yaml) |
 | A program cannot touch a pin outside its mask; FIFOs lose nothing; every input edge gives one event in its half clock; a timed write leaves in its clock or says late | proved | SymbiYosys, k-induction; each proof rejects its planted bugs | [test](https://github.com/theotacconi/ticksplitter/actions/runs/46862234323) (formal job) |
 | A placed edge lands within ±188 ps of its instant (typical corner, routed delays, after calibration) | proved under STA's delays; tested at gate level and over 1000 Monte Carlo chips | OpenSTA's routed SDF; the fit knows nothing of the design | `reproduce.sh --gds` |
 | The routed netlist is the synthesized one; the synthesized one is the RTL | proved (routed: every port; RTL: see How it was verified) | Yosys and ABC; a planted bug each side must fail | `test/lec/lec.sh` |
 | It builds | tested | Tiny Tapeout's own flow at tag `v1-safe`, precheck and gate-level test: setup slack +1.261 ns slow, hold +0.070 ns fast | [gds](https://github.com/theotacconi/ticksplitter/actions/runs/46862234270) |
-| It enumerates as a USB device; a PC's Ethernet port links up on its pulses | tested on the board | Linux's USB stack; a Realtek NIC | [video](https://youtu.be/clk2Zd6cd1s) |
-| The lines' real taps, the clock's jitter, the pads' skew | silicon only | sealed predictions, hashed before the chip exists | `test/silicon/` |
+| It enumerates as a USB device; a PC's Ethernet port links up on its pulses | tested on the board | Linux's USB stack; a PC's Ethernet ports (a Realtek NIC in the log, an ASIX adapter in the video) | [logs](board/captures/), [video](https://youtu.be/clk2Zd6cd1s) |
+| The lines' real taps, each pin's scale and worst residual, the pads' latency | silicon only | sealed predictions (taps per clock, scale, residual, a lower bound on latency), hashed before the chip exists; the clock's jitter is not predicted | `test/silicon/` |
 
-Everything above reruns from a clone with `./reproduce.sh` (the container is the only install;
-`--list` gives each step and its time).
+The checks above rerun from a clone with `./reproduce.sh` (the container is the only install;
+`--list` gives each step and its time); the post-layout ones with `--gds` on the gds run's
+`GDS_logs` artifact. Not rerun by it: the hardening itself (the gds workflow), the board, and the
+blind rounds, whose record is in `flex/`.
 
 ## From openPIO to Ticksplitter
 
@@ -107,13 +110,17 @@ checked in turn.**
   ordering, the encoder against metastable latches, an ISA checker written apart by another
   model from the documents alone (it found one RTL bug no lockstep bench had: a comparison at
   exactly 2^31 ticks), the host's two-clock write path, the SRAM macros against the flip-flop
-  models. Every proof has cover properties and planted bugs it must reject. **proved**
+  models. The proofs have cover properties and planted bugs they must reject, but for the host's
+  write path and the second proofs of the placer and of delivery. **proved**
 - **How many bugs are left.** Two teams, a fresh Claude session and Gemini, hunted apart in
   copies of the repository with one brief; a bug both found is a recapture. Round 1: 10 and 16
   bugs, 6 in common, so about 26 in all (95 %: 21-42) by Chapman's estimate, a floor, not a
   count. Of the 20 found, none was in the RTL: 13 in the programs (11 a promise at the edge of a range
   the tests stopped short of), 7 in the tools and tests; each fixed
-  ([docs/capture/](docs/capture/README.md), [docs/bugs.md](docs/bugs.md)). **tested**
+  ([docs/capture/](docs/capture/README.md), [docs/bugs.md](docs/bugs.md)). Round 2's first team
+  found 4 more, all promises of programs or tests at the edge of a range (`skew.asm`,
+  `edges2.asm`, `swd.asm`, `test_skew.py`), each fixed; its second team has not run yet, so
+  round 2 has no estimate. **tested**
 - **Netlists against each other** (`test/lec/lec.sh`): each netlist cut at its state, the miter
   swept by ABC. The routed netlist equals the synthesized one on all 11138 cut ports; the RTL
   equals the synthesized netlist on 11111 of them, the 27 left undecided, not refuted: the
@@ -153,7 +160,7 @@ the delays are: on the hardened netlist.
 
 - **A held-out round** ([flex/heldout/](flex/heldout/PREREG.md)): 8 protocols drawn from sigrok's
   decoders by a public randomness beacon at a round fixed in advance (drand 34469812,
-  2026-12-02 12:00 UTC), each handed to a fresh agent with only the manual and the simulator,
+  2026-12-02 12:00 UTC), each handed to a fresh agent told to use only the manual and the simulator,
   judged by hidden tests sealed by hash before any solver started. **7 of 8 passed** (predicted
   6): an AC '97 controller on the codec's bit clock, the SuperH AUD debug port at 10 MHz, an SD
   bus host, DMX512, RC-5 with its 36 kHz carrier, an AM2302 sensor, a stepper driver; 30 to 174
@@ -178,9 +185,9 @@ the delays are: on the hardened netlist.
 `sim/learn/learn.py` writes a receiver from a recording of a line: bit time, line code, CRC,
 clock pin. On 10 recordings drawn from sigrok's test dumps, keyed blind by another agent and
 hashed before the run, it learned **1 of 9** (predicted 5;
-[flex/learn/round1/](flex/learn/round1/README.md)). Each failure's cause is published:
-one-frame recordings, a near-edge heuristic, frame splitting on a noisy line; and two formats
-its families do not cover. It works on the formats it was written on and is kept as an
+[flex/learn/round1/](flex/learn/round1/README.md)). Each failure is analysed in the round's
+README: one-frame recordings, a near-edge heuristic, frame splitting on a noisy line, two formats
+its families do not cover; for one (USB PD) no cause was isolated. It works on the formats it was written on and is kept as an
 experiment, not a claim.
 
 ## Limits
@@ -199,16 +206,17 @@ experiment, not a claim.
   once in 0.13 years for the whole chip. The encoder outvotes a wrong latch (`tick_enc.sby`) and
   its flip-flop has a clock to settle, so this bounds, rather than counts, wrong codes.
   **tested** in simulation.
-- **Reset and three timing constraints are argued, not timed**: the unsynchronized reset (every
-  SM stopped at its release), the outputs' false path (the lines are delays by design), the
-  encoders' reduced hold uncertainty (`src/tick.sdc`). **argued**
+- **Reset and four timing constraints are argued, not timed** (`src/tick.sdc`): the
+  unsynchronized reset (every SM stopped at its release), the latches' data inputs (they sample
+  their line asynchronously), the outputs' false path (the lines are delays by design), the
+  reference line's first tap (the clock as data), the encoders' reduced hold uncertainty. **argued**
 - **Four placer patterns** differ from the model (consecutive-clock edges on one pin, among
   others); the model counts them in every program test and the report fails on any: none occur.
 - **Common mode.** The model and the RTL were written by the same agents from the same
   documents. The judges outside that: reference devices from the protocols' specifications,
   sigrok, the Pico's peripherals, a PC's USB and Ethernet stacks, and the ISA checker written
   apart.
-- **The learner** generalizes poorly beyond the formats it was written on (1 of 9, below).
+- **The learner** generalizes poorly beyond the formats it was written on (1 of 9, above).
 
 ## On silicon, first
 
@@ -218,7 +226,8 @@ copy of the clock, giving each tap's width and the reference line's length; the 
 from a placed edge looped into a timed input; each pin's latency per polarity; the clock's jitter
 against a clean external clock. The predictions above are checked then. If the lines disappoint,
 a gain of 0 makes it a clocked chip: every protocol with a few clocks a bit keeps working, as on
-the FPGA; 10BASE-T is the one that needs the ticks.
+the FPGA; what needs the ticks is what the ablation above lists (10BASE-T reception at 100 ppm,
+SWD at 1.6 MHz, the skew meter and the other measurements).
 
 ## How AI was used
 
@@ -227,9 +236,8 @@ and did the physical wiring. From the instruction set on, **Claude** (Anthropic)
 the documents, most of the model, RTL and harnesses, and decided what to accept; **Gemini**
 (Google) took scoped tasks in worktrees of their own with a written brief, wrote the ISA checker
 from the documents alone, and hunted bugs as the second capture-recapture team. Each checked the
-other: every Gemini change was read as a diff and run through the suite before it was committed
-(caught: a hand-written multiplier that hung synthesis, a fuzz feeder avoiding exactly the
-failing cases); Gemini's extended tests caught Claude's revert that broke pin masking.
+other: every Gemini change was read as a diff and run through the suite before it was
+committed, and Gemini's ISA checker and bug hunt judged Claude's RTL and programs.
 
 The method mattered more than the models: a runnable specification, a judge outside the design
 for every check, the judges mutation-tested, rounds pre-registered and drawn by a public beacon,
