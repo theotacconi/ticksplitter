@@ -34,7 +34,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - name: checkout repo
         uses: actions/checkout@v6
@@ -73,5 +73,15 @@ jobs:
         with:
           path: _site
 
+      # Right after the upload, GitHub's API sometimes lists no artifact yet ("No artifacts named
+      # github-pages", three runs on 2026-12-03): try again a minute later.
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+
+      - id: retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
