@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ticksplitter pipeline</title>
 <style>
-  body { margin: 0; background: #121316; color: #e0e0e0; display: grid; place-items: center;
-         min-height: 100vh; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
-  p { max-width: 60ch; text-align: center; color: #94a3b8; }
-  .err { color: #f97066; white-space: pre-wrap; text-align: left; font-family: ui-monospace, monospace; }
-  a { color: #38bdf8; }
+  /* The palette of index.html and scripts/timeline.py's page */
+  body { margin: 0; background: #121316; color: #64748b; display: grid; place-items: center;
+         min-height: 100vh; font: 12.5px/1.5 'SF Mono', Menlo, Monaco, Consolas, monospace; }
+  body.light { background: #ffffff; color: #57606a; }
+  p { max-width: 70ch; }
+  .err { color: #ef4444; white-space: pre-wrap; }
 </style>
 </head>
 <body>
 <!-- The program index.html last ran (its saved state), or ?example=<name>, through
      scripts/timeline.py in Pyodide; the page it renders replaces this one. -->
 <p id="status">Loading Python (Pyodide)…</p>
+<script>if ((localStorage.getItem("ts-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light") document.body.classList.add("light");</script>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
 <script>
 const FILES = ["sim/model/asm.py", "sim/model/chip.py", "sim/model/emu.py", "sim/model/host.py",
@@ -45,7 +47,7 @@ async function main() {
   py.globals.set("RUN", py.toPy(run));
   const html = py.runPython(`sim_web.pipeline(RUN["src"], list(RUN["words"]), RUN["clocks"],
                                                [tuple(e) for e in RUN.get("edges") or []],
-                                               name=RUN.get("name") or "program.asm")`);
+                                               name=RUN.get("name") or "program.asm", back="index.html")`);
   document.open(); document.write(html); document.close();
 }
 

@@ -57,12 +57,12 @@ def run(source: str, words: list[int], clocks: int, edges: list | None = None, p
 
 
 def pipeline(source: str, words: list[int], clocks: int, edges: list | None = None,
-             pullups: int = 0, name: str = "program.asm") -> str:
+             pullups: int = 0, name: str = "program.asm", back: str | None = None) -> str:
     """The same run as scripts/timeline.py's interactive page: every clock, the pipeline and pins."""
     import timeline
     trace = timeline.capture_trace(name, words, cycles=min(clocks, 50000), pullups=pullups,
                                    edges=[tuple(e) for e in edges or []], source=source)
-    return timeline.render_html(trace)
+    return timeline.render_html(trace, back=back)
 
 
 def example(name: str) -> dict:

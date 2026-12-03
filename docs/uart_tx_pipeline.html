@@ -22,9 +22,13 @@ header {
   padding: 9px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
 }
 header h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .2px; }
-.badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); }
-.badge.ok { color: var(--green); border-color: rgba(34,197,94,.4); }
-.badge.bad { color: var(--red); border-color: rgba(239,68,68,.5); font-weight: 700; }
+.badge { font-size: 11px; color: var(--muted); }
+.badge:empty { display: none; }
+.badge + .badge::before { content: "· "; color: var(--border); }
+.badge.ok { color: var(--green); }
+.badge.bad { color: var(--red); font-weight: 700; }
+a.back { color: var(--blue); text-decoration: none; margin-right: 4px; }
+a.back:hover { text-decoration: underline; }
 .spacer { flex: 1; }
 
 .tabs { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; }
@@ -190,30 +194,26 @@ tbody tr.row-sel td.col-note { background-color: #232833; }
   background: var(--panel2); border-bottom: 1px solid var(--border);
 }
 input[type=range] { flex: 1; accent-color: var(--blue); cursor: pointer; }
-.tl-main { display: grid; grid-template-columns: 360px 1fr; flex: 1; min-height: 0; }
+.tl-main { display: grid; grid-template-rows: auto 1fr; flex: 1; min-height: 0; }
 #sidebar {
-  display: flex; flex-direction: column; border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; border-top: 1px solid var(--border);
   background: var(--panel); min-height: 0;
 }
 .regs {
-  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 10px 12px;
+  display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 6px 16px;
   border-bottom: 1px solid var(--border); font-size: 11.5px;
 }
-.reg { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 7px; }
-.reg span { color: var(--muted); font-size: 10px; display: block; }
+.reg span { color: var(--muted); margin-right: 6px; }
 .reg b { font-weight: 700; }
 .reg.c-blue b { color: var(--blue); }
 .reg.c-yellow b { color: var(--yellow); }
 .reg.c-purple b { color: var(--purple); }
 .reg.c-amber b { color: var(--amber); }
 .reg.c-red b { color: var(--red); }
-#stall-banner {
-  padding: 5px 12px; font-size: 11px; color: var(--amber); background: rgba(245,158,11,.08);
-  border-bottom: 1px solid var(--border); min-height: 25px;
-}
+#stall-banner { margin-left: auto; color: var(--amber); }
 #code { flex: 1; overflow: auto; padding: 6px 0; }
 .code-row {
-  display: grid; grid-template-columns: 28px 46px 1fr; gap: 6px; padding: 2px 10px;
+  display: grid; grid-template-columns: 32px 72px 1fr; gap: 8px; padding: 1px 16px;
   cursor: pointer; border-left: 3px solid transparent; white-space: pre;
 }
 .code-row:hover { background: rgba(255,255,255,.03); }
@@ -232,8 +232,7 @@ input[type=range] { flex: 1; accent-color: var(--blue); cursor: pointer; }
   padding: 8px 10px; font-size: 11px; line-height: 1.5; max-width: 340px;
   box-shadow: 0 8px 24px rgba(0,0,0,.55);
 }
-.hint { padding: 4px 16px; font-size: 10.5px; color: var(--muted); background: var(--panel);
-  border-top: 1px solid var(--border); display: flex; gap: 16px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 10.5px; margin-left: auto; }
 
 /* ---------------- Light theme ---------------- */
 body.light {
@@ -280,6 +279,7 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
 </head>
 <body>
 <header>
+  <a id="back" class="back" href="" style="display:none" title="Back to the editor">← Editor</a>
   <h1 id="hdr-title"></h1>
   <span class="badge" id="hdr-clk"></span>
   <span class="badge" id="hdr-tx"></span>
@@ -293,26 +293,25 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
   <div id="pipe-actions" style="display:flex;gap:8px;align-items:center">
     <button id="btn-compact" class="active-toggle" title="Collapse long idle clock gaps">Compact gaps</button>
   </div>
-  <div id="tl-actions" style="display:none;gap:8px;align-items:center">
-    <button id="btn-prev-edge" title="Jump to previous scheduled edge (p)">◀ Edge</button>
-    <button id="btn-next-edge" title="Jump to next scheduled edge (n)">Edge ▶</button>
-    <button id="btn-zoom-in" title="Zoom in (+)">Zoom +</button>
-    <button id="btn-zoom-out" title="Zoom out (-)">Zoom −</button>
-    <button id="btn-fit" title="Fit entire timeline (0)">Fit</button>
+  <div id="tl-actions" style="display:none;gap:6px;align-items:center">
+    <button id="btn-zoom-out" title="Zoom out (-)">−</button>
+    <button id="btn-zoom-in" title="Zoom in (+)">+</button>
+    <button id="btn-fit" title="Fit the whole run (0)">Fit</button>
   </div>
-  <button id="btn-theme" title="Switch light / dark theme">☀ Light</button>
-  <button id="btn-export" class="primary" title="Download current view as SVG (in the current theme)">Export SVG</button>
+  <button id="btn-export" title="Download this view as SVG, in the current theme">SVG ↓</button>
+  <button id="btn-theme" title="Light or dark theme">☀ Light</button>
 </header>
 
 <!-- Pipeline View (default) -->
 <section id="view-pipe" class="view active">
   <div class="pipe-legend">
-    <span><b style="color:var(--text)">1 col = 1 clock (256 ticks)</b></span>
-    <span class="lg"><span class="pill-demo st-ex">EX</span> Execute (1 clk)</span>
-    <span class="lg"><span class="pill-demo st-stall">STALL</span> Wait FIFO / queue</span>
-    <span class="lg"><span style="display:inline-block;width:18px;height:4px;background:rgba(167,139,250,.65);border-radius:2px"></span> Q (in 4-entry queue)</span>
-    <span class="lg"><span class="pill-demo st-arm">ARM</span> Delay line arm (1 clk before T)</span>
-    <span class="lg"><span class="pill-demo st-out">OUT 1</span> Pin changes at exact tick (yellow bar = sub-clock offset)</span>
+    <span>1 column = 1 clock = 256 ticks</span>
+    <span class="lg"><span class="pill-demo st-ex">EX</span> executes</span>
+    <span class="lg"><span class="pill-demo st-stall">STALL</span> waits</span>
+    <span class="lg"><span style="display:inline-block;width:18px;height:4px;background:rgba(167,139,250,.65);border-radius:2px"></span> queued</span>
+    <span class="lg"><span class="pill-demo st-arm">ARM</span> delay line armed</span>
+    <span class="lg"><span class="pill-demo st-out">OUT 1</span> the pin changes; the yellow bar is the tick</span>
+    <span class="hint">hover for ticks · click a clock to open it in Timeline</span>
   </div>
   <div class="pipe-wrap" id="pipe-wrap">
     <table class="pipe" id="pipe-table"></table>
@@ -327,28 +326,26 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
     <button id="btn-play" title="Play / Pause (Space)">▶ Play</button>
     <button id="btn-fwd" title="Step forward 1 clock (→)">▶</button>
     <button id="btn-end" title="Last clock">⏭</button>
+    <button id="btn-prev-edge" title="Previous scheduled edge (p)">◀ edge</button>
+    <button id="btn-next-edge" title="Next scheduled edge (n)">edge ▶</button>
     <input id="scrubber" type="range" min="0" max="1" value="0">
-    <span id="clk-readout" style="min-width:130px;text-align:right;color:var(--blue)"></span>
+    <span id="clk-readout" style="min-width:150px;text-align:right;color:var(--blue)"></span>
   </div>
   <div class="tl-main">
-    <aside id="sidebar">
-      <div class="regs" id="regs"></div>
-      <div id="stall-banner"></div>
-      <div id="code"></div>
-    </aside>
     <section id="viewport">
       <canvas id="canvas"></canvas>
     </section>
+    <aside id="sidebar">
+      <div class="regs" id="regs"></div>
+      <div id="code"></div>
+    </aside>
   </div>
 </section>
 
 <div id="tooltip"></div>
-<div class="hint" id="hint-bar">
-  <span>Hover any pipeline stage or data cell for exact ticks, ns, and sub-clock offset · Click a clock header to inspect it on the Timeline tab</span>
-</div>
 
 <script>
-const D = {"name":"uart_tx.asm","clockHz":50000000.0,"txWords":[215],"rxWords":[],"totalClocks":4492,"finalT":1113168,"lateCount":0,"unit":1,"listing":[{"pc":0,"line":13,"label":"","code":"set pins, 1","comment":"idle high"},{"pc":1,"line":14,"label":"","code":"set pindirs, 1","comment":""},{"pc":2,"line":16,"label":"","code":"pull block","comment":""},{"pc":3,"line":17,"label":"","code":"time at least now + 768ticks","comment":"after idle: 3 clocks ahead; back-to-back: keep T"},{"pc":4,"line":18,"label":"","code":"set pins, 0 @t","comment":"start bit (>= 2 clocks ahead -> on time)"},{"pc":5,"line":19,"label":"","code":"set y, 7","comment":""},{"pc":6,"line":21,"label":"bit:","code":"time + x","comment":""},{"pc":7,"line":22,"label":"","code":"out pins, 1 @t","comment":"8 data bits, LSB first"},{"pc":8,"line":23,"label":"","code":"jmp y--, bit","comment":""},{"pc":9,"line":24,"label":"","code":"time + x","comment":""},{"pc":10,"line":25,"label":"","code":"set pins, 1 @t","comment":"stop bit"},{"pc":11,"line":26,"label":"","code":"time + x","comment":"earliest start of next frame"}],"pins":[{"id":0,"name":"PIN 0 (TX)","color":"#22c55e","init":0,"edges":[[512,1],[2048,0],[113160,1],[446496,0],[557608,1],[668720,0],[779832,1]]}],"actions":[{"kind":"immediate","tTarget":256,"tIssued":0,"clkIssued":0,"pc":0,"latch":0,"mask":1,"val":1,"late":false,"lead":0},{"kind":"immediate","tTarget":512,"tIssued":256,"clkIssued":1,"pc":1,"latch":1,"mask":1,"val":1,"late":false,"lead":0},{"kind":"timed","tTarget":2048,"tIssued":1536,"clkIssued":6,"pc":4,"latch":0,"mask":1,"val":0,"late":false,"lead":512},{"kind":"timed","tTarget":113160,"tIssued":2304,"clkIssued":9,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":110856},{"kind":"timed","tTarget":224272,"tIssued":3072,"clkIssued":12,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":221200},{"kind":"timed","tTarget":335384,"tIssued":3840,"clkIssued":15,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":331544},{"kind":"timed","tTarget":446496,"tIssued":4608,"clkIssued":18,"pc":7,"latch":0,"mask":1,"val":0,"late":false,"lead":441888},{"kind":"timed","tTarget":557608,"tIssued":112896,"clkIssued":441,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":444712},{"kind":"timed","tTarget":668720,"tIssued":224000,"clkIssued":875,"pc":7,"latch":0,"mask":1,"val":0,"late":false,"lead":444720},{"kind":"timed","tTarget":779832,"tIssued":335104,"clkIssued":1309,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":444728},{"kind":"timed","tTarget":890944,"tIssued":446208,"clkIssued":1743,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":444736},{"kind":"timed","tTarget":1002056,"tIssued":557312,"clkIssued":2177,"pc":10,"latch":0,"mask":1,"val":1,"late":false,"lead":444744}],"samples":[],"execRows":[{"idx":0,"pc":0,"clkStart":0,"clkExec":0,"stall":"","note":"pin\u21901 (now)","writeKind":"immediate","tTarget":256,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":1,"pc":1,"clkStart":1,"clkExec":1,"stall":"","note":"dir\u21901","writeKind":"immediate","tTarget":512,"pinMask":1,"pinVal":1,"latch":1,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":2,"pc":2,"clkStart":2,"clkExec":4,"stall":"PULL","note":"OSR\u21900xD7 (11010111)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":3,"pc":3,"clkStart":5,"clkExec":5,"stall":"","note":"T\u21902048t","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":4,"pc":4,"clkStart":6,"clkExec":6,"stall":"","note":"pin\u21900 @ 2048t","writeKind":"timed","tTarget":2048,"pinMask":1,"pinVal":0,"latch":0,"late":false,"lead":512,"sampleTick":null,"sampleVal":null},{"idx":5,"pc":5,"clkStart":7,"clkExec":7,"stall":"","note":"Y\u21907","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":6,"pc":6,"clkStart":8,"clkExec":8,"stall":"","note":"T\u2190113160t (+8t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":7,"pc":7,"clkStart":9,"clkExec":9,"stall":"","note":"pin\u21901 @ 113160t (+8t)","writeKind":"timed","tTarget":113160,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":110856,"sampleTick":null,"sampleVal":null},{"idx":8,"pc":8,"clkStart":10,"clkExec":10,"stall":"","note":"Y\u21906","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":9,"pc":6,"clkStart":11,"clkExec":11,"stall":"","note":"T\u2190224272t (+16t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":10,"pc":7,"clkStart":12,"clkExec":12,"stall":"","note":"pin\u21901 @ 224272t (+16t)","writeKind":"timed","tTarget":224272,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":221200,"sampleTick":null,"sampleVal":null},{"idx":11,"pc":8,"clkStart":13,"clkExec":13,"stall":"","note":"Y\u21905","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":12,"pc":6,"clkStart":14,"clkExec":14,"stall":"","note":"T\u2190335384t (+24t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":13,"pc":7,"clkStart":15,"clkExec":15,"stall":"","note":"pin\u21901 @ 335384t (+24t)","writeKind":"timed","tTarget":335384,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":331544,"sampleTick":null,"sampleVal":null},{"idx":14,"pc":8,"clkStart":16,"clkExec":16,"stall":"","note":"Y\u21904","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":15,"pc":6,"clkStart":17,"clkExec":17,"stall":"","note":"T\u2190446496t (+32t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":16,"pc":7,"clkStart":18,"clkExec":18,"stall":"","note":"pin\u21900 @ 446496t (+32t)","writeKind":"timed","tTarget":446496,"pinMask":1,"pinVal":0,"latch":0,"late":false,"lead":441888,"sampleTick":null,"sampleVal":null},{"idx":17,"pc":8,"clkStart":19,"clkExec":19,"stall":"","note":"Y\u21903","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":18,"pc":6,"clkStart":20,"clkExec":20,"stall":"","note":"T\u2190557608t (+40t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":19,"pc":7,"clkStart":21,"clkExec":441,"stall":"QUEUE","note":"pin\u21901 @ 557608t (+40t)","writeKind":"timed","tTarget":557608,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444712,"sampleTick":null,"sampleVal":null},{"idx":20,"pc":8,"clkStart":442,"clkExec":442,"stall":"","note":"Y\u21902","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":21,"pc":6,"clkStart":443,"clkExec":443,"stall":"","note":"T\u2190668720t (+48t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":22,"pc":7,"clkStart":444,"clkExec":875,"stall":"QUEUE","note":"pin\u21900 @ 668720t (+48t)","writeKind":"timed","tTarget":668720,"pinMask":1,"pinVal":0,"latch":0,"late":false,"lead":444720,"sampleTick":null,"sampleVal":null},{"idx":23,"pc":8,"clkStart":876,"clkExec":876,"stall":"","note":"Y\u21901","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":24,"pc":6,"clkStart":877,"clkExec":877,"stall":"","note":"T\u2190779832t (+56t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":25,"pc":7,"clkStart":878,"clkExec":1309,"stall":"QUEUE","note":"pin\u21901 @ 779832t (+56t)","writeKind":"timed","tTarget":779832,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444728,"sampleTick":null,"sampleVal":null},{"idx":26,"pc":8,"clkStart":1310,"clkExec":1310,"stall":"","note":"Y\u21900","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":27,"pc":6,"clkStart":1311,"clkExec":1311,"stall":"","note":"T\u2190890944t (+64t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":28,"pc":7,"clkStart":1312,"clkExec":1743,"stall":"QUEUE","note":"pin\u21901 @ 890944t (+64t)","writeKind":"timed","tTarget":890944,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444736,"sampleTick":null,"sampleVal":null},{"idx":29,"pc":8,"clkStart":1744,"clkExec":1744,"stall":"","note":"Y\u219065535","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":30,"pc":9,"clkStart":1745,"clkExec":1745,"stall":"","note":"T\u21901002056t (+72t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":31,"pc":10,"clkStart":1746,"clkExec":2177,"stall":"QUEUE","note":"pin\u21901 @ 1002056t (+72t)","writeKind":"timed","tTarget":1002056,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444744,"sampleTick":null,"sampleVal":null},{"idx":32,"pc":11,"clkStart":2178,"clkExec":2178,"stall":"","note":"T\u21901113168t (+80t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":33,"pc":2,"clkStart":2179,"clkExec":null,"stall":"PULL","note":"waiting (pull)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null}],"clocks":[[0,0,null,null,55556,0,0,0,0,"",0,[]],[1,1,null,null,55556,0,0,0,0,"",0,[]],[2,2,null,null,55556,0,0,0,0,"",0,[]],[3,2,null,null,55556,0,0,0,0,"PULL",0,[]],[5,3,null,null,55556,0,215,0,0,"",0,[]],[6,4,2048,null,55556,0,215,0,0,"",0,[]],[7,5,2048,null,55556,0,215,0,1,"",0,[2048]],[8,6,2048,null,55556,7,215,0,0,"",0,[]],[9,7,113160,null,55556,7,215,0,0,"",0,[]],[10,8,113160,null,55556,7,107,0,1,"",0,[113160]],[11,6,113160,null,55556,6,107,0,1,"",0,[113160]],[12,7,224272,null,55556,6,107,0,1,"",0,[113160]],[13,8,224272,null,55556,6,53,0,2,"",0,[113160,224272]],[14,6,224272,null,55556,5,53,0,2,"",0,[113160,224272]],[15,7,335384,null,55556,5,53,0,2,"",0,[113160,224272]],[16,8,335384,null,55556,5,26,0,3,"",0,[113160,224272,335384]],[17,6,335384,null,55556,4,26,0,3,"",0,[113160,224272,335384]],[18,7,446496,null,55556,4,26,0,3,"",0,[113160,224272,335384]],[19,8,446496,null,55556,4,13,0,4,"",0,[113160,224272,335384,446496]],[20,6,446496,null,55556,3,13,0,4,"",0,[113160,224272,335384,446496]],[21,7,557608,null,55556,3,13,0,4,"",0,[113160,224272,335384,446496]],[22,7,557608,null,55556,3,13,0,4,"QUEUE",0,[113160,224272,335384,446496]],[442,8,557608,null,55556,3,6,0,4,"QUEUE",0,[224272,335384,446496,557608]],[443,6,557608,null,55556,2,6,0,4,"QUEUE",0,[224272,335384,446496,557608]],[444,7,668720,null,55556,2,6,0,4,"QUEUE",0,[224272,335384,446496,557608]],[876,8,668720,null,55556,2,3,0,4,"QUEUE",0,[335384,446496,557608,668720]],[877,6,668720,null,55556,1,3,0,4,"QUEUE",0,[335384,446496,557608,668720]],[878,7,779832,null,55556,1,3,0,4,"QUEUE",0,[335384,446496,557608,668720]],[1310,8,779832,null,55556,1,1,0,4,"QUEUE",0,[446496,557608,668720,779832]],[1311,6,779832,null,55556,0,1,0,4,"QUEUE",0,[446496,557608,668720,779832]],[1312,7,890944,null,55556,0,1,0,4,"QUEUE",0,[446496,557608,668720,779832]],[1744,8,890944,null,55556,0,0,0,4,"QUEUE",0,[557608,668720,779832,890944]],[1745,9,890944,null,55556,65535,0,0,4,"QUEUE",0,[557608,668720,779832,890944]],[1746,10,1002056,null,55556,65535,0,0,4,"QUEUE",0,[557608,668720,779832,890944]],[2178,11,1002056,null,55556,65535,0,0,4,"QUEUE",0,[668720,779832,890944,1002056]],[2179,2,1113168,null,55556,65535,0,0,4,"QUEUE",0,[668720,779832,890944,1002056]],[2180,2,1113168,null,55556,65535,0,0,4,"PULL",0,[668720,779832,890944,1002056]],[2612,2,1113168,null,55556,65535,0,0,3,"PULL",0,[779832,890944,1002056]],[3046,2,1113168,null,55556,65535,0,0,2,"PULL",0,[890944,1002056]],[3480,2,1113168,null,55556,65535,0,0,1,"PULL",0,[1002056]],[3914,2,1113168,null,55556,65535,0,0,0,"PULL",0,[]],[4491,2,1113168,null,55556,65535,0,0,0,"PULL",0,[]]]};
+const D = {"name":"uart_tx.asm","back":null,"clockHz":50000000.0,"txWords":[215],"rxWords":[],"totalClocks":4492,"finalT":1113168,"lateCount":0,"unit":1,"listing":[{"pc":0,"line":13,"label":"","code":"set pins, 1","comment":"idle high"},{"pc":1,"line":14,"label":"","code":"set pindirs, 1","comment":""},{"pc":2,"line":16,"label":"","code":"pull block","comment":""},{"pc":3,"line":17,"label":"","code":"time at least now + 768ticks","comment":"after idle: 3 clocks ahead; back-to-back: keep T"},{"pc":4,"line":18,"label":"","code":"set pins, 0 @t","comment":"start bit (>= 2 clocks ahead -> on time)"},{"pc":5,"line":19,"label":"","code":"set y, 7","comment":""},{"pc":6,"line":21,"label":"bit:","code":"time + x","comment":""},{"pc":7,"line":22,"label":"","code":"out pins, 1 @t","comment":"8 data bits, LSB first"},{"pc":8,"line":23,"label":"","code":"jmp y--, bit","comment":""},{"pc":9,"line":24,"label":"","code":"time + x","comment":""},{"pc":10,"line":25,"label":"","code":"set pins, 1 @t","comment":"stop bit"},{"pc":11,"line":26,"label":"","code":"time + x","comment":"earliest start of next frame"}],"pins":[{"id":0,"name":"PIN 0 (TX)","color":"#22c55e","init":0,"edges":[[512,1],[2048,0],[113160,1],[446496,0],[557608,1],[668720,0],[779832,1]]}],"actions":[{"kind":"immediate","tTarget":256,"tIssued":0,"clkIssued":0,"pc":0,"latch":0,"mask":1,"val":1,"late":false,"lead":0},{"kind":"immediate","tTarget":512,"tIssued":256,"clkIssued":1,"pc":1,"latch":1,"mask":1,"val":1,"late":false,"lead":0},{"kind":"timed","tTarget":2048,"tIssued":1536,"clkIssued":6,"pc":4,"latch":0,"mask":1,"val":0,"late":false,"lead":512},{"kind":"timed","tTarget":113160,"tIssued":2304,"clkIssued":9,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":110856},{"kind":"timed","tTarget":224272,"tIssued":3072,"clkIssued":12,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":221200},{"kind":"timed","tTarget":335384,"tIssued":3840,"clkIssued":15,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":331544},{"kind":"timed","tTarget":446496,"tIssued":4608,"clkIssued":18,"pc":7,"latch":0,"mask":1,"val":0,"late":false,"lead":441888},{"kind":"timed","tTarget":557608,"tIssued":112896,"clkIssued":441,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":444712},{"kind":"timed","tTarget":668720,"tIssued":224000,"clkIssued":875,"pc":7,"latch":0,"mask":1,"val":0,"late":false,"lead":444720},{"kind":"timed","tTarget":779832,"tIssued":335104,"clkIssued":1309,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":444728},{"kind":"timed","tTarget":890944,"tIssued":446208,"clkIssued":1743,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":444736},{"kind":"timed","tTarget":1002056,"tIssued":557312,"clkIssued":2177,"pc":10,"latch":0,"mask":1,"val":1,"late":false,"lead":444744}],"samples":[],"execRows":[{"idx":0,"pc":0,"clkStart":0,"clkExec":0,"stall":"","note":"pin\u21901 (now)","writeKind":"immediate","tTarget":256,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":1,"pc":1,"clkStart":1,"clkExec":1,"stall":"","note":"dir\u21901","writeKind":"immediate","tTarget":512,"pinMask":1,"pinVal":1,"latch":1,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":2,"pc":2,"clkStart":2,"clkExec":4,"stall":"PULL","note":"OSR\u21900xD7 (11010111)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":3,"pc":3,"clkStart":5,"clkExec":5,"stall":"","note":"T\u21902048t","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":4,"pc":4,"clkStart":6,"clkExec":6,"stall":"","note":"pin\u21900 @ 2048t","writeKind":"timed","tTarget":2048,"pinMask":1,"pinVal":0,"latch":0,"late":false,"lead":512,"sampleTick":null,"sampleVal":null},{"idx":5,"pc":5,"clkStart":7,"clkExec":7,"stall":"","note":"Y\u21907","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":6,"pc":6,"clkStart":8,"clkExec":8,"stall":"","note":"T\u2190113160t (+8t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":7,"pc":7,"clkStart":9,"clkExec":9,"stall":"","note":"pin\u21901 @ 113160t (+8t)","writeKind":"timed","tTarget":113160,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":110856,"sampleTick":null,"sampleVal":null},{"idx":8,"pc":8,"clkStart":10,"clkExec":10,"stall":"","note":"Y\u21906","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":9,"pc":6,"clkStart":11,"clkExec":11,"stall":"","note":"T\u2190224272t (+16t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":10,"pc":7,"clkStart":12,"clkExec":12,"stall":"","note":"pin\u21901 @ 224272t (+16t)","writeKind":"timed","tTarget":224272,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":221200,"sampleTick":null,"sampleVal":null},{"idx":11,"pc":8,"clkStart":13,"clkExec":13,"stall":"","note":"Y\u21905","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":12,"pc":6,"clkStart":14,"clkExec":14,"stall":"","note":"T\u2190335384t (+24t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":13,"pc":7,"clkStart":15,"clkExec":15,"stall":"","note":"pin\u21901 @ 335384t (+24t)","writeKind":"timed","tTarget":335384,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":331544,"sampleTick":null,"sampleVal":null},{"idx":14,"pc":8,"clkStart":16,"clkExec":16,"stall":"","note":"Y\u21904","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":15,"pc":6,"clkStart":17,"clkExec":17,"stall":"","note":"T\u2190446496t (+32t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":16,"pc":7,"clkStart":18,"clkExec":18,"stall":"","note":"pin\u21900 @ 446496t (+32t)","writeKind":"timed","tTarget":446496,"pinMask":1,"pinVal":0,"latch":0,"late":false,"lead":441888,"sampleTick":null,"sampleVal":null},{"idx":17,"pc":8,"clkStart":19,"clkExec":19,"stall":"","note":"Y\u21903","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":18,"pc":6,"clkStart":20,"clkExec":20,"stall":"","note":"T\u2190557608t (+40t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":19,"pc":7,"clkStart":21,"clkExec":441,"stall":"QUEUE","note":"pin\u21901 @ 557608t (+40t)","writeKind":"timed","tTarget":557608,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444712,"sampleTick":null,"sampleVal":null},{"idx":20,"pc":8,"clkStart":442,"clkExec":442,"stall":"","note":"Y\u21902","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":21,"pc":6,"clkStart":443,"clkExec":443,"stall":"","note":"T\u2190668720t (+48t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":22,"pc":7,"clkStart":444,"clkExec":875,"stall":"QUEUE","note":"pin\u21900 @ 668720t (+48t)","writeKind":"timed","tTarget":668720,"pinMask":1,"pinVal":0,"latch":0,"late":false,"lead":444720,"sampleTick":null,"sampleVal":null},{"idx":23,"pc":8,"clkStart":876,"clkExec":876,"stall":"","note":"Y\u21901","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":24,"pc":6,"clkStart":877,"clkExec":877,"stall":"","note":"T\u2190779832t (+56t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":25,"pc":7,"clkStart":878,"clkExec":1309,"stall":"QUEUE","note":"pin\u21901 @ 779832t (+56t)","writeKind":"timed","tTarget":779832,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444728,"sampleTick":null,"sampleVal":null},{"idx":26,"pc":8,"clkStart":1310,"clkExec":1310,"stall":"","note":"Y\u21900","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":27,"pc":6,"clkStart":1311,"clkExec":1311,"stall":"","note":"T\u2190890944t (+64t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":28,"pc":7,"clkStart":1312,"clkExec":1743,"stall":"QUEUE","note":"pin\u21901 @ 890944t (+64t)","writeKind":"timed","tTarget":890944,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444736,"sampleTick":null,"sampleVal":null},{"idx":29,"pc":8,"clkStart":1744,"clkExec":1744,"stall":"","note":"Y\u219065535","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":30,"pc":9,"clkStart":1745,"clkExec":1745,"stall":"","note":"T\u21901002056t (+72t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":31,"pc":10,"clkStart":1746,"clkExec":2177,"stall":"QUEUE","note":"pin\u21901 @ 1002056t (+72t)","writeKind":"timed","tTarget":1002056,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444744,"sampleTick":null,"sampleVal":null},{"idx":32,"pc":11,"clkStart":2178,"clkExec":2178,"stall":"","note":"T\u21901113168t (+80t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":33,"pc":2,"clkStart":2179,"clkExec":null,"stall":"PULL","note":"waiting (pull)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null}],"clocks":[[0,0,null,null,55556,0,0,0,0,"",0,[]],[1,1,null,null,55556,0,0,0,0,"",0,[]],[2,2,null,null,55556,0,0,0,0,"",0,[]],[3,2,null,null,55556,0,0,0,0,"PULL",0,[]],[5,3,null,null,55556,0,215,0,0,"",0,[]],[6,4,2048,null,55556,0,215,0,0,"",0,[]],[7,5,2048,null,55556,0,215,0,1,"",0,[2048]],[8,6,2048,null,55556,7,215,0,0,"",0,[]],[9,7,113160,null,55556,7,215,0,0,"",0,[]],[10,8,113160,null,55556,7,107,0,1,"",0,[113160]],[11,6,113160,null,55556,6,107,0,1,"",0,[113160]],[12,7,224272,null,55556,6,107,0,1,"",0,[113160]],[13,8,224272,null,55556,6,53,0,2,"",0,[113160,224272]],[14,6,224272,null,55556,5,53,0,2,"",0,[113160,224272]],[15,7,335384,null,55556,5,53,0,2,"",0,[113160,224272]],[16,8,335384,null,55556,5,26,0,3,"",0,[113160,224272,335384]],[17,6,335384,null,55556,4,26,0,3,"",0,[113160,224272,335384]],[18,7,446496,null,55556,4,26,0,3,"",0,[113160,224272,335384]],[19,8,446496,null,55556,4,13,0,4,"",0,[113160,224272,335384,446496]],[20,6,446496,null,55556,3,13,0,4,"",0,[113160,224272,335384,446496]],[21,7,557608,null,55556,3,13,0,4,"",0,[113160,224272,335384,446496]],[22,7,557608,null,55556,3,13,0,4,"QUEUE",0,[113160,224272,335384,446496]],[442,8,557608,null,55556,3,6,0,4,"QUEUE",0,[224272,335384,446496,557608]],[443,6,557608,null,55556,2,6,0,4,"QUEUE",0,[224272,335384,446496,557608]],[444,7,668720,null,55556,2,6,0,4,"QUEUE",0,[224272,335384,446496,557608]],[876,8,668720,null,55556,2,3,0,4,"QUEUE",0,[335384,446496,557608,668720]],[877,6,668720,null,55556,1,3,0,4,"QUEUE",0,[335384,446496,557608,668720]],[878,7,779832,null,55556,1,3,0,4,"QUEUE",0,[335384,446496,557608,668720]],[1310,8,779832,null,55556,1,1,0,4,"QUEUE",0,[446496,557608,668720,779832]],[1311,6,779832,null,55556,0,1,0,4,"QUEUE",0,[446496,557608,668720,779832]],[1312,7,890944,null,55556,0,1,0,4,"QUEUE",0,[446496,557608,668720,779832]],[1744,8,890944,null,55556,0,0,0,4,"QUEUE",0,[557608,668720,779832,890944]],[1745,9,890944,null,55556,65535,0,0,4,"QUEUE",0,[557608,668720,779832,890944]],[1746,10,1002056,null,55556,65535,0,0,4,"QUEUE",0,[557608,668720,779832,890944]],[2178,11,1002056,null,55556,65535,0,0,4,"QUEUE",0,[668720,779832,890944,1002056]],[2179,2,1113168,null,55556,65535,0,0,4,"QUEUE",0,[668720,779832,890944,1002056]],[2180,2,1113168,null,55556,65535,0,0,4,"PULL",0,[668720,779832,890944,1002056]],[2612,2,1113168,null,55556,65535,0,0,3,"PULL",0,[779832,890944,1002056]],[3046,2,1113168,null,55556,65535,0,0,2,"PULL",0,[890944,1002056]],[3480,2,1113168,null,55556,65535,0,0,1,"PULL",0,[1002056]],[3914,2,1113168,null,55556,65535,0,0,0,"PULL",0,[]],[4491,2,1113168,null,55556,65535,0,0,0,"PULL",0,[]]]};
 
 // ---------------- Theme ----------------
 // Drawing code is written in dark colors; in light theme tc() maps them, for the canvas
@@ -446,6 +443,7 @@ function singleBitOf(mask, val) {
 
 // Header badges
 document.getElementById("hdr-title").textContent = D.name;
+if (D.back) { const b = document.getElementById("back"); b.href = D.back; b.style.display = ""; }
 document.getElementById("hdr-clk").textContent = (D.clockHz / 1e6) + " MHz · 256 ticks/clk";
 document.getElementById("hdr-tx").textContent = D.txWords.length
   ? "TX: " + D.txWords.map(w => w <= 0xFF ? `0b${w.toString(2).padStart(8,"0")} (0x${w.toString(16).toUpperCase().padStart(2,"0")})` : `0x${w.toString(16).toUpperCase()}`).join(", ")
@@ -889,7 +887,7 @@ function updateSidebar() {
   const [_, pc, T, E, x, y, osr, isr, qLen, stall, late] = st;
   const nowTicks = curClk * 256;
   document.getElementById("clk-readout").textContent = `clk ${curClk} (${fmtNs(nowTicks)})`;
-  scrubber.value = curClk;
+  if (Number(scrubber.value) !== curClk) scrubber.value = curClk;
 
   const regs = [
     ["now", `${nowTicks} ticks`, "c-blue"],
@@ -904,12 +902,17 @@ function updateSidebar() {
 
   document.getElementById("regs").innerHTML = regs.map(
     ([k, v, cls]) => `<div class="reg ${cls}"><span>${k}</span><b>${v}</b></div>`
-  ).join("");
+  ).join("") + `<div id="stall-banner"></div>`;
 
   const sb = document.getElementById("stall-banner");
   sb.textContent = STALL_TEXT[stall] || ("stalled: " + stall);
   sb.style.color = stall ? "var(--amber)" : "var(--green)";
   codeRows.forEach((r, i) => r.classList.toggle("active", i === pc));
+  const row = codeRows[pc];
+  if (row) {                                   // keep the running line in sight
+    const top = row.offsetTop - codeEl.offsetTop, h = codeEl.clientHeight;
+    if (top < codeEl.scrollTop || top > codeEl.scrollTop + h - 20) codeEl.scrollTop = top - h / 3;
+  }
 }
 
 const viewport = document.getElementById("viewport");
@@ -930,10 +933,22 @@ function layoutGeometry() {
   const yAxis = yQueue + Q_H + 16;
   return { W, H, plotW, yPins, yQueue, yAxis };
 }
+viewport.style.height = (layoutGeometry().yAxis + 40) + "px";   // the plot's height; the code takes the rest
 function xOf(t, plotW) { return LEFT + (t - viewT0) / (viewT1 - viewT0) * plotW; }
 function tOf(x, plotW) { return viewT0 + (x - LEFT) / plotW * (viewT1 - viewT0); }
 
+// Every change (scrubber, play, pan, zoom) asks for a frame; the drawing runs once per frame,
+// so a fast drag never queues up redraws.
+let framePending = 0, sidebarPending = false;
 function drawTimeline() {
+  if (!framePending) framePending = requestAnimationFrame(() => {
+    framePending = 0;
+    if (sidebarPending) { sidebarPending = false; updateSidebar(); }
+    drawTimelineNow();
+  });
+}
+
+function drawTimelineNow() {
   if (activeTab !== "tl") return;
   const dpr = window.devicePixelRatio || 1;
   const g = layoutGeometry();
@@ -1075,7 +1090,9 @@ function drawTimeline() {
 
 function setClock(c) {
   curClk = Math.max(0, Math.min(D.totalClocks - 1, Math.round(c)));
-  updateSidebar();
+  const now = curClk * 256, span = viewT1 - viewT0;      // the view follows the cursor
+  if (now < viewT0 || now > viewT1) { viewT0 = now - span / 3; viewT1 = viewT0 + span; }
+  sidebarPending = true;
   drawTimeline();
 }
 
@@ -1218,15 +1235,13 @@ function switchTab(tab) {
   document.getElementById("view-tl").classList.toggle("active", tab === "tl");
   document.getElementById("pipe-actions").style.display = tab === "pipe" ? "flex" : "none";
   document.getElementById("tl-actions").style.display = tab === "tl" ? "flex" : "none";
-  document.getElementById("hint-bar").innerHTML = tab === "pipe"
-    ? "<span>Hover any pipeline stage or data cell for exact ticks, ns, and sub-clock offset · Click a clock header to jump to that clock in Timeline</span>"
-    : "<span>←/→ step 1 clk (Shift: ±10)</span><span>Space: play/pause</span><span>Wheel: zoom · Drag: pan · Click: set clock</span><span>p/n: prev/next edge</span>";
   hideTip();
-  if (tab === "tl") { updateSidebar(); drawTimeline(); }
+  if (tab === "tl") { sidebarPending = true; drawTimeline(); }
 }
 
 document.getElementById("tab-pipe").onclick = () => switchTab("pipe");
 document.getElementById("tab-tl").onclick = () => switchTab("tl");
+if (location.hash === "#timeline") switchTab("tl");
 document.getElementById("btn-export").onclick = () => activeTab === "pipe" ? exportPipelineSvg() : exportTimelineSvg();
 
 document.getElementById("btn-start").onclick = () => setClock(0);

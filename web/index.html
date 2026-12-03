@@ -3,123 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ticksplitter simulator</title>
+<title>Ticksplitter</title>
 <style>
+  /* The palette of scripts/timeline.py's page (and docs/figures): keep the two in step. */
   :root {
-    --bg: #fbfaf7; --fg: #1d1d1b; --muted: #6b6a66; --line: #dcd9d2; --panel: #f2f0eb;
-    --wave: #1f5f8b; --tick: #c2410c; --grid: #ebe8e1; --err: #b42318;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --bg: #121316; --panel: #161b22; --border: #282a30; --text: #e0e0e0; --muted: #64748b;
+    --yellow: #facc15; --blue: #38bdf8; --green: #22c55e; --amber: #f59e0b; --purple: #a78bfa;
+    --pink: #ec4899; --teal: #14b8a6; --red: #ef4444; --btn: #1e222b; --btn-hover: #262b36;
+    --mono: 'SF Mono', Menlo, Monaco, Consolas, 'Courier New', monospace;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #161614; --fg: #ecebe7; --muted: #9c9a94; --line: #34332f; --panel: #1f1e1b;
-            --wave: #6fb3e0; --tick: #f0894a; --grid: #262522; --err: #f97066; }
+  body.light {
+    --bg: #ffffff; --panel: #f6f8fa; --border: #d0d7de; --text: #1f2328; --muted: #57606a;
+    --yellow: #9a6700; --blue: #0969da; --green: #1a7f37; --amber: #bc4c00; --purple: #8250df;
+    --pink: #bf3989; --teal: #0f766e; --red: #cf222e; --btn: #f6f8fa; --btn-hover: #eaeef2;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.45; }
-  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
-  h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-  .lede { color: var(--muted); margin: 0 0 22px; max-width: 70ch; }
-  .grid { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 20px; }
-  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
-  label { display: block; font-size: 0.8rem; color: var(--muted); margin: 12px 0 4px; }
-  select, input, textarea, button {
-    font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
-    border-radius: 6px; padding: 6px 8px; width: 100%;
+  body { margin: 0; background: var(--bg); color: var(--text); font: 12.5px/1.45 var(--mono); }
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 16px;
+           background: var(--panel); border-bottom: 1px solid var(--border); }
+  header h1 { margin: 0 6px 0 0; font-size: 14px; }
+  .spacer { flex: 1; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button, select, input, textarea, .btn {
+    font: 12px var(--mono); color: var(--text); background: var(--btn); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 10px;
   }
-  textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
-             height: 380px; resize: vertical; white-space: pre; tab-size: 4; }
-  .row { display: grid; grid-template-columns: 1fr 110px; gap: 10px; }
-  button { background: var(--fg); color: var(--bg); border: 0; padding: 9px; margin-top: 14px;
-           cursor: pointer; font-weight: 600; }
-  button:disabled { opacity: 0.5; cursor: progress; }
-  .note { font-size: 0.9rem; background: var(--panel); border-radius: 6px; padding: 10px 12px;
-          margin: 0 0 14px; }
-  .status { font-size: 0.85rem; color: var(--muted); min-height: 1.3em; margin-top: 8px; }
-  .err { color: var(--err); }
-  #plot { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
-          display: block; touch-action: none; cursor: grab; }
-  .controls { display: flex; gap: 10px; align-items: center; font-size: 0.85rem; color: var(--muted);
-              margin: 8px 0 14px; flex-wrap: wrap; }
-  .controls button { width: auto; margin: 0; padding: 4px 10px; background: var(--panel);
-                     color: var(--fg); border: 1px solid var(--line); font-weight: 500; }
-  table { border-collapse: collapse; font-size: 0.82rem; width: 100%;
-          font-variant-numeric: tabular-nums; }
-  th, td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 500; }
+  button, .btn { cursor: pointer; }
+  button:hover, .btn:hover { background: var(--btn-hover); border-color: var(--muted); text-decoration: none; }
+  button:disabled { opacity: .5; cursor: progress; }
+  button.primary { color: var(--green); border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.12); }
+  select { max-width: 280px; }
+  input#file { display: none; }
+  main { padding: 14px 16px 40px; display: grid; gap: 12px; }
+  .note { color: var(--muted); margin: 0; }
+  textarea { width: 100%; background: var(--bg); resize: vertical; white-space: pre; tab-size: 4;
+             line-height: 1.5; padding: 8px 10px; }
+  #src { height: 46vh; min-height: 200px; }
+  .inputs { display: grid; grid-template-columns: 1.2fr 110px 1.6fr; gap: 10px; }
+  @media (max-width: 800px) { .inputs { grid-template-columns: 1fr; } }
+  label { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+  .inputs input { width: 100%; background: var(--bg); }
+  #edges { height: 58px; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .actions button { padding: 6px 16px; font-weight: 600; }
+  .status { color: var(--muted); }
+  .err { color: var(--red); }
+  #plot { width: 100%; display: block; border: 1px solid var(--border); border-radius: 6px;
+          background: var(--bg); touch-action: none; cursor: grab; }
+  .bar { display: flex; gap: 8px; align-items: center; color: var(--muted); flex-wrap: wrap; }
+  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+  .scroll { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 3px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
   td:first-child, th:first-child { text-align: left; }
-  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
-  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
-  .scroll { max-height: 320px; overflow: auto; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .pair button.alt { background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
-  .file { display: inline-block; width: auto; margin: 6px 0 0; font-size: 0.8rem; color: var(--muted);
-          cursor: pointer; text-decoration: underline; }
-  .file input { display: none; }
-  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
-  a { color: var(--wave); }
 </style>
 </head>
 <body>
+<header>
+  <h1>Ticksplitter</h1>
+  <select id="ex" title="An example with its inputs, or any program of the repository"></select>
+  <label class="btn" for="file" style="margin:0;color:var(--text);font-size:12px">Open file…</label>
+  <input id="file" type="file" accept=".asm,.s,.txt">
+  <div class="spacer"></div>
+  <a href="https://github.com/theotacconi/ticksplitter/blob/main/MANUAL.md">Manual</a>
+  <a href="gds/">Layout in 3D</a>
+  <a href="https://github.com/theotacconi/ticksplitter">GitHub</a>
+  <button id="theme">☀ Light</button>
+</header>
+
 <main>
-  <h1>Ticksplitter, in the browser</h1>
-  <p class="lede">The chip's Python model (<code>sim/model/</code>, the specification the RTL is
-  checked against every clock) running here in Pyodide, with one state machine as on the Tiny
-  Tapeout chip. Write a program, open a file, or pick one; <b>Run</b> shows every pin change at its
-  instant in ticks, 1/256 of a clock (78 ps at 50 MHz), and <b>Pipeline</b> opens the same run
-  clock by clock: each instruction, its stalls, <code>T</code>, the timed-write queue and the pins.
-  From your own editor, <code>python3 scripts/timeline.py prog.asm --html prog.html</code> makes
-  that page. The chip's layout is in the <a href="gds/">3D viewer</a>; the source on
-  <a href="https://github.com/theotacconi/ticksplitter">GitHub</a>.</p>
+  <p class="note" id="note"></p>
+  <textarea id="src" spellcheck="false" aria-label="Program"></textarea>
+  <div class="inputs">
+    <div><label for="words">Host words to the TX FIFO (hex)</label><input id="words"></div>
+    <div><label for="clocks">Clocks</label><input id="clocks" type="number" min="1" max="200000"></div>
+    <div><label for="edges">Edges on input pins: instant (ticks), pin, level; one per line</label>
+         <textarea id="edges" spellcheck="false"></textarea></div>
+  </div>
+  <div class="actions">
+    <button id="run" class="primary" disabled title="Ctrl+Enter">Loading the model…</button>
+    <button id="pipe" disabled title="The same run, clock by clock, in a new tab">Pipeline ↗</button>
+    <span class="status" id="status"></span>
+  </div>
 
-  <div class="grid">
-    <section>
-      <label for="ex">Example or program</label>
-      <select id="ex"></select>
-      <label for="src">Program (<a href="https://github.com/theotacconi/ticksplitter/blob/main/MANUAL.md">manual</a>)</label>
-      <textarea id="src" spellcheck="false"></textarea>
-      <label class="file">Open a file…<input id="file" type="file" accept=".asm,.s,.txt"></label>
-      <div class="row">
-        <div>
-          <label for="words">Host words to the TX FIFO (hex)</label>
-          <input id="words">
-        </div>
-        <div>
-          <label for="clocks">Clocks</label>
-          <input id="clocks" type="number" min="1" max="200000">
-        </div>
-      </div>
-      <label for="edges">Edges played on input pins: instant in ticks, pin, level; one per line</label>
-      <textarea id="edges" style="height: 70px"></textarea>
-      <div class="pair">
-        <button id="run" disabled>Loading the model…</button>
-        <button id="pipe" class="alt" disabled>Pipeline ↗</button>
-      </div>
-      <div class="status" id="status"></div>
-    </section>
-
-    <section>
-      <p class="note" id="note"></p>
-      <svg id="plot" height="240" role="img" aria-label="The pins' levels over time"></svg>
-      <div class="controls">
-        <button id="fit">Whole run</button>
-        <button id="zin">Zoom in</button>
-        <button id="zout">Zoom out</button>
-        <span id="win"></span>
-        <span>Drag to pan, scroll to zoom. Zoomed in to a few clocks, the tick grid appears.</span>
-      </div>
-      <div class="cols">
-        <div>
-          <label>Edges, at their instants</label>
-          <div class="scroll"><table id="edgetab"></table></div>
-        </div>
-        <div>
-          <label>RX FIFO (to the host)</label>
-          <div class="scroll"><table id="rxtab"></table></div>
-          <label>Errors</label>
-          <div id="errs" class="status"></div>
-        </div>
-      </div>
-    </section>
+  <svg id="plot" height="120" role="img" aria-label="The pins' levels over time"></svg>
+  <div class="bar">
+    <button id="fit">Fit</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button>
+    <span id="win"></span><span>· drag to pan, scroll to zoom; zoomed in, the tick grid appears</span>
+  </div>
+  <div class="cols">
+    <div><label>Pin changes, at their instants</label><div class="scroll"><table id="edgetab"></table></div></div>
+    <div><label>RX FIFO (to the host)</label><div class="scroll"><table id="rxtab"></table></div>
+         <label style="margin-top:10px">Errors</label><div id="errs" class="status"></div></div>
   </div>
 </main>
 
@@ -127,12 +105,23 @@
 <script>
 const FILES = ["sim/model/asm.py", "sim/model/chip.py", "sim/model/emu.py", "sim/model/host.py",
                "test/shared/bench.py", "scripts/timeline.py", "web/sim_web.py"];
-const SAVED = "ticksplitter.program";    // the editor's state, kept between visits and read by pipeline.html
 const ROOT = "/home/pyodide/ts/";
+const SAVED = "ticksplitter.program";    // the editor's state, kept between visits and read by pipeline.html
+const PIN_COLORS = ["--green", "--blue", "--amber", "--purple", "--pink", "--teal", "--yellow", "--red"];
 const $ = (id) => document.getElementById(id);
-let py, examples, programs = [], name = "program.asm", result = null, view = [0, 1];
+let py, examples, name = "program.asm", result = null, view = [0, 1];
 
-function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function css(v) { return getComputedStyle(document.body).getPropertyValue(v).trim(); }
+
+// The theme: one key for every page of the site and timeline.py's (ts-theme).
+function setTheme(light) {
+  document.body.classList.toggle("light", light);
+  $("theme").textContent = light ? "☾ Dark" : "☀ Light";
+  localStorage.setItem("ts-theme", light ? "light" : "dark");
+  if (result) draw();
+}
+setTheme((localStorage.getItem("ts-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light");
+$("theme").onclick = () => setTheme(!document.body.classList.contains("light"));
 
 async function boot() {
   $("status").textContent = "Loading Python (Pyodide)…";
@@ -144,27 +133,26 @@ async function boot() {
     py.FS.writeFile(ROOT + f, text);
   }
   py.runPython(`import sys; sys.path.insert(0, "${ROOT}web"); import sim_web, json`);
-  examples = py.runPython("json.dumps({k: {**v} for k, v in sim_web.EXAMPLES.items()})");
-  examples = JSON.parse(examples);
-  programs = await (await fetch(new URL("programs.json", base))).json();
+  examples = JSON.parse(py.runPython("json.dumps(sim_web.EXAMPLES)"));
+  const programs = await (await fetch(new URL("programs.json", base))).json();
   const group = (label, items) => {
     const g = document.createElement("optgroup"); g.label = label;
-    for (const v of items) { const o = document.createElement("option"); o.value = v; o.textContent = v; g.appendChild(o); }
+    for (const v of items) { const o = document.createElement("option"); o.value = o.textContent = v; g.appendChild(o); }
     $("ex").appendChild(g);
   };
   group("Examples, with their inputs", Object.keys(examples));
-  group("Every program (add its inputs)", programs);
+  group("Every program (give it its inputs)", programs);
   $("ex").onchange = () => load($("ex").value);
   $("file").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    $("src").value = await f.text(); name = f.name; $("ex").value = "";
-    $("note").textContent = `${f.name}: set the host's words and the edges it needs, then Run.`;
+    $("src").value = await f.text(); name = f.name; $("ex").selectedIndex = -1;
+    $("note").textContent = `${f.name}: give it the host's words and the edges it needs, then Run.`;
     e.target.value = "";
   };
   const saved = JSON.parse(localStorage.getItem(SAVED) || "null");
   const want = new URLSearchParams(location.search).get("example");
   if (saved && !want) restore(saved); else await load(want in examples ? want : Object.keys(examples)[0]);
-  $("run").disabled = false; $("run").textContent = "Run";
+  $("run").disabled = false; $("run").textContent = "Run ▶";
   $("run").onclick = run;
   $("pipe").disabled = false;
   $("pipe").onclick = () => { if (save()) window.open("pipeline.html", "_blank"); };
@@ -183,23 +171,25 @@ function save() {
   catch (e) { $("status").className = "status err"; $("status").textContent = String(e.message || e); return false; }
 }
 
+function fill(src, words, clocks, edges) {
+  $("src").value = src;
+  $("words").value = words.map((w) => "0x" + w.toString(16)).join(" ");
+  $("clocks").value = clocks;
+  $("edges").value = (edges || []).map((e) => e.join(", ")).join("\n");
+}
+
 function restore(s) {
-  name = s.name || "program.asm"; $("src").value = s.src;
-  $("words").value = s.words.map((w) => "0x" + w.toString(16)).join(" ");
-  $("clocks").value = s.clocks;
-  $("edges").value = s.edges.map((e) => e.join(", ")).join("\n");
-  $("ex").value = "";
+  name = s.name || "program.asm"; fill(s.src, s.words, s.clocks, s.edges);
+  $("ex").selectedIndex = -1;
   $("note").textContent = `${name}, as you left it. Pick an example to start again.`;
 }
 
 async function load(choice) {
   const ex = examples[choice] || { program: choice, words: [], clocks: 2000, edges: [],
-    note: `${choice}: its header says what it expects; set the host's words and the edges, then Run.` };
+    note: `${choice}: its header says what it expects; give it the host's words and the edges, then Run.` };
   const src = await (await fetch(new URL(ex.program, new URL("./", location.href)))).text();
-  $("src").value = src; name = ex.program.split("/").pop();
-  $("words").value = ex.words.map((w) => "0x" + w.toString(16)).join(" ");
-  $("clocks").value = ex.clocks;
-  $("edges").value = (ex.edges || []).map((e) => e.join(", ")).join("\n");
+  name = ex.program.split("/").pop(); fill(src, ex.words, ex.clocks, ex.edges);
+  $("ex").value = choice;
   $("note").textContent = ex.note;
 }
 
@@ -212,7 +202,7 @@ function parseWords(s) {
 }
 
 function parseEdges(s) {
-  return s.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+  return s.split("\n").map((l) => l.split("#")[0].trim()).filter(Boolean).map((l) => {
     const v = l.split(/[\s,]+/).map(Number);
     if (v.length !== 3 || v.some(Number.isNaN)) throw new Error(`an edge is: instant, pin, level: ${l}`);
     return v;
@@ -227,8 +217,7 @@ async function run() {
     save();
     py.globals.set("ARGS", py.toPy(args));
     const t0 = performance.now();
-    const out = py.runPython(`json.dumps(sim_web.run(ARGS["src"], list(ARGS["words"]), ARGS["clocks"], [tuple(e) for e in ARGS["edges"]]))`);
-    result = JSON.parse(out);
+    result = JSON.parse(py.runPython(`json.dumps(sim_web.run(ARGS["src"], list(ARGS["words"]), ARGS["clocks"], [tuple(e) for e in ARGS["edges"]]))`));
     view = [0, result.clocks];
     $("status").textContent = `${result.clocks} clocks in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
     draw(); tables();
@@ -243,46 +232,47 @@ function fmtClocks(ticks) {
   return ticks % 256 ? (ticks / 256).toFixed(8).replace(/0+$/, "") : String(ticks / 256);
 }
 
+const LEFT = 64, RIGHT = 12;
 function draw() {
   const svg = $("plot");
   const pins = Object.keys(result.pins).map(Number).sort((a, b) => a - b);
-  const W = svg.clientWidth, rowH = 46, left = 56, top = 10, bottom = 26;
+  const W = svg.clientWidth, rowH = 46, top = 10, bottom = 26;
   const H = top + Math.max(1, pins.length) * rowH + bottom;
   svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const [c0, c1] = view, span = c1 - c0, plotW = W - left - 12;
-  const x = (ticks) => left + (ticks / 256 - c0) / span * plotW;
+  const [c0, c1] = view, span = c1 - c0, plotW = W - LEFT - RIGHT;
+  const x = (ticks) => LEFT + (ticks / 256 - c0) / span * plotW;
+  const grid = css("--border"), muted = css("--muted");
   let s = "";
-  // clock grid, and the tick grid once a tick is wider than 3 px
   const pxPerClock = plotW / span;
   const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000]
                  .find((k) => k * pxPerClock >= 70) || 100000;
-  if (pxPerClock / 256 * 16 >= 4) {
+  if (pxPerClock / 256 * 16 >= 4) {               // the tick grid, once 16 ticks are 4 px
     const tstep = pxPerClock / 256 >= 3 ? 1 : 16;
     for (let t = Math.ceil(c0 * 256 / tstep) * tstep; t <= c1 * 256; t += tstep)
-      s += `<line x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${H - bottom}" stroke="${css("--grid")}" stroke-width="1"/>`;
+      s += `<line x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${H - bottom}" stroke="${grid}" stroke-opacity=".45"/>`;
   }
   for (let c = Math.ceil(c0 / step) * step; c <= c1; c += step) {
-    s += `<line x1="${x(c * 256)}" x2="${x(c * 256)}" y1="${top}" y2="${H - bottom}" stroke="${css("--line")}"/>`;
-    s += `<text x="${x(c * 256)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="${css("--muted")}">${c}</text>`;
+    s += `<line x1="${x(c * 256)}" x2="${x(c * 256)}" y1="${top}" y2="${H - bottom}" stroke="${grid}"/>`;
+    s += `<text x="${x(c * 256)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="${muted}">${c}</text>`;
   }
-  s += `<text x="8" y="${H - 8}" font-size="11" fill="${css("--muted")}">clocks</text>`;
-  s += `<clipPath id="clip"><rect x="${left}" y="0" width="${plotW}" height="${H}"/></clipPath>`;
+  s += `<text x="8" y="${H - 8}" font-size="10" fill="${muted}">clk</text>`;
+  s += `<clipPath id="clip"><rect x="${LEFT}" y="0" width="${plotW}" height="${H}"/></clipPath>`;
   pins.forEach((p, i) => {
-    const y0 = top + i * rowH + 8, y1 = y0 + rowH - 18;
-    s += `<text x="8" y="${(y0 + y1) / 2 + 4}" font-size="12" fill="${css("--muted")}">pin ${p}</text>`;
+    const y0 = top + i * rowH + 8, y1 = y0 + rowH - 18, color = css(PIN_COLORS[i % PIN_COLORS.length]);
+    s += `<text x="8" y="${(y0 + y1) / 2 + 4}" font-size="11" fill="${color}">PIN ${p}</text>`;
     const ev = result.pins[p];
     const lv = ev.length && ev[0][0] > 0 ? 1 - ev[0][1] : (ev.length ? ev[0][1] : 0);
     let d = `M${x(0)},${lv ? y0 : y1}`;
     for (const [t, l] of ev) {
       d += `H${x(t)}V${l ? y0 : y1}`;
       if (t / 256 >= c0 && t / 256 <= c1 && pxPerClock > 40)
-        s += `<circle cx="${x(t)}" cy="${l ? y0 : y1}" r="2.5" fill="${css("--tick")}"/>`;
+        s += `<circle cx="${x(t)}" cy="${l ? y0 : y1}" r="2.5" fill="${css("--yellow")}"/>`;
     }
     d += `H${x(result.clocks * 256)}`;
-    s += `<path d="${d}" fill="none" stroke="${css("--wave")}" stroke-width="1.6" clip-path="url(#clip)"/>`;
+    s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" clip-path="url(#clip)"/>`;
   });
   svg.innerHTML = s;
-  $("win").textContent = `${fmtClocks(Math.round(c0 * 256))} to ${fmtClocks(Math.round(c1 * 256))} clocks`;
+  $("win").textContent = `clocks ${fmtClocks(Math.round(c0 * 256))} to ${fmtClocks(Math.round(c1 * 256))}`;
 }
 
 function tables() {
@@ -299,32 +289,46 @@ function tables() {
   $("errs").textContent = result.errors.length ? result.errors.join("; ") : "none";
 }
 
+// Zoom and pan, drawn once a frame however fast the events come
+let frame = 0;
+function redraw() { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); }
 function zoom(f, at) {
   const [c0, c1] = view, a = at ?? (c0 + c1) / 2;
   let n0 = a - (a - c0) * f, n1 = a + (c1 - a) * f;
   if (n1 - n0 < 0.05) return;
-  n0 = Math.max(0, n0); n1 = Math.min(result.clocks, n1);
-  view = [n0, n1]; draw();
+  view = [Math.max(0, n0), Math.min(result.clocks, n1)]; redraw();
 }
-$("fit").onclick = () => { if (result) { view = [0, result.clocks]; draw(); } };
+$("fit").onclick = () => { if (result) { view = [0, result.clocks]; redraw(); } };
 $("zin").onclick = () => result && zoom(0.5);
 $("zout").onclick = () => result && zoom(2);
 $("plot").addEventListener("wheel", (e) => {
   if (!result) return; e.preventDefault();
-  const r = e.currentTarget.getBoundingClientRect(), left = 56, plotW = r.width - left - 12;
-  zoom(e.deltaY > 0 ? 1.25 : 0.8, view[0] + (e.clientX - r.left - left) / plotW * (view[1] - view[0]));
+  const r = e.currentTarget.getBoundingClientRect(), plotW = r.width - LEFT - RIGHT;
+  zoom(e.deltaY > 0 ? 1.25 : 0.8, view[0] + (e.clientX - r.left - LEFT) / plotW * (view[1] - view[0]));
 }, { passive: false });
 let drag = null;
-$("plot").addEventListener("pointerdown", (e) => { drag = [e.clientX, view.slice()]; e.currentTarget.setPointerCapture(e.pointerId); });
+$("plot").addEventListener("pointerdown", (e) => {
+  drag = [e.clientX, view.slice(), e.currentTarget.getBoundingClientRect().width - LEFT - RIGHT];
+  e.currentTarget.setPointerCapture(e.pointerId);
+});
 $("plot").addEventListener("pointermove", (e) => {
   if (!drag || !result) return;
-  const plotW = e.currentTarget.getBoundingClientRect().width - 68, span = drag[1][1] - drag[1][0];
-  let d = -(e.clientX - drag[0]) / plotW * span;
+  const span = drag[1][1] - drag[1][0];
+  let d = -(e.clientX - drag[0]) / drag[2] * span;
   d = Math.max(-drag[1][0], Math.min(result.clocks - drag[1][1], d));
-  view = [drag[1][0] + d, drag[1][1] + d]; draw();
+  view = [drag[1][0] + d, drag[1][1] + d]; redraw();
 });
 $("plot").addEventListener("pointerup", () => { drag = null; });
-window.addEventListener("resize", () => result && draw());
+window.addEventListener("resize", () => result && redraw());
+
+// The editor: Tab indents, Ctrl+Enter runs
+$("src").addEventListener("keydown", (e) => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const t = e.target, a = t.selectionStart;
+    t.setRangeText("    ", a, t.selectionEnd, "end");
+  } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !$("run").disabled) { e.preventDefault(); run(); }
+});
 boot().catch((e) => { $("status").className = "status err"; $("status").textContent = "Could not load: " + e; });
 </script>
 </body>

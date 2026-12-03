@@ -1037,9 +1037,13 @@ header {
   padding: 9px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
 }
 header h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .2px; }
-.badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); }
-.badge.ok { color: var(--green); border-color: rgba(34,197,94,.4); }
-.badge.bad { color: var(--red); border-color: rgba(239,68,68,.5); font-weight: 700; }
+.badge { font-size: 11px; color: var(--muted); }
+.badge:empty { display: none; }
+.badge + .badge::before { content: "· "; color: var(--border); }
+.badge.ok { color: var(--green); }
+.badge.bad { color: var(--red); font-weight: 700; }
+a.back { color: var(--blue); text-decoration: none; margin-right: 4px; }
+a.back:hover { text-decoration: underline; }
 .spacer { flex: 1; }
 
 .tabs { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; }
@@ -1205,30 +1209,26 @@ tbody tr.row-sel td.col-note { background-color: #232833; }
   background: var(--panel2); border-bottom: 1px solid var(--border);
 }
 input[type=range] { flex: 1; accent-color: var(--blue); cursor: pointer; }
-.tl-main { display: grid; grid-template-columns: 360px 1fr; flex: 1; min-height: 0; }
+.tl-main { display: grid; grid-template-rows: auto 1fr; flex: 1; min-height: 0; }
 #sidebar {
-  display: flex; flex-direction: column; border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; border-top: 1px solid var(--border);
   background: var(--panel); min-height: 0;
 }
 .regs {
-  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 10px 12px;
+  display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 6px 16px;
   border-bottom: 1px solid var(--border); font-size: 11.5px;
 }
-.reg { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 7px; }
-.reg span { color: var(--muted); font-size: 10px; display: block; }
+.reg span { color: var(--muted); margin-right: 6px; }
 .reg b { font-weight: 700; }
 .reg.c-blue b { color: var(--blue); }
 .reg.c-yellow b { color: var(--yellow); }
 .reg.c-purple b { color: var(--purple); }
 .reg.c-amber b { color: var(--amber); }
 .reg.c-red b { color: var(--red); }
-#stall-banner {
-  padding: 5px 12px; font-size: 11px; color: var(--amber); background: rgba(245,158,11,.08);
-  border-bottom: 1px solid var(--border); min-height: 25px;
-}
+#stall-banner { margin-left: auto; color: var(--amber); }
 #code { flex: 1; overflow: auto; padding: 6px 0; }
 .code-row {
-  display: grid; grid-template-columns: 28px 46px 1fr; gap: 6px; padding: 2px 10px;
+  display: grid; grid-template-columns: 32px 72px 1fr; gap: 8px; padding: 1px 16px;
   cursor: pointer; border-left: 3px solid transparent; white-space: pre;
 }
 .code-row:hover { background: rgba(255,255,255,.03); }
@@ -1247,8 +1247,7 @@ input[type=range] { flex: 1; accent-color: var(--blue); cursor: pointer; }
   padding: 8px 10px; font-size: 11px; line-height: 1.5; max-width: 340px;
   box-shadow: 0 8px 24px rgba(0,0,0,.55);
 }
-.hint { padding: 4px 16px; font-size: 10.5px; color: var(--muted); background: var(--panel);
-  border-top: 1px solid var(--border); display: flex; gap: 16px; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 10.5px; margin-left: auto; }
 
 /* ---------------- Light theme ---------------- */
 body.light {
@@ -1295,6 +1294,7 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
 </head>
 <body>
 <header>
+  <a id="back" class="back" href="" style="display:none" title="Back to the editor">← Editor</a>
   <h1 id="hdr-title"></h1>
   <span class="badge" id="hdr-clk"></span>
   <span class="badge" id="hdr-tx"></span>
@@ -1308,26 +1308,25 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
   <div id="pipe-actions" style="display:flex;gap:8px;align-items:center">
     <button id="btn-compact" class="active-toggle" title="Collapse long idle clock gaps">Compact gaps</button>
   </div>
-  <div id="tl-actions" style="display:none;gap:8px;align-items:center">
-    <button id="btn-prev-edge" title="Jump to previous scheduled edge (p)">◀ Edge</button>
-    <button id="btn-next-edge" title="Jump to next scheduled edge (n)">Edge ▶</button>
-    <button id="btn-zoom-in" title="Zoom in (+)">Zoom +</button>
-    <button id="btn-zoom-out" title="Zoom out (-)">Zoom −</button>
-    <button id="btn-fit" title="Fit entire timeline (0)">Fit</button>
+  <div id="tl-actions" style="display:none;gap:6px;align-items:center">
+    <button id="btn-zoom-out" title="Zoom out (-)">−</button>
+    <button id="btn-zoom-in" title="Zoom in (+)">+</button>
+    <button id="btn-fit" title="Fit the whole run (0)">Fit</button>
   </div>
-  <button id="btn-theme" title="Switch light / dark theme">☀ Light</button>
-  <button id="btn-export" class="primary" title="Download current view as SVG (in the current theme)">Export SVG</button>
+  <button id="btn-export" title="Download this view as SVG, in the current theme">SVG ↓</button>
+  <button id="btn-theme" title="Light or dark theme">☀ Light</button>
 </header>
 
 <!-- Pipeline View (default) -->
 <section id="view-pipe" class="view active">
   <div class="pipe-legend">
-    <span><b style="color:var(--text)">1 col = 1 clock (256 ticks)</b></span>
-    <span class="lg"><span class="pill-demo st-ex">EX</span> Execute (1 clk)</span>
-    <span class="lg"><span class="pill-demo st-stall">STALL</span> Wait FIFO / queue</span>
-    <span class="lg"><span style="display:inline-block;width:18px;height:4px;background:rgba(167,139,250,.65);border-radius:2px"></span> Q (in 4-entry queue)</span>
-    <span class="lg"><span class="pill-demo st-arm">ARM</span> Delay line arm (1 clk before T)</span>
-    <span class="lg"><span class="pill-demo st-out">OUT 1</span> Pin changes at exact tick (yellow bar = sub-clock offset)</span>
+    <span>1 column = 1 clock = 256 ticks</span>
+    <span class="lg"><span class="pill-demo st-ex">EX</span> executes</span>
+    <span class="lg"><span class="pill-demo st-stall">STALL</span> waits</span>
+    <span class="lg"><span style="display:inline-block;width:18px;height:4px;background:rgba(167,139,250,.65);border-radius:2px"></span> queued</span>
+    <span class="lg"><span class="pill-demo st-arm">ARM</span> delay line armed</span>
+    <span class="lg"><span class="pill-demo st-out">OUT 1</span> the pin changes; the yellow bar is the tick</span>
+    <span class="hint">hover for ticks · click a clock to open it in Timeline</span>
   </div>
   <div class="pipe-wrap" id="pipe-wrap">
     <table class="pipe" id="pipe-table"></table>
@@ -1342,25 +1341,23 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
     <button id="btn-play" title="Play / Pause (Space)">▶ Play</button>
     <button id="btn-fwd" title="Step forward 1 clock (→)">▶</button>
     <button id="btn-end" title="Last clock">⏭</button>
+    <button id="btn-prev-edge" title="Previous scheduled edge (p)">◀ edge</button>
+    <button id="btn-next-edge" title="Next scheduled edge (n)">edge ▶</button>
     <input id="scrubber" type="range" min="0" max="1" value="0">
-    <span id="clk-readout" style="min-width:130px;text-align:right;color:var(--blue)"></span>
+    <span id="clk-readout" style="min-width:150px;text-align:right;color:var(--blue)"></span>
   </div>
   <div class="tl-main">
-    <aside id="sidebar">
-      <div class="regs" id="regs"></div>
-      <div id="stall-banner"></div>
-      <div id="code"></div>
-    </aside>
     <section id="viewport">
       <canvas id="canvas"></canvas>
     </section>
+    <aside id="sidebar">
+      <div class="regs" id="regs"></div>
+      <div id="code"></div>
+    </aside>
   </div>
 </section>
 
 <div id="tooltip"></div>
-<div class="hint" id="hint-bar">
-  <span>Hover any pipeline stage or data cell for exact ticks, ns, and sub-clock offset · Click a clock header to inspect it on the Timeline tab</span>
-</div>
 
 <script>
 const D = __DATA_JSON__;
@@ -1461,6 +1458,7 @@ function singleBitOf(mask, val) {
 
 // Header badges
 document.getElementById("hdr-title").textContent = D.name;
+if (D.back) { const b = document.getElementById("back"); b.href = D.back; b.style.display = ""; }
 document.getElementById("hdr-clk").textContent = (D.clockHz / 1e6) + " MHz · 256 ticks/clk";
 document.getElementById("hdr-tx").textContent = D.txWords.length
   ? "TX: " + D.txWords.map(w => w <= 0xFF ? `0b${w.toString(2).padStart(8,"0")} (0x${w.toString(16).toUpperCase().padStart(2,"0")})` : `0x${w.toString(16).toUpperCase()}`).join(", ")
@@ -1904,7 +1902,7 @@ function updateSidebar() {
   const [_, pc, T, E, x, y, osr, isr, qLen, stall, late] = st;
   const nowTicks = curClk * 256;
   document.getElementById("clk-readout").textContent = `clk ${curClk} (${fmtNs(nowTicks)})`;
-  scrubber.value = curClk;
+  if (Number(scrubber.value) !== curClk) scrubber.value = curClk;
 
   const regs = [
     ["now", `${nowTicks} ticks`, "c-blue"],
@@ -1919,12 +1917,17 @@ function updateSidebar() {
 
   document.getElementById("regs").innerHTML = regs.map(
     ([k, v, cls]) => `<div class="reg ${cls}"><span>${k}</span><b>${v}</b></div>`
-  ).join("");
+  ).join("") + `<div id="stall-banner"></div>`;
 
   const sb = document.getElementById("stall-banner");
   sb.textContent = STALL_TEXT[stall] || ("stalled: " + stall);
   sb.style.color = stall ? "var(--amber)" : "var(--green)";
   codeRows.forEach((r, i) => r.classList.toggle("active", i === pc));
+  const row = codeRows[pc];
+  if (row) {                                   // keep the running line in sight
+    const top = row.offsetTop - codeEl.offsetTop, h = codeEl.clientHeight;
+    if (top < codeEl.scrollTop || top > codeEl.scrollTop + h - 20) codeEl.scrollTop = top - h / 3;
+  }
 }
 
 const viewport = document.getElementById("viewport");
@@ -1945,10 +1948,22 @@ function layoutGeometry() {
   const yAxis = yQueue + Q_H + 16;
   return { W, H, plotW, yPins, yQueue, yAxis };
 }
+viewport.style.height = (layoutGeometry().yAxis + 40) + "px";   // the plot's height; the code takes the rest
 function xOf(t, plotW) { return LEFT + (t - viewT0) / (viewT1 - viewT0) * plotW; }
 function tOf(x, plotW) { return viewT0 + (x - LEFT) / plotW * (viewT1 - viewT0); }
 
+// Every change (scrubber, play, pan, zoom) asks for a frame; the drawing runs once per frame,
+// so a fast drag never queues up redraws.
+let framePending = 0, sidebarPending = false;
 function drawTimeline() {
+  if (!framePending) framePending = requestAnimationFrame(() => {
+    framePending = 0;
+    if (sidebarPending) { sidebarPending = false; updateSidebar(); }
+    drawTimelineNow();
+  });
+}
+
+function drawTimelineNow() {
   if (activeTab !== "tl") return;
   const dpr = window.devicePixelRatio || 1;
   const g = layoutGeometry();
@@ -2090,7 +2105,9 @@ function drawTimeline() {
 
 function setClock(c) {
   curClk = Math.max(0, Math.min(D.totalClocks - 1, Math.round(c)));
-  updateSidebar();
+  const now = curClk * 256, span = viewT1 - viewT0;      // the view follows the cursor
+  if (now < viewT0 || now > viewT1) { viewT0 = now - span / 3; viewT1 = viewT0 + span; }
+  sidebarPending = true;
   drawTimeline();
 }
 
@@ -2233,15 +2250,13 @@ function switchTab(tab) {
   document.getElementById("view-tl").classList.toggle("active", tab === "tl");
   document.getElementById("pipe-actions").style.display = tab === "pipe" ? "flex" : "none";
   document.getElementById("tl-actions").style.display = tab === "tl" ? "flex" : "none";
-  document.getElementById("hint-bar").innerHTML = tab === "pipe"
-    ? "<span>Hover any pipeline stage or data cell for exact ticks, ns, and sub-clock offset · Click a clock header to jump to that clock in Timeline</span>"
-    : "<span>←/→ step 1 clk (Shift: ±10)</span><span>Space: play/pause</span><span>Wheel: zoom · Drag: pan · Click: set clock</span><span>p/n: prev/next edge</span>";
   hideTip();
-  if (tab === "tl") { updateSidebar(); drawTimeline(); }
+  if (tab === "tl") { sidebarPending = true; drawTimeline(); }
 }
 
 document.getElementById("tab-pipe").onclick = () => switchTab("pipe");
 document.getElementById("tab-tl").onclick = () => switchTab("tl");
+if (location.hash === "#timeline") switchTab("tl");
 document.getElementById("btn-export").onclick = () => activeTab === "pipe" ? exportPipelineSvg() : exportTimelineSvg();
 
 document.getElementById("btn-start").onclick = () => setClock(0);
@@ -2286,10 +2301,12 @@ setClock(0);
 """
 
 
-def render_html(trace: TraceData, title: str | None = None) -> str:
-    """Render a self-contained interactive HTML debugger (RISC-V Pipeline + Timeline + Export SVG)."""
+def render_html(trace: TraceData, title: str | None = None, back: str | None = None) -> str:
+    """Render a self-contained interactive HTML debugger (Pipeline + Timeline + Export SVG).
+    back: a link to show as "← Editor" (the web editor), or None."""
     payload = {
         "name": title or trace.source_path,
+        "back": back,
         "clockHz": trace.clock_hz,
         "txWords": trace.tx_words,
         "rxWords": trace.rx_words,
