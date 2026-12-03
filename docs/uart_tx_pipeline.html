@@ -193,7 +193,14 @@ tbody tr.row-sel td.col-note { background-color: #232833; }
   display: flex; align-items: center; gap: 8px; padding: 8px 16px;
   background: var(--panel2); border-bottom: 1px solid var(--border);
 }
-input[type=range] { flex: 1; accent-color: var(--blue); cursor: pointer; }
+/* The clock bar: our own, so a drag is one pointer capture and the thumb moves with the mouse */
+.scrub { flex: 1; position: relative; height: 22px; margin: 0 8px; cursor: pointer; touch-action: none; outline: none; }
+.scrub::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px;
+  border-radius: 2px; background: var(--border); }
+.scrub-fill { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--blue); }
+.scrub-thumb { position: absolute; top: 4px; width: 14px; height: 14px; margin-left: -7px;
+  border-radius: 50%; background: var(--blue); }
+.scrub:hover .scrub-thumb, .scrub.drag .scrub-thumb { box-shadow: 0 0 0 4px rgba(56,189,248,.25); }
 .tl-main { display: grid; grid-template-rows: auto 1fr; flex: 1; min-height: 0; }
 #sidebar {
   display: flex; flex-direction: column; border-top: 1px solid var(--border);
@@ -328,7 +335,7 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
     <button id="btn-end" title="Last clock">⏭</button>
     <button id="btn-prev-edge" title="Previous scheduled edge (p)">◀ edge</button>
     <button id="btn-next-edge" title="Next scheduled edge (n)">edge ▶</button>
-    <input id="scrubber" type="range" min="0" max="1" value="0">
+    <div id="scrubber" class="scrub" title="Drag to move through the run"><div class="scrub-fill"></div><div class="scrub-thumb"></div></div>
     <span id="clk-readout" style="min-width:150px;text-align:right;color:var(--blue)"></span>
   </div>
   <div class="tl-main">
@@ -853,7 +860,24 @@ function downloadSvg(svgText, filename) {
 // ============================================================================
 
 const scrubber = document.getElementById("scrubber");
-scrubber.max = Math.max(D.totalClocks - 1, 0);
+const scrubFill = scrubber.querySelector(".scrub-fill"), scrubThumb = scrubber.querySelector(".scrub-thumb");
+function showScrub() {
+  const pct = (D.totalClocks > 1 ? curClk / (D.totalClocks - 1) : 0) * 100 + "%";
+  scrubFill.style.width = pct; scrubThumb.style.left = pct;
+}
+const clkAt = e => {
+  const r = scrubber.getBoundingClientRect();
+  return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (D.totalClocks - 1);
+};
+scrubber.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  try { scrubber.setPointerCapture(e.pointerId); } catch (_) {}
+  scrubber.classList.add("drag");
+  setClock(clkAt(e));
+});
+scrubber.addEventListener("pointermove", e => { if (scrubber.classList.contains("drag")) setClock(clkAt(e)); });
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"])
+  scrubber.addEventListener(t, () => scrubber.classList.remove("drag"));
 
 const codeEl = document.getElementById("code");
 const codeRows = [];
@@ -887,7 +911,6 @@ function updateSidebar() {
   const [_, pc, T, E, x, y, osr, isr, qLen, stall, late] = st;
   const nowTicks = curClk * 256;
   document.getElementById("clk-readout").textContent = `clk ${curClk} (${fmtNs(nowTicks)})`;
-  if (Number(scrubber.value) !== curClk) scrubber.value = curClk;
 
   const regs = [
     ["now", `${nowTicks} ticks`, "c-blue"],
@@ -1090,8 +1113,10 @@ function drawTimelineNow() {
 
 function setClock(c) {
   curClk = Math.max(0, Math.min(D.totalClocks - 1, Math.round(c)));
-  const now = curClk * 256, span = viewT1 - viewT0;      // the view follows the cursor
-  if (!scrubbing && (now < viewT0 || now > viewT1)) { viewT0 = now - span / 3; viewT1 = viewT0 + span; }
+  showScrub();
+  const now = curClk * 256, span = viewT1 - viewT0, edge = span * 0.05;   // the view follows the cursor
+  if (!scrubbing && now > viewT1 - edge) { viewT1 = now + edge; viewT0 = viewT1 - span; }
+  if (!scrubbing && now < viewT0 + edge) { viewT0 = Math.max(minT, now - edge); viewT1 = viewT0 + span; }
   sidebarPending = true;
   drawTimeline();
 }
@@ -1140,7 +1165,8 @@ window.addEventListener("mousemove", e => {
     hideTip();
     return;
   }
-  viewport.style.cursor = !dragging && my >= 0 && my <= rect.height && nearNow(mx) ? "ew-resize" : "";
+  const cur = !dragging && my >= 0 && my <= rect.height && mx >= 0 && mx <= rect.width && nearNow(mx) ? "ew-resize" : "";
+  if (viewport.style.cursor !== cur) viewport.style.cursor = cur;
   if (dragging) {
     const dx = e.clientX - dragX0;
     if (Math.abs(dx) > 3) moved = true;
@@ -1271,7 +1297,6 @@ document.getElementById("btn-zoom-out").onclick = () => zoomAt(1.5, (viewT0 + vi
 document.getElementById("btn-fit").onclick = () => { viewT0 = minT; viewT1 = maxT; drawTimeline(); };
 document.getElementById("btn-next-edge").onclick = () => { const n = D.actions.find(a => a.clkIssued > curClk); if (n) setClock(n.clkIssued); };
 document.getElementById("btn-prev-edge").onclick = () => { const p = [...D.actions].reverse().find(a => a.clkIssued < curClk); if (p) setClock(p.clkIssued); };
-scrubber.oninput = () => setClock(Number(scrubber.value));
 
 window.addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT") return;
