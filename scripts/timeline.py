@@ -1884,15 +1884,26 @@ const clkAt = e => {
   const r = scrubber.getBoundingClientRect();
   return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (D.totalClocks - 1);
 };
+// Pressed on the bar, the drag belongs to the whole window until the button is released:
+// only the pointer's horizontal position counts, wherever it goes.
 scrubber.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
   e.preventDefault();
-  try { scrubber.setPointerCapture(e.pointerId); } catch (_) {}
   scrubber.classList.add("drag");
+  document.body.style.cursor = "grabbing";
+  document.body.style.userSelect = "none";
   setClock(clkAt(e));
 });
-scrubber.addEventListener("pointermove", e => { if (scrubber.classList.contains("drag")) setClock(clkAt(e)); });
-for (const t of ["pointerup", "pointercancel", "lostpointercapture"])
-  scrubber.addEventListener(t, () => scrubber.classList.remove("drag"));
+window.addEventListener("pointermove", e => {
+  if (!scrubber.classList.contains("drag")) return;
+  if (!(e.buttons & 1)) { endScrub(); return; }        // released outside the window
+  setClock(clkAt(e));
+});
+function endScrub() {
+  scrubber.classList.remove("drag");
+  document.body.style.cursor = document.body.style.userSelect = "";
+}
+for (const t of ["pointerup", "pointercancel", "blur"]) window.addEventListener(t, endScrub);
 
 const codeEl = document.getElementById("code");
 const codeRows = [];
