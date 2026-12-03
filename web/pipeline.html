@@ -23,13 +23,19 @@
 const FILES = ["sim/model/asm.py", "sim/model/chip.py", "sim/model/emu.py", "sim/model/host.py",
                "test/shared/bench.py", "scripts/timeline.py", "web/sim_web.py"];
 const ROOT = "/home/pyodide/ts/";
+// Pages lets browsers keep files 10 minutes: ask the server every time, so a page never runs
+// with the Python of an older deploy (a 304 when nothing changed).
+const get = (url) => fetch(url, { cache: "no-cache" }).then((r) => {
+  if (!r.ok) throw new Error(`${url.pathname}: HTTP ${r.status}`);
+  return r;
+});
 const status = document.getElementById("status");
 
 async function main() {
   const py = await loadPyodide();
   const base = new URL("./", location.href);
   for (const f of FILES) {
-    const text = await (await fetch(new URL(f, base))).text();
+    const text = await (await get(new URL(f, base))).text();
     py.FS.mkdirTree(ROOT + f.slice(0, f.lastIndexOf("/")));
     py.FS.writeFile(ROOT + f, text);
   }
@@ -39,7 +45,7 @@ async function main() {
   if (!run) {
     const examples = JSON.parse(py.runPython("json.dumps(sim_web.EXAMPLES)"));
     run = examples[want] || examples.uart_tx;
-    run.src = await (await fetch(new URL(run.program, base))).text();
+    run.src = await (await get(new URL(run.program, base))).text();
     run.name = run.program.split("/").pop();
   }
   status.textContent = `Running ${run.name} for ${run.clocks} clocks…`;
@@ -54,7 +60,7 @@ async function main() {
 main().catch((e) => {
   status.className = "err";
   status.textContent = "Could not run the program:\n" + String(e.message || e).split("\n").filter(Boolean).slice(-3).join("\n")
-    + "\n\nFix it in the editor (index.html) and press Pipeline again.";
+    + "\n\nIf the error is in the program, fix it in the editor (index.html) and press Pipeline again.";
 });
 </script>
 </body>

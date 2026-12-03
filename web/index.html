@@ -106,6 +106,12 @@
 const FILES = ["sim/model/asm.py", "sim/model/chip.py", "sim/model/emu.py", "sim/model/host.py",
                "test/shared/bench.py", "scripts/timeline.py", "web/sim_web.py"];
 const ROOT = "/home/pyodide/ts/";
+// Pages lets browsers keep files 10 minutes: ask the server every time, so a page never runs
+// with the Python of an older deploy (a 304 when nothing changed).
+const get = (url) => fetch(url, { cache: "no-cache" }).then((r) => {
+  if (!r.ok) throw new Error(`${url.pathname}: HTTP ${r.status}`);
+  return r;
+});
 const SAVED = "ticksplitter.program";    // the editor's state, kept between visits and read by pipeline.html
 const PIN_COLORS = ["--green", "--blue", "--amber", "--purple", "--pink", "--teal", "--yellow", "--red"];
 const $ = (id) => document.getElementById(id);
@@ -128,13 +134,13 @@ async function boot() {
   py = await loadPyodide();
   const base = new URL("./", location.href);
   for (const f of FILES) {
-    const text = await (await fetch(new URL(f, base))).text();
+    const text = await (await get(new URL(f, base))).text();
     py.FS.mkdirTree(ROOT + f.slice(0, f.lastIndexOf("/")));
     py.FS.writeFile(ROOT + f, text);
   }
   py.runPython(`import sys; sys.path.insert(0, "${ROOT}web"); import sim_web, json`);
   examples = JSON.parse(py.runPython("json.dumps(sim_web.EXAMPLES)"));
-  const programs = await (await fetch(new URL("programs.json", base))).json();
+  const programs = await (await get(new URL("programs.json", base))).json();
   const group = (label, items) => {
     const g = document.createElement("optgroup"); g.label = label;
     for (const v of items) { const o = document.createElement("option"); o.value = o.textContent = v; g.appendChild(o); }
@@ -187,7 +193,7 @@ function restore(s) {
 async function load(choice) {
   const ex = examples[choice] || { program: choice, words: [], clocks: 2000, edges: [],
     note: `${choice}: its header says what it expects; give it the host's words and the edges, then Run.` };
-  const src = await (await fetch(new URL(ex.program, new URL("./", location.href)))).text();
+  const src = await (await get(new URL(ex.program, new URL("./", location.href)))).text();
   name = ex.program.split("/").pop(); fill(src, ex.words, ex.clocks, ex.edges);
   $("ex").value = choice;
   $("note").textContent = ex.note;
