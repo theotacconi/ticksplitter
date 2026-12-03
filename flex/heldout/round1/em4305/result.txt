@@ -1,0 +1,10 @@
+FAIL
+command 0, bit 3 (0): field stops [(14.5, 16.0)] (start, length in RF periods)
+command 0: the field on for 315.0 RF periods after its last bit
+command 1, bit 2 (0): field stops [(14.5, 16.0)] (start, length in RF periods)
+command 1: the field on for 315.5 RF periods after its last bit
+command 2, bit 4 (0): field stops [(14.5, 16.0)] (start, length in RF periods)
+command 2: the field on for 313.0 RF periods after its last bit
+command 3, bit 4 (0): field stops [(14.5, 16.0)] (start, length in RF periods)
+98 field stops outside the commands
+exit 1
