@@ -1347,7 +1347,7 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
     <span id="clk-readout" style="min-width:150px;text-align:right;color:var(--blue)"></span>
   </div>
   <div class="tl-main">
-    <section id="viewport">
+    <section id="viewport" title="Drag the blue line to move the cursor · drag elsewhere to pan · scroll to zoom · click to put the cursor there">
       <canvas id="canvas"></canvas>
     </section>
     <aside id="sidebar">
@@ -2106,7 +2106,7 @@ function drawTimelineNow() {
 function setClock(c) {
   curClk = Math.max(0, Math.min(D.totalClocks - 1, Math.round(c)));
   const now = curClk * 256, span = viewT1 - viewT0;      // the view follows the cursor
-  if (now < viewT0 || now > viewT1) { viewT0 = now - span / 3; viewT1 = viewT0 + span; }
+  if (!scrubbing && (now < viewT0 || now > viewT1)) { viewT0 = now - span / 3; viewT1 = viewT0 + span; }
   sidebarPending = true;
   drawTimeline();
 }
@@ -2133,12 +2133,29 @@ function zoomAt(factor, centerT) {
   drawTimeline();
 }
 
-let dragging = false, dragX0 = 0, dragT0 = 0, dragT1 = 0, moved = false;
-viewport.addEventListener("mousedown", e => { dragging = true; moved = false; dragX0 = e.clientX; dragT0 = viewT0; dragT1 = viewT1; });
+// On the plot: grab the blue "now" line to move the cursor, drag anywhere else to pan,
+// click to put the cursor there.
+let dragging = false, dragX0 = 0, dragT0 = 0, dragT1 = 0, moved = false, scrubbing = false;
+function nearNow(mx) {
+  return Math.abs(mx - xOf(curClk * 256, layoutGeometry().plotW)) <= 8;
+}
+viewport.addEventListener("mousedown", e => {
+  e.preventDefault();                                    // no text selection while dragging
+  const mx = e.clientX - viewport.getBoundingClientRect().left;
+  if (nearNow(mx)) { scrubbing = true; return; }
+  dragging = true; moved = false; dragX0 = e.clientX; dragT0 = viewT0; dragT1 = viewT1;
+});
 window.addEventListener("mousemove", e => {
   if (activeTab !== "tl") return;
   const rect = viewport.getBoundingClientRect();
   const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  if (scrubbing) {
+    const g = layoutGeometry();
+    setClock(tOf(Math.max(LEFT, Math.min(g.W - RIGHT, mx)), g.plotW) / 256);
+    hideTip();
+    return;
+  }
+  viewport.style.cursor = !dragging && my >= 0 && my <= rect.height && nearNow(mx) ? "ew-resize" : "";
   if (dragging) {
     const dx = e.clientX - dragX0;
     if (Math.abs(dx) > 3) moved = true;
@@ -2172,7 +2189,7 @@ window.addEventListener("mouseup", e => {
     const rect = viewport.getBoundingClientRect(), mx = e.clientX - rect.left, g = layoutGeometry();
     if (mx >= LEFT && mx <= g.W - RIGHT) setClock(tOf(mx, g.plotW) / 256);
   }
-  dragging = false;
+  dragging = false; scrubbing = false;
 });
 viewport.addEventListener("wheel", e => {
   e.preventDefault();
