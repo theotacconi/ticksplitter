@@ -4,136 +4,141 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ticksplitter</title>
+<link rel="preload" href="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js" as="script">
 <style>
-  /* The palette of scripts/timeline.py's page (and docs/figures): keep the two in step. */
+  /* The palette of theotacconi.pages.dev: warm dark, amber links; docs/run_page.py uses it too. */
   :root {
-    --bg: #121316; --panel: #161b22; --border: #282a30; --text: #e0e0e0; --muted: #64748b;
-    --blue: #38bdf8; --green: #22c55e; --amber: #f59e0b; --red: #ef4444;
-    --btn: #1e222b; --btn-hover: #262b36;
-    --mono: 'SF Mono', Menlo, Monaco, Consolas, 'Courier New', monospace;
-  }
-  body.light {
-    --bg: #ffffff; --panel: #f6f8fa; --border: #d0d7de; --text: #1f2328; --muted: #57606a;
-    --blue: #0969da; --green: #1a7f37; --amber: #bc4c00; --red: #cf222e;
-    --btn: #f6f8fa; --btn-hover: #eaeef2;
+    --bg: #141210; --surface: #1a1714; --code: #0e0c0a; --border: #2e2821; --text: #e6e1d6;
+    --muted: #9a9388; --link: #ffb000; --blue: #38bdf8; --green: #22c55e; --amber: #f59e0b;
+    --red: #ef4444; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 12.5px/1.45 var(--mono); }
-  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 16px;
-           background: var(--panel); border-bottom: 1px solid var(--border); }
-  header h1 { margin: 0 6px 0 0; font-size: 14px; }
-  .spacer { flex: 1; }
-  a { color: var(--blue); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  button, select, input, textarea, .btn {
-    font: 12px var(--mono); color: var(--text); background: var(--btn); border: 1px solid var(--border);
-    border-radius: 6px; padding: 4px 10px;
+  html { background: var(--bg); scrollbar-gutter: stable; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; color: var(--text); overflow-x: clip;
+         font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+  ::selection { background: var(--link); color: var(--bg); }
+  a { color: var(--link); text-decoration: none; }
+  @media (hover: hover) { a:hover { text-decoration: underline; } }
+  code, textarea, input, select, .mono { font-family: var(--mono); font-size: 13px; }
+  header, main { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  header { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; padding-top: 22px; padding-bottom: 6px; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+  header .tag { color: var(--muted); font-size: 14px; flex: 1; min-width: 200px; }
+  header nav { display: flex; gap: 16px; font-size: 14px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 60px; }
+  section { min-width: 0; display: grid; gap: 10px; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; }
+  button, select, .btn {
+    font: 13px var(--mono); color: var(--text); background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 12px; cursor: pointer;
   }
-  button, .btn { cursor: pointer; }
-  button:hover, .btn:hover { background: var(--btn-hover); border-color: var(--muted); text-decoration: none; }
+  @media (hover: hover) { button:hover, select:hover, .btn:hover { border-color: var(--muted); text-decoration: none; } }
+  button:active, .btn:active { transform: translateY(1px); }
   button:disabled { opacity: .5; cursor: progress; }
-  button.primary { color: var(--green); border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.12); }
-  select { max-width: 280px; }
+  button.go { color: var(--bg); background: var(--link); border-color: var(--link); font-weight: 700; }
+  select { max-width: 260px; }
   input#file { display: none; }
-  main { padding: 14px 16px 40px; display: grid; gap: 14px; }
-  .note { color: var(--muted); margin: 0; }
-  code { color: var(--text); }
-  textarea { width: 100%; background: var(--bg); resize: vertical; white-space: pre; tab-size: 4;
-             line-height: 1.5; padding: 8px 10px; }
-  #src { min-height: 160px; max-height: 70vh; }
-  h2 { margin: 0 0 8px; font-size: 13px; }
-  h2 span { color: var(--muted); font-weight: 400; margin-left: 8px; }
-  .inputs { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
-  .field { flex: 1 1 320px; }
-  .field.small { flex: 0 0 130px; }
-  .field input { width: 100%; background: var(--bg); }
-  .help { color: var(--muted); font-size: 11px; margin: 4px 0 0; }
-  label { display: block; margin-bottom: 4px; }
-  #edges { height: 84px; }
-  .more { margin: 8px 0 0; display: flex; gap: 16px; font-size: 11.5px; }
+  .note { color: var(--muted); margin: 0; font-size: 14px; }
+  textarea, input { width: 100%; color: var(--text); background: var(--code); border: 1px solid var(--border);
+                    border-radius: 8px; padding: 9px 12px; outline: none; }
+  textarea:focus, input:focus { border-color: #5a4a35; }
+  #src { resize: vertical; white-space: pre; tab-size: 4; line-height: 1.55; min-height: 160px; max-height: 70vh; }
+  .inputs { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  .field { flex: 1 1 300px; }
+  .field.small { flex: 0 0 110px; }
+  label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+  #edges { height: 70px; resize: vertical; }
+  .more { display: flex; gap: 16px; font-size: 13px; margin: 0; }
   .more:empty { display: none; }
-  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .actions button { padding: 6px 16px; font-weight: 600; }
-  .status { color: var(--muted); }
+  .status { color: var(--muted); font-size: 14px; }
   .err { color: var(--red); }
   .late { color: var(--amber); }
-  #tl { width: 100%; height: max(460px, 72vh); border: 1px solid var(--border); border-radius: 6px;
-        display: block; background: var(--bg); }
-  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 14px; }
-  @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
-  .cols label { color: var(--muted); font-size: 11px; }
-  .scroll { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
-  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  h2 { margin: 10px 0 0; font-size: 15px; font-weight: 600; }
+  /* the chart: its own layer, scrolled sideways inside its box */
+  .chart { overflow-x: auto; overscroll-behavior-x: contain; background: var(--code); border: 1px solid var(--border);
+           border-radius: 8px; padding: 6px 0; contain: content; outline: none; cursor: crosshair; }
+  .chart:focus-visible { border-color: #5a4a35; }
+  .chart svg { display: block; }
+  #readout { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 6px 0; min-height: 2.2em;
+             font: 13px var(--mono); color: var(--muted); }
+  #readout b { color: var(--text); font-weight: 600; }
+  #readout .wait { color: var(--amber); }
+  #readout .run { color: var(--blue); }
+  .key { color: var(--muted); font-size: 13px; margin: 0; }
+  .key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 5px 0 12px; vertical-align: -1px; }
+  .key i:first-child { margin-left: 0; }
+  .cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } header .tag { display: none; } }
+  .scroll { max-height: 280px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border);
+            border-radius: 8px; content-visibility: auto; contain-intrinsic-size: auto 200px; }
+  table { border-collapse: collapse; width: 100%; font: 13px var(--mono); font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 3px 10px; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
+  th { color: var(--muted); font-weight: 400; position: sticky; top: 0; background: var(--surface); }
   td:first-child, th:first-child { text-align: left; }
   td.in { color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Ticksplitter</h1>
-  <select id="ex" title="An example with its inputs, or any program of the repository"></select>
-  <label class="btn" for="file" style="margin:0">Open file…</label>
-  <input id="file" type="file" accept=".asm,.s,.txt">
-  <div class="spacer"></div>
-  <a href="https://github.com/theotacconi/ticksplitter/blob/main/MANUAL.md">Manual</a>
-  <a href="gds/">Layout in 3D</a>
-  <a href="https://github.com/theotacconi/ticksplitter">GitHub</a>
-  <button id="theme">☀ Light</button>
+  <span class="tag">write a program, run it on the chip's model, see every edge at its tick</span>
+  <nav>
+    <a href="https://github.com/theotacconi/ticksplitter/blob/main/MANUAL.md">Manual</a>
+    <a href="gds/">Layout in 3D</a>
+    <a href="https://github.com/theotacconi/ticksplitter">GitHub</a>
+  </nav>
 </header>
 
 <main>
+  <div class="bar">
+    <select id="ex" title="An example with its inputs, or any program of the repository"></select>
+    <label class="btn" for="file" style="margin:0;color:var(--text)">Open file…</label>
+    <input id="file" type="file" accept=".asm,.s,.txt">
+    <span class="grow"></span>
+    <button id="pipe" disabled title="Every instruction in every clock, in a new tab">Pipeline ↗</button>
+    <button id="run" class="go" disabled title="Ctrl+Enter">Loading…</button>
+  </div>
   <p class="note" id="note"></p>
   <textarea id="src" spellcheck="false" aria-label="Program"></textarea>
 
-  <section>
-    <h2>Inputs<span>what goes into the chip; only what this program reads is shown</span></h2>
-    <div class="inputs">
-      <div class="field" id="f-words">
-        <label for="words">From the host: words to the TX FIFO</label>
-        <input id="words" placeholder="0x55 0x0f" spellcheck="false">
-        <p class="help">16-bit words the host writes; the program takes them with <code>pull</code>
-          and shifts them out with <code>out</code>. For uart_tx, the bytes it sends.</p>
-      </div>
-      <div class="field" id="f-edges">
-        <label for="edges">On input pins: edges arriving from outside</label>
-        <textarea id="edges" spellcheck="false" placeholder="5157 5 1&#10;5257 4 1"></textarea>
-        <p class="help">One per line: the instant in ticks (256 a clock), the pin, the level it goes to.
-          For a receiver, the signal it listens to.</p>
-      </div>
-      <div class="field small">
-        <label for="clocks">Clocks</label>
-        <input id="clocks" placeholder="auto" inputmode="numeric">
-        <p class="help">Empty: until the program is done.</p>
-      </div>
+  <div class="inputs">
+    <div class="field" id="f-words">
+      <label for="words" title="16-bit words the host writes; the program takes them with pull">Words from the host (TX FIFO)</label>
+      <input id="words" placeholder="0x55 0x0f" spellcheck="false">
     </div>
-    <p class="more" id="more"></p>
-  </section>
-
-  <div class="actions">
-    <button id="run" class="primary" disabled title="Ctrl+Enter">Loading the model…</button>
-    <button id="pipe" disabled title="The same run, clock by clock, in a new tab">Pipeline ↗</button>
-    <span class="status" id="status"></span>
+    <div class="field" id="f-edges">
+      <label for="edges" title="For a receiver: the signal it listens to">Edges on input pins: instant (ticks, 256 a clock), pin, level</label>
+      <textarea id="edges" spellcheck="false" placeholder="5157 5 1&#10;5257 4 1"></textarea>
+    </div>
+    <div class="field small">
+      <label for="clocks" title="Empty: until the program has nothing left to do">Clocks</label>
+      <input id="clocks" placeholder="auto" inputmode="numeric">
+    </div>
   </div>
+  <p class="more" id="more"></p>
+  <div class="status" id="status"></div>
 
   <section id="outputs" hidden>
-    <h2>Outputs<span>what comes out: the pins, at their tick, and the words for the host</span></h2>
-    <iframe id="tl" title="Timeline"></iframe>
+    <div id="readout">Point at a column, or click the chart and use ← →.</div>
+    <div class="chart" id="chart" tabindex="0" aria-label="The run, clock by clock"></div>
+    <p class="key"><i style="background:var(--blue)"></i>runs <i style="background:var(--amber);opacity:.5"></i>waits
+      <i style="background:#1c7ed6"></i>a timed write in the queue, ◆ its instant, +n ticks into its clock
+      · hatched: clocks where nothing changes, folded</p>
     <div class="cols">
-      <div><label>Pin changes, at their instants (in: played on an input pin)</label>
-           <div class="scroll"><table id="edgetab"></table></div></div>
-      <div><label>RX FIFO: words the program pushed to the host</label>
-           <div class="scroll"><table id="rxtab"></table></div>
-           <label style="margin-top:10px">Errors</label><div id="errs" class="status"></div></div>
+      <div><h2>Pin changes</h2><div class="scroll"><table id="edgetab"></table></div></div>
+      <div><h2>Words to the host (RX FIFO)</h2><div class="scroll"><table id="rxtab"></table></div>
+           <p class="status" id="errs"></p></div>
     </div>
   </section>
 </main>
 
-<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js" defer></script>
 <script>
 const FILES = ["sim/model/asm.py", "sim/model/chip.py", "sim/model/emu.py", "sim/model/host.py",
-               "test/shared/bench.py", "scripts/timeline.py", "web/sim_web.py"];
+               "test/shared/bench.py", "scripts/timeline.py", "scripts/runchart.py", "web/sim_web.py"];
 const ROOT = "/home/pyodide/ts/";
 // Pages lets browsers keep files 10 minutes: ask the server every time, so a page never runs
 // with the Python of an older deploy (a 304 when nothing changed).
@@ -143,18 +148,8 @@ const get = (url) => fetch(url, { cache: "no-cache" }).then((r) => {
 });
 const SAVED = "ticksplitter.program";    // the editor's state, kept between visits and read by pipeline.html
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 let py, examples, name = "program.asm", shown = { words: false, edges: false };
-
-// The theme: one key for every page of the site and timeline.py's (ts-theme).
-function setTheme(light) {
-  document.body.classList.toggle("light", light);
-  $("theme").textContent = light ? "☾ Dark" : "☀ Light";
-  localStorage.setItem("ts-theme", light ? "light" : "dark");
-  const w = $("tl").contentWindow;
-  if (w && w.tsTheme) w.tsTheme(light);
-}
-setTheme((localStorage.getItem("ts-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light");
-$("theme").onclick = () => setTheme(!document.body.classList.contains("light"));
 
 // Which inputs the program reads, from its text: the TX FIFO (pull, out) and input pins
 // (in pins, wait event, jmp event / pin, the timed inputs and the PAU).
@@ -169,7 +164,6 @@ function showInputs() {
   const more = [];
   if (!words) more.push(`<a href="#" data-add="words">+ words from the host</a>`);
   if (!edges) more.push(`<a href="#" data-add="edges">+ edges on input pins</a>`);
-  if (!words && !edges) more.unshift(`<span class="status">This program reads no input.</span>`);
   $("more").innerHTML = more.join("");
 }
 $("more").onclick = (e) => {
@@ -183,24 +177,27 @@ $("src").addEventListener("input", () => { fit(); clearTimeout(typing); typing =
 
 async function boot() {
   $("status").textContent = "Loading Python (Pyodide)…";
-  py = await loadPyodide();
   const base = new URL("./", location.href);
-  for (const f of FILES) {
-    const text = await (await get(new URL(f, base))).text();
+  // the model's files and the list of programs download while Pyodide starts
+  const texts = Promise.all(FILES.map((f) => get(new URL(f, base)).then((r) => r.text())));
+  const programs = get(new URL("programs.json", base)).then((r) => r.json());
+  while (!window.loadPyodide) await new Promise((r) => setTimeout(r, 30));
+  py = await loadPyodide();
+  (await texts).forEach((text, i) => {
+    const f = FILES[i];
     py.FS.mkdirTree(ROOT + f.slice(0, f.lastIndexOf("/")));
     py.FS.writeFile(ROOT + f, text);
-  }
+  });
   py.runPython(`import sys; sys.path.insert(0, "${ROOT}web"); import sim_web, json`);
   examples = JSON.parse(py.runPython("json.dumps(sim_web.EXAMPLES)"));
-  const programs = await (await get(new URL("programs.json", base))).json();
   const group = (label, items) => {
     const g = document.createElement("optgroup"); g.label = label;
     for (const v of items) { const o = document.createElement("option"); o.value = o.textContent = v; g.appendChild(o); }
     $("ex").appendChild(g);
   };
   group("Examples, with their inputs", Object.keys(examples));
-  group("Every program (give it its inputs)", programs);
-  $("ex").onchange = () => load($("ex").value);
+  group("Every program (give it its inputs)", await programs);
+  $("ex").onchange = () => load($("ex").value).then(run);
   $("file").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     name = f.name; fill(await f.text(), [], null, []); $("ex").selectedIndex = -1;
@@ -273,18 +270,19 @@ function parseEdges(s) {
 
 async function run() {
   $("run").disabled = true; $("status").className = "status"; $("status").textContent = "Running…";
-  await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   try {
     const args = state();
     save();
     py.globals.set("ARGS", py.toPy(args));
     const t0 = performance.now();
     const out = JSON.parse(py.runPython(`json.dumps(sim_web.trace(ARGS["src"], list(ARGS["words"]), ARGS["clocks"],
-        [tuple(e) for e in ARGS["edges"]], name=ARGS["name"], view="timeline"))`));
+        [tuple(e) for e in ARGS["edges"]], name=ARGS["name"]))`));
     const late = out.late ? ` · <span class="late">${out.late} late</span>` : " · 0 late";
-    $("status").innerHTML = `${out.clocks} clocks${late} · ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+    const cut = out.chart.truncated ? ` · the chart shows clocks 0 to ${out.chart.last - 1}` : "";
+    $("status").innerHTML = `${out.clocks} clocks${late}${cut} · ${((performance.now() - t0) / 1000).toFixed(1)} s`;
     $("outputs").hidden = false;
-    $("tl").srcdoc = out.html;
+    showChart(out.chart);
     tables(out, args.edges);
   } catch (e) {
     $("status").className = "status err";
@@ -293,27 +291,93 @@ async function run() {
   $("run").disabled = false;
 }
 
+// ---- the chart: a cursor on a column, its state in the readout above
+let chart = null, cur = -1, svg = null, colRect = null, rowRect = null, frame = 0, pending = -1;
+
+function showChart(c) {
+  chart = c;
+  $("chart").innerHTML = c.svg;
+  svg = $("chart").firstElementChild;
+  colRect = svg.querySelector("#rc-col");
+  rowRect = svg.querySelector("#rc-row");
+  cur = -1;
+  $("readout").textContent = "Point at a column, or click the chart and use ← →.";
+}
+
+function colAt(x) {                           // the column under x (svg units), by bisection
+  const cols = chart.cols;
+  let lo = 0, hi = cols.length - 1;
+  if (x < cols[0][2]) return -1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cols[m][2] <= x) lo = m; else hi = m - 1; }
+  return x < cols[lo][2] + cols[lo][3] ? lo : -1;
+}
+
+function setCursor(i) {
+  if (i < 0 || i === cur || !chart) return;
+  cur = i;
+  const [a, b, x, w, pc, T, X, Y, q, wait, late] = chart.cols[i];
+  colRect.setAttribute("x", x); colRect.setAttribute("width", w); colRect.setAttribute("visibility", "visible");
+  const r = chart.rows.indexOf(pc);
+  if (r >= 0) { rowRect.setAttribute("y", chart.row_top + r * chart.row_h); rowRect.setAttribute("visibility", "visible"); }
+  else rowRect.setAttribute("visibility", "hidden");
+  const when = a === b ? `<b>clock ${a}</b>` : `<b>clocks ${a}–${b}</b> (${b - a + 1}, nothing changes)`;
+  const ins = r >= 0 ? `<b>${esc(chart.labels[r])}</b> ` + (wait ? `<span class="wait">${esc(wait)}</span>` : `<span class="run">runs</span>`) : "";
+  const t = T === null || T === undefined ? "" : ` · T clock ${Math.floor(T / 256)} + ${T % 256}`;
+  const regs = X === null || X === undefined ? "" : ` · X ${X} · Y ${Y}`;
+  $("readout").innerHTML = `${when} · ${ins}${t}${regs} · queue ${q}/4${late ? ' · <span class="late">late</span>' : ""}`;
+}
+
+function pointAt(clientX) {
+  const box = svg.getBoundingClientRect();
+  pending = colAt(clientX - box.left);
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; setCursor(pending); });
+}
+
+$("chart").addEventListener("pointermove", (e) => { if (svg) pointAt(e.clientX); });
+$("chart").addEventListener("pointerdown", (e) => { if (svg) { pointAt(e.clientX); $("chart").focus({ preventScroll: true }); } });
+$("chart").addEventListener("keydown", (e) => {
+  if (!chart || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+  e.preventDefault();
+  const i = Math.max(0, Math.min(chart.cols.length - 1, (cur < 0 ? 0 : cur) + (e.key === "ArrowLeft" ? -1 : 1)));
+  setCursor(i);
+  const [, , x, w] = chart.cols[i], box = $("chart");
+  if (x < box.scrollLeft + 40 || x + w > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - box.clientWidth / 2;
+});
+// pointing at a timed write lights it up: its instruction cell, its place in the queue, its instant
+$("chart").addEventListener("pointerover", (e) => {
+  const g = e.target.closest && e.target.closest(".w");
+  if (!g || !svg) return;
+  svg.classList.add("dim");
+  for (const o of svg.querySelectorAll(`.w[data-w="${g.dataset.w}"]`)) o.classList.add("on");
+});
+$("chart").addEventListener("pointerout", (e) => {
+  const g = e.target.closest && e.target.closest(".w");
+  if (!g || !svg) return;
+  svg.classList.remove("dim");
+  for (const o of svg.querySelectorAll(".w.on")) o.classList.remove("on");
+});
+
 function fmtClocks(ticks) {
   return ticks % 256 ? (ticks / 256).toFixed(8).replace(/0+$/, "") : String(ticks / 256);
 }
 
 function tables(out, played) {
   const inputs = new Set(played.map((e) => e[1]));
-  let rows = "<tr><th>pin</th><th>level</th><th>instant (ticks)</th><th>(clocks)</th><th>since the last (clocks)</th></tr>";
   const all = [];
   for (const [p, ev] of Object.entries(out.pins)) ev.forEach(([t, l], k) => all.push([t, +p, l, k ? t - ev[k - 1][0] : null]));
   all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const rows = ["<tr><th>pin</th><th>level</th><th>ticks</th><th>clocks</th><th>since the last</th></tr>"];
   for (const [t, p, l, d] of all.slice(0, 2000)) {
     const cls = inputs.has(p) ? ' class="in"' : "";
-    rows += `<tr><td${cls}>${p}${inputs.has(p) ? " in" : ""}</td><td${cls}>${l}</td><td${cls}>${t}</td>`
-          + `<td${cls}>${fmtClocks(t)}</td><td${cls}>${d === null ? "" : fmtClocks(d)}</td></tr>`;
+    rows.push(`<tr><td${cls}>${p}${inputs.has(p) ? " in" : ""}</td><td${cls}>${l}</td><td${cls}>${t}</td>`
+            + `<td${cls}>${fmtClocks(t)}</td><td${cls}>${d === null ? "" : fmtClocks(d)}</td></tr>`);
   }
-  $("edgetab").innerHTML = rows;
+  $("edgetab").innerHTML = rows.join("");
   $("rxtab").innerHTML = out.received.length
     ? "<tr><th>#</th><th>word</th></tr>" + out.received.map((w, i) => `<tr><td>${i}</td><td>${w}</td></tr>`).join("")
     : `<tr><td class="in">none</td></tr>`;
   $("errs").className = out.errors.length ? "status err" : "status";
-  $("errs").textContent = out.errors.length ? out.errors.join("; ") : "none";
+  $("errs").textContent = out.errors.length ? "Errors: " + out.errors.join("; ") : "";
 }
 
 // The editor: Tab indents, Ctrl+Enter runs

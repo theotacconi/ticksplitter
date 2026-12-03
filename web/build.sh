@@ -12,6 +12,6 @@ cp web/index.html web/pipeline.html "$out/"
 cp web/sim_web.py "$out/web/"
 cp sim/model/asm.py sim/model/chip.py sim/model/emu.py sim/model/host.py "$out/sim/model/"
 cp test/shared/bench.py "$out/test/shared/"
-cp scripts/timeline.py "$out/scripts/"
+cp scripts/timeline.py scripts/runchart.py "$out/scripts/"
 for f in programs/*/*.asm; do mkdir -p "$out/$(dirname "$f")"; cp "$f" "$out/$f"; done
 ls programs/*/*.asm | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))' > "$out/programs.json"

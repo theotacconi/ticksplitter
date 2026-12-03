@@ -46,6 +46,8 @@ class Timeline(unittest.TestCase):
             self.assertIn('"rxWords":[33123,361]', out["html"])
             self.assertIn(f'"view":"{view}"', out["html"])
         self.assertEqual(out["received"], ["0x8163", "0x0169"])
+        chart = sim_web.trace(ex["source"], ex["words"], None, ex["edges"], name="skew.asm")["chart"]
+        self.assertTrue(chart["svg"].startswith("<svg") and chart["cols"] and not chart["truncated"])
         self.assertEqual(out["pins"]["5"], [(5157, 1), (15560, 0)])
         self.assertEqual((out["late"], out["errors"]), (0, []))
 

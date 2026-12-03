@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ticksplitter pipeline</title>
 <style>
-  /* The palette of index.html and scripts/timeline.py's page */
-  body { margin: 0; background: #121316; color: #64748b; display: grid; place-items: center;
+  /* The palette of index.html and scripts/timeline.py's page (after theotacconi.pages.dev) */
+  body { margin: 0; background: #141210; color: #9a9388; display: grid; place-items: center;
          min-height: 100vh; font: 12.5px/1.5 'SF Mono', Menlo, Monaco, Consolas, monospace; }
   body.light { background: #ffffff; color: #57606a; }
   p { max-width: 70ch; }
@@ -21,7 +21,7 @@
 <script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
 <script>
 const FILES = ["sim/model/asm.py", "sim/model/chip.py", "sim/model/emu.py", "sim/model/host.py",
-               "test/shared/bench.py", "scripts/timeline.py", "web/sim_web.py"];
+               "test/shared/bench.py", "scripts/timeline.py", "scripts/runchart.py", "web/sim_web.py"];
 const ROOT = "/home/pyodide/ts/";
 // Pages lets browsers keep files 10 minutes: ask the server every time, so a page never runs
 // with the Python of an older deploy (a 304 when nothing changed).

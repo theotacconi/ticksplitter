@@ -44,8 +44,8 @@ from emu import sdiff  # noqa: E402
 
 # Palette matching docs/figures.py and docs/figures_readme.py
 MONO = "'SF Mono', Menlo, Monaco, Consolas, 'Courier New', monospace"
-BG, PANEL, BORDER = "#121316", "#161b22", "#282a30"
-TEXT, MUTED, DIM, RAIL = "#e0e0e0", "#64748b", "#334155", "rgba(255,255,255,0.06)"
+BG, PANEL, BORDER = "#141210", "#1a1714", "#2e2821"
+TEXT, MUTED, DIM, RAIL = "#e6e1d6", "#9a9388", "#4a4036", "rgba(255,255,255,0.06)"
 YELLOW, BLUE, GREEN, PURPLE, RED, AMBER, GREY = (
     "#facc15", "#38bdf8", "#22c55e", "#a78bfa", "#ef4444", "#f59e0b", "#94a3b8"
 )
@@ -1023,8 +1023,8 @@ HTML_TEMPLATE = r"""<!doctype html>
 <title>__PAGE_TITLE__</title>
 <style>
 :root {
-  --bg: #121316; --panel: #161b22; --panel2: #14171d; --border: #282a30;
-  --text: #e0e0e0; --muted: #64748b; --dim: #334155;
+  --bg: #141210; --panel: #1a1714; --panel2: #0e0c0a; --border: #2e2821;
+  --text: #e6e1d6; --muted: #9a9388; --dim: #4a4036;
   --yellow: #facc15; --blue: #38bdf8; --green: #22c55e;
   --purple: #a78bfa; --red: #ef4444; --amber: #f59e0b; --teal: #14b8a6;
   --mono: 'SF Mono', Menlo, Monaco, Consolas, 'Courier New', monospace;
@@ -1375,8 +1375,8 @@ const D = __DATA_JSON__;
 // Drawing code is written in dark colors; in light theme tc() maps them, for the canvas
 // (through the fillStyle/strokeStyle setters) and for exported SVG (themeSvg()).
 const LIGHT_MAP = {
-  "#121316": "#ffffff", "#161b22": "#f6f8fa", "#282a30": "#d0d7de", "#101216": "#f3f4f6",
-  "#e0e0e0": "#1f2328", "#64748b": "#57606a", "#334155": "#8c959f", "#475569": "#8c959f",
+  "#141210": "#ffffff", "#1a1714": "#f6f8fa", "#2e2821": "#d0d7de", "#101216": "#f3f4f6",
+  "#e6e1d6": "#1f2328", "#9a9388": "#57606a", "#4a4036": "#8c959f", "#475569": "#8c959f",
   "#facc15": "#9a6700", "#38bdf8": "#0969da", "#22c55e": "#1a7f37", "#a78bfa": "#8250df",
   "#ef4444": "#cf222e", "#f59e0b": "#bc4c00", "#14b8a6": "#0f766e", "#86efac": "#1a7f37",
   "rgba(255,255,255,0.06)": "rgba(0,0,0,0.08)", "rgba(255,255,255,0.04)": "rgba(0,0,0,0.06)",
@@ -1785,9 +1785,9 @@ function exportPipelineSvg() {
   const f = v => (+v.toFixed(1)).toString();
 
   const p = [];
-  p.push(`<rect x="0.5" y="0.5" width="${W-1}" height="${H-1}" rx="8" fill="#121316" stroke="#282a30"/>`);
-  p.push(`<text x="16" y="24" fill="#e0e0e0" font-size="13" font-weight="700">${esc(D.name)} — Instruction Pipeline</text>`);
-  p.push(`<text x="16" y="40" fill="#64748b" font-size="10">${D.clockHz/1e6} MHz · 1 column = 1 clock (256 ticks) · EX (blue), ARM (yellow), OUT (green)</text>`);
+  p.push(`<rect x="0.5" y="0.5" width="${W-1}" height="${H-1}" rx="8" fill="#141210" stroke="#2e2821"/>`);
+  p.push(`<text x="16" y="24" fill="#e6e1d6" font-size="13" font-weight="700">${esc(D.name)} — Instruction Pipeline</text>`);
+  p.push(`<text x="16" y="40" fill="#9a9388" font-size="10">${D.clockHz/1e6} MHz · 1 column = 1 clock (256 ticks) · EX (blue), ARM (yellow), OUT (green)</text>`);
 
   const xs = [];
   let x = leftW + pad;
@@ -1800,20 +1800,20 @@ function exportPipelineSvg() {
       p.push(`<text x="${x + w/2}" y="82" fill="#475569" font-size="8" text-anchor="middle">${col.count}c</text>`);
     } else {
       p.push(`<line x1="${x}" y1="52" x2="${x}" y2="${H - pad}" stroke="rgba(255,255,255,0.06)"/>`);
-      p.push(`<text x="${x + w/2}" y="68" fill="#e0e0e0" font-size="9.5" font-weight="700" text-anchor="middle">c${col.clk}</text>`);
-      p.push(`<text x="${x + w/2}" y="81" fill="#64748b" font-size="8" text-anchor="middle">${col.clk * 256}t</text>`);
+      p.push(`<text x="${x + w/2}" y="68" fill="#e6e1d6" font-size="9.5" font-weight="700" text-anchor="middle">c${col.clk}</text>`);
+      p.push(`<text x="${x + w/2}" y="81" fill="#9a9388" font-size="8" text-anchor="middle">${col.clk * 256}t</text>`);
     }
     x += w;
   }
-  p.push(`<line x1="${pad}" y1="${topH}" x2="${W - pad}" y2="${topH}" stroke="#282a30"/>`);
+  p.push(`<line x1="${pad}" y1="${topH}" x2="${W - pad}" y2="${topH}" stroke="#2e2821"/>`);
 
   rows.forEach((r, ri) => {
     const y = topH + ri * rowH;
     const ins = D.listing[r.pc] || { code: `pc=${r.pc}` };
     p.push(`<line x1="${pad}" y1="${y + rowH}" x2="${W - pad}" y2="${y + rowH}" stroke="rgba(255,255,255,0.04)"/>`);
     p.push(`<text x="${pad + 18}" y="${y + 16}" fill="#475569" font-size="9.5" text-anchor="end">${r.idx}</text>`);
-    p.push(`<text x="${pad + 28}" y="${y + 16}" fill="${ins.code.includes("@t") ? "#facc15" : "#e0e0e0"}" font-size="10">${esc(ins.code)}</text>`);
-    p.push(`<text x="${leftW}" y="${y + 16}" fill="#64748b" font-size="9" text-anchor="end">${esc(r.note)}</text>`);
+    p.push(`<text x="${pad + 28}" y="${y + 16}" fill="${ins.code.includes("@t") ? "#facc15" : "#e6e1d6"}" font-size="10">${esc(ins.code)}</text>`);
+    p.push(`<text x="${leftW}" y="${y + 16}" fill="#9a9388" font-size="9" text-anchor="end">${esc(r.note)}</text>`);
 
     const clkFire = (r.writeKind === "timed" && r.tTarget !== null) ? Math.floor(r.tTarget / 256) : null;
     const sub = (r.writeKind === "timed" && r.tTarget !== null) ? (r.tTarget - clkFire * 256) : 0;
@@ -2009,7 +2009,7 @@ function drawTimelineNow() {
     canvas.height = Math.round(g.H * dpr);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#121316";
+  ctx.fillStyle = "#141210";
   ctx.fillRect(0, 0, g.W, g.H);
 
   const st = stateAt(curClk);
@@ -2024,10 +2024,10 @@ function drawTimelineNow() {
     ctx.strokeStyle = "rgba(255,255,255,0.06)";
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(gx, TOP - 8); ctx.lineTo(gx, g.yAxis - 4); ctx.stroke();
-    ctx.fillStyle = "#64748b"; ctx.textAlign = "center";
+    ctx.fillStyle = "#9a9388"; ctx.textAlign = "center";
     ctx.font = "10px 'SF Mono', Menlo, Consolas, monospace";
     ctx.fillText((Number.isInteger(c) ? c : c.toFixed(1)) + " clk", gx, g.yAxis + 12);
-    ctx.fillStyle = "#334155"; ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace";
+    ctx.fillStyle = "#4a4036"; ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace";
     ctx.fillText(fmtNs(c * 256), gx, g.yAxis + 24);
   }
 
@@ -2035,7 +2035,7 @@ function drawTimelineNow() {
   ctx.font = "bold 10px 'SF Mono', Menlo, Consolas, monospace";
   ctx.fillStyle = "#facc15"; ctx.fillText("CURSOR T", LEFT - 12, TOP + 10);
   ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace";
-  ctx.fillStyle = "#64748b"; ctx.fillText("scheduled @t", LEFT - 12, TOP + 22);
+  ctx.fillStyle = "#9a9388"; ctx.fillText("scheduled @t", LEFT - 12, TOP + 22);
 
   for (const a of timedActs) {
     if (a.tTarget < viewT0 || a.tTarget > viewT1) continue;
@@ -2059,7 +2059,7 @@ function drawTimelineNow() {
     const py = g.yPins + idx * (PIN_H + PIN_GAP), hi = py + 8, lo = py + PIN_H - 6, mid = (hi + lo) / 2;
     ctx.textAlign = "right"; ctx.font = "bold 11px 'SF Mono', Menlo, Consolas, monospace";
     ctx.fillStyle = pin.color; ctx.fillText(pin.name, LEFT - 12, mid);
-    ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace"; ctx.fillStyle = "#64748b"; ctx.fillText("1 / 0", LEFT - 12, mid + 12);
+    ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace"; ctx.fillStyle = "#9a9388"; ctx.fillText("1 / 0", LEFT - 12, mid + 12);
     ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(LEFT, hi); ctx.lineTo(g.W - RIGHT, hi); ctx.moveTo(LEFT, lo); ctx.lineTo(g.W - RIGHT, lo); ctx.stroke();
 
@@ -2090,7 +2090,7 @@ function drawTimelineNow() {
       hitTargets.push({ x: ex, y: mid, r: 10, pin, et, oldV, newV, prevT: pT, act });
       if (isLate) { ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(ex, mid, 4.5, 0, Math.PI * 2); ctx.fill(); }
       if (ex - lastLblX >= 52) {
-        ctx.fillStyle = isLate ? "#ef4444" : "#64748b"; ctx.textAlign = "center";
+        ctx.fillStyle = isLate ? "#ef4444" : "#9a9388"; ctx.textAlign = "center";
         ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace"; ctx.fillText(String(et), ex, lo + 14);
         lastLblX = ex;
       }
@@ -2100,7 +2100,7 @@ function drawTimelineNow() {
   const qHi = g.yQueue + 6, qLo = g.yQueue + Q_H - 4, qMid = (qHi + qLo) / 2;
   ctx.textAlign = "right"; ctx.font = "bold 10.5px 'SF Mono', Menlo, Consolas, monospace";
   ctx.fillStyle = "#a78bfa"; ctx.fillText("QUEUE", LEFT - 12, qMid);
-  ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace"; ctx.fillStyle = "#64748b"; ctx.fillText("0..4 entries", LEFT - 12, qMid + 12);
+  ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace"; ctx.fillStyle = "#9a9388"; ctx.fillText("0..4 entries", LEFT - 12, qMid + 12);
   for (const lv of [0, 2, 4]) {
     const gy = qLo - (lv / 4) * (qLo - qHi);
     ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
@@ -2246,20 +2246,20 @@ function exportTimelineSvg() {
   const f = v => (+v.toFixed(2)).toString();
 
   const p = [];
-  p.push(`<rect x="0.5" y="0.5" width="${W-1}" height="${H-1}" rx="8" fill="#121316" stroke="#282a30"/>`);
-  p.push(`<text x="18" y="24" fill="#e0e0e0" font-size="12.5" font-weight="700">${esc(D.name)}</text>`);
-  p.push(`<text x="18" y="39" fill="#64748b" font-size="10">${D.clockHz/1e6} MHz · ${timedActs.length} timed writes · ${D.lateCount} late</text>`);
-  p.push(`<line x1="14" y1="${HDR+1}" x2="${W-14}" y2="${HDR+1}" stroke="#282a30"/>`);
+  p.push(`<rect x="0.5" y="0.5" width="${W-1}" height="${H-1}" rx="8" fill="#141210" stroke="#2e2821"/>`);
+  p.push(`<text x="18" y="24" fill="#e6e1d6" font-size="12.5" font-weight="700">${esc(D.name)}</text>`);
+  p.push(`<text x="18" y="39" fill="#9a9388" font-size="10">${D.clockHz/1e6} MHz · ${timedActs.length} timed writes · ${D.lateCount} late</text>`);
+  p.push(`<line x1="14" y1="${HDR+1}" x2="${W-14}" y2="${HDR+1}" stroke="#2e2821"/>`);
 
   const stepClk = chooseStep((viewT1 - viewT0) / 256, 7);
   for (let k = Math.ceil((viewT0 / 256) / stepClk); k * stepClk <= viewT1 / 256 + 1e-6; k++) {
     const c = k * stepClk, gx = sx(c * 256);
     const anc = gx - LEFT_S < 18 ? "start" : ((W - RIGHT_S) - gx < 18 ? "end" : "middle");
     p.push(`<line x1="${f(gx)}" y1="${yPins-10}" x2="${f(gx)}" y2="${yAx-4}" stroke="rgba(255,255,255,0.06)"/>`);
-    p.push(`<text x="${f(gx)}" y="${yAx+10}" fill="#64748b" font-size="9.5" text-anchor="${anc}">${c} clk</text>`);
-    p.push(`<text x="${f(gx)}" y="${yAx+22}" fill="#334155" font-size="8.5" text-anchor="${anc}">${esc(fmtNs(c*256))}</text>`);
+    p.push(`<text x="${f(gx)}" y="${yAx+10}" fill="#9a9388" font-size="9.5" text-anchor="${anc}">${c} clk</text>`);
+    p.push(`<text x="${f(gx)}" y="${yAx+22}" fill="#4a4036" font-size="8.5" text-anchor="${anc}">${esc(fmtNs(c*256))}</text>`);
   }
-  p.push(`<text x="${LEFT_S-14}" y="${yAx+10}" fill="#64748b" font-size="9.5" font-weight="700" text-anchor="end">TIME</text>`);
+  p.push(`<text x="${LEFT_S-14}" y="${yAx+10}" fill="#9a9388" font-size="9.5" font-weight="700" text-anchor="end">TIME</text>`);
   p.push(`<text x="${LEFT_S-12}" y="${HDR+34}" fill="#facc15" font-size="10" font-weight="700" text-anchor="end">CURSOR T</text>`);
   for (const a of timedActs) {
     if (a.tTarget < viewT0 || a.tTarget > viewT1) continue;
@@ -2282,7 +2282,7 @@ function exportTimelineSvg() {
       pts.push([ex, lvl ? hi : lo], [ex, ev ? hi : lo]);
       lvl = ev;
       if (ex - lastLx >= 48) {
-        p.push(`<text x="${f(ex)}" y="${f(lo+14)}" fill="#64748b" font-size="8.5" text-anchor="middle">${et}</text>`);
+        p.push(`<text x="${f(ex)}" y="${f(lo+14)}" fill="#9a9388" font-size="8.5" text-anchor="middle">${et}</text>`);
         lastLx = ex;
       }
     }

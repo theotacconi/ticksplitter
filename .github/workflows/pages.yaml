@@ -12,6 +12,7 @@ on:
     paths:
       - 'web/**'
       - 'scripts/timeline.py'
+      - 'scripts/runchart.py'
       - 'docs/uart_tx_pipeline.html'
       - 'docs/uart_tx_run.html'
       - 'sim/model/**'
