@@ -1,13 +1,11 @@
-# Ticksplitter
-
-**Ticksplitter** is a small open-source chip that speaks serial protocols for you: UART, SPI, I2C, CAN, USB, 1-Wire and many more, including ones it was never designed for. Its twist is that **time is data**. A pin change carries the instant it must happen at, and an input edge comes with the instant it happened at, both in **ticks** of 1/256 of a clock: 78 ps at 50 MHz.
+**Ticksplitter** is a small open-source chip that speaks serial protocols with sub-nanosecond timing: UART, SPI, I2C, CAN, USB, 1-Wire and many more, including ones it was never designed for. Its twist is that **time is data**. An output edge carries the instant it must happen at and an input edge comes with the instant it happened at, both in **ticks** of 1/256 of a clock: 78 ps at 50 MHz.
 
 It is built on the IHP 130 nm CMOS5L process through [Tiny Tapeout](https://tinytapeout.com).
 
-**See it work:** a [5-minute video](https://youtu.be/clk2Zd6cd1s) of the design on an FPGA (which measures input edges in ticks; its outputs land on its clock) decoding an infrared remote, measuring a cable's 21 ns delay steady to 0.02 ns, catching two flip-flops inside a Raspberry Pi Pico, finding how far off a UART can be, becoming a USB device that a PC enumerates, and bringing a PC's Ethernet link up through a cut cable and two resistors. Each demo is explained in [board/DEMO.md](board/DEMO.md).
+**See it work:** a [5-minute video](https://youtu.be/clk2Zd6cd1s) of the design on an FPGA decoding an infrared remote, measuring a cable's 21 ns delay steady to 0.02 ns, catching two flip-flops inside a Raspberry Pi Pico, finding how far off a UART can be, becoming a USB device that a PC enumerates, and bringing a PC's Ethernet link up through a cut cable and two resistors. Each demo is explained in [board/DEMO.md](board/DEMO.md).
 
 > [!NOTE]
-> **How this was made.** The idea and the first, hand-drawn design are human; the chip then took shape over many design discussions with AI models, and AI agents wrote all of the code. Humans set the direction and decided what to change. Nothing is trusted because an AI wrote it: every part is checked by an independent judge (a runnable specification, reference devices written from the protocol standards, third-party decoders, formal proofs, gate-level simulation and an FPGA on the bench). [WRITEUP.md](WRITEUP.md) tells how.
+> **AI disclosure.** The idea and the first hand-drawn design are human; the chip then took shape over many Q&A sessions with AI models, and AI agents wrote all of the code. Humans set the direction and decided what to change. Nothing is trusted because an AI wrote it: every part is checked by an independent judge (a runnable specification, reference devices written from the protocol standards, third-party decoders, formal proofs, gate-level simulation and an FPGA on the bench). [WRITEUP.md](WRITEUP.md) tells how.
 
 ## The problem
 
@@ -19,49 +17,96 @@ Most of the time that's fine. But 115200 baud from 50 MHz is **434.03 clocks** a
 
 ## The idea
 
-A logic gate is not instant: a buffer copies its input to its output about 70 ps later. Put a few hundred buffers in a row and tap the output of each one, and an edge entering the chain reaches tap $k$ after $k$ buffer delays. That's a **delay line**, made only of ordinary digital gates.
+A buffer is a small logic gate that just copies its input to its output. The useful thing about buffers is that they add a little delay, on the order of tens of picoseconds. Put a few hundred buffers in a row and tap the output of each one. An edge entering the chain reaches tap *k* after *k* buffer delays.
 
-![An edge running down a chain of 16 buffers, one tap every 68 ps](docs/figures/delay_line.svg)
+That's a **delay line**, made only of ordinary buffers.
 
-Ticksplitter uses it both ways:
+![An edge enters a row of buffers; the same edge appears at tap 1, tap 2 and tap 3, each one buffer delay later](docs/figures/readme_taps.svg)
 
-- **Out:** a flip-flop launches the new level on the clock edge just before the wanted instant, and a selector picks the tap that delays it by the rest. The pin changes at its instant, to a tick (a tick is the resolution; on silicon each edge also carries the lines' error, a tap or two: [WRITEUP.md](WRITEUP.md), Limits).
-- **In:** the input pin runs down a delay line, and on the clock edge the whole line is frozen. Counting how far the edge got tells how long before the clock it arrived.
-- **Calibration:** a buffer's delay changes with the chip, the voltage and the temperature. A third line, fed by the chip's own clock, counts every 256 clocks how many taps a clock holds, and every instant in and out is computed with that count.
+Ticksplitter uses delay lines to split the clock, and defines its own unit of time:
 
-Around this sits a tiny processor for pins, in the family of the Raspberry Pi's PIO: a **state machine** that runs a short program, plus a **line layer** (the PAU) for line codes, bit stuffing and CRCs. The difference is the unit of time: programs don't count clocks, they say *when*.
+**1 tick** = **1/256 of a clock**
 
-[ARCHITECTURE.md](ARCHITECTURE.md) explains every part, from a single buffer to the whole chip.
+In this way we go from ns resolution to ps resolution:
+
+| | normal chip, in clocks | Ticksplitter, in ticks |
+|---|---|---|
+| `0000000000000001` | 1 clock = 20 ns | 1 tick = 78.125 ps |
+
+A tick is the resolution: the smallest step a number can say. How close a real edge lands is the accuracy of the delay lines: on the submitted layout, simulated with its routed delays in the typical corner, a placed edge lands within 0.19 ns of its instant, and a measured edge is read with an error of 0.09 ns rms, about a tick. [WRITEUP.md](WRITEUP.md) has every number and how it was obtained.
+
+A program sets how many ticks after a clock edge an output changes, and reads how many ticks before a clock edge an input changed.
+
+![Out: an output set to change 144 ticks after a rising clock edge. In: an input edge read as 179 ticks before the next rising clock edge](docs/figures/readme_ticks.svg)
+
+How the delay lines do it, and how the chip turns ticks into buffers whatever its buffers' delay, is in [ARCHITECTURE.md](ARCHITECTURE.md), which explains every part, from a single buffer to the whole chip.
 
 ## A program
 
-A UART transmitter, 8 data bits and 1 stop bit. `x` holds the bit time in units of 2 ticks: 55556 units are 434.03 clocks, 115200 baud from 50 MHz within 8 ppm.
+On a normal microcontroller, a program waits in delay loops and toggles pins right when it wants an edge. On Ticksplitter you don't wait or count clocks: you **schedule edges on a timeline**.
+
+The state machine has a few hardware registers:
+
+- **`x`, `y`** — general-purpose 16-bit registers (here `x` holds the bit duration and `y` is the loop counter).
+- **`T`** — a dedicated 32-bit **time register** holding a timestamp in ticks (a cursor on the chip's timeline).
+- **`now`** — a read-only 32-bit counter of the chip's current time in ticks.
+
+Two pieces of syntax work with `T`:
+
+- **`time ...`** updates register `T` (for example, `time + x` adds `x` ticks to `T`).
+- **`@t`** on a pin instruction (`set pins, ... @t`, `out pins, ... @t`) means *"don't change the pin now, queue this change to happen when `now` reaches `T`"*.
+
+The program runs ahead of real time, pushing scheduled edges into a 4-entry hardware queue (if the queue is full, the next `@t` instruction automatically stalls until a slot frees up).
+
+Each `@t` instruction goes through a three-stage pipeline, one clock each, so it must be issued **at least 2 clocks (512 ticks) before `T`** so the delay line has time to arm and fire the edge at its exact tick.
+
+- **EX**: the instruction runs and puts `(pin, value, T)` in the queue.
+- **ARM**: in the clock before `T`, the queue hands the write to the timed output, which turns the ticks after the clock edge into a delay-line tap.
+- **OUT**: the rising clock edge launches the new level into the delay line; the pin changes that many ticks later.
+
+Here is a complete 115200 baud UART transmitter (8 data bits, 1 stop bit) at 50 MHz. The directives at the top configure the state machine before it starts, including initializing `x` to one bit time (`55556` units of 2 ticks = **111112 ticks**, or 434.03125 clocks, within 8 ppm of 115200 baud):
+
+| Clock | Instruction | Description |
+|---|---|---|
+| — | `.program uart_tx` | Program name |
+| — | `.unit 1` | Duration unit = 2¹ = 2 ticks |
+| — | `.x 55556` | Initialize `x` = 111112 ticks (1 bit at 115200 baud) |
+| — | `.set_pins 0 1` | `set pins` drives pin 0 (1 pin wide) |
+| — | `.out_pins 0` | `out pins` starts at pin 0 |
+| — | `.timed_out 0` | Attach a delay line (timed output) to pin 0 |
+| 0 | `set pins, 1` | Line idles high (happens after 2 clocks, at **clock 2, tick 0**) |
+| 1 | `set pindirs, 1` | Pin 0 is an output |
+| — | `.wrap_target` | Start of main loop |
+| 2–4 | `pull block` | Wait for a byte from the host (into OSR) |
+| 5 | `time at least now + 768ticks` | `T = max(T, now + 3 clocks)` → **clock 8, tick 0** |
+| 6 | `set pins, 0 @t` | Schedule start bit (`0`) at `T` → happens after 2 clocks, at **clock 8, tick 0** |
+| 7 | `set y, 7` | 8 data bits to send (`y` counts 7..0) |
+| — | `bit:` | Data-bit loop label |
+| 8 | `time + x` | Advance `T` by 1 bit time → **clock 442, tick 8** (start bit `0` fires at clock 8, tick 0) |
+| 9 | `out pins, 1 @t` | Schedule data bit 0 at `T` → happens at **clock 442, tick 8** |
+| 10 | `jmp y--, bit` | Loop over all 8 bits (bits 1–7 fire at clocks 876+16, 1310+24, …, 3480+64 ticks; stalls when the 4-entry queue is full) |
+| 1745 | `time + x` | After the loop, advance `T` to the stop bit → **clock 3914, tick 72** |
+| 1746–2177 | `set pins, 1 @t` | Wait for a free queue slot, then schedule stop bit (`1`) at `T` → happens at **clock 3914, tick 72** |
+| 2178 | `time + x` | Advance `T` to where the next byte can start → **clock 4348, tick 80** |
+| — | `.wrap` | Jump back to `pull block` |
+
+Sending one byte `0b11010111` (remember that sending starts from LSB first, so right to left) draws this timeline:
+
+![Timeline of uart_tx.asm sending 0b11010111 (0xD7): cursor T markers every 111112 ticks and pin 0 waveform (start 0, data 11101011 LSB-first, stop 1)](docs/figures/readme_uart_tx.svg)
+
+To see every instruction executing clock by clock (1 clock = 256 ticks) alongside its `EX → queue → ARM → OUT` pipeline stages and the exact data bits leaving the pin, open [the pipeline page](https://theotacconi.github.io/ticksplitter/uart_tx_pipeline.html) in your browser ([docs/uart_tx_pipeline.html](docs/uart_tx_pipeline.html) in the repository), or generate the interactive HTML (pipeline + timeline + SVG export) for any `.asm` program with [scripts/timeline.py](scripts/timeline.py):
 
 ```
-    set pins, 1                     ; the line idles high
-    set pindirs, 1                  ; the pin is an output
-.wrap_target
-    pull block                      ; wait for a byte from the host
-    time at least now + 768ticks    ; after idle: 3 clocks ahead; back to back: keep T
-    set pins, 0 @t                  ; start bit, at T
-    set y, 7                        ; 8 data bits to go
-bit:
-    time + x                        ; T moves one bit on
-    out pins, 1 @t                  ; next bit to the pin, at T
-    jmp y--, bit                    ; loop over the bits
-    time + x
-    set pins, 1 @t                  ; stop bit
-    time + x                        ; the earliest start of the next byte
-.wrap                               ; back to the pull
+python3 scripts/timeline.py programs/uart/uart_tx.asm --tx 0b11010111 --html docs/uart_tx_pipeline.html --svg uart_tx.svg
 ```
-
-`T` is a cursor on the chip's timeline. `time + x` moves it one bit on, and `@t` makes a pin change happen exactly at it. Nothing counts clocks: the loop only has to issue each change in time, and the chip places it. The full file is [programs/uart/uart_tx.asm](programs/uart/uart_tx.asm).
 
 ## Try it
 
 ### In Python, no hardware
 
-The chip has a Python model that the Verilog matches clock for clock, so you can run any program on your PC. From the repository's root:
+The chip has a Python model that the Verilog matches, so you can run any program on your PC.
+
+From the repository's root:
 
 ```python
 import sys; sys.path += ["sim/model", "test/shared"]
@@ -93,7 +138,11 @@ On the Tiny Tapeout demo board, its RP2350 (or any SPI master) loads the program
 
 24 protocols and a logic analyzer, each running on the chip's one state machine and tested on its pins against a reference device written from the protocol's specification: CAN, LIN, I2C, SPI, UART, USB low speed (a device a PC enumerates; host software answers its requests), USB Power Delivery (its BMC line: messages received, 4b5b data sent), 10BASE-T Ethernet (frames sent and received at 50 MHz in simulation; on the FPGA, a PC's port brings the link up on its link pulses), HDLC, Modbus, DALI, JTAG, SWD, 1-Wire, PS/2, I2S, WS2812B, NEC infrared, SENT, ISO 7816 smart cards, MIL-STD-1553B, SD cards, an MFM disk controller and a quadrature encoder. They are in [programs/](programs/README.md); a few of the tests also loop two programs into each other on a two-SM build.
 
-It also goes the other way. Give [sim/learn/learn.py](sim/learn/learn.py) a recording of a line it has never seen, and it finds the line's settings (bit time, line code, CRC polynomial, clock pin, pulse widths) and writes a receiver for it.
+Two protocols can also run at once on the one state machine: the line layer (the PAU) keeps one on its own bit clock while the program runs the other. [programs/bridge/](programs/bridge/) has a UART-to-SPI and an SPI-to-UART bridge, checked on the FPGA too.
+
+A protocol the chip was not written for is just another program. After the design was frozen, 8 protocols were drawn at random and each given to a fresh AI agent told to use only the manual and the simulator; 7 of the 8 programs passed tests that had been sealed by hash before the agents started ([flex/heldout/round1/](flex/heldout/round1/results.md)).
+
+An experiment goes the other way: [sim/learn/learn.py](sim/learn/learn.py) takes a recording of a line and tries to find its settings (bit time, line code, CRC polynomial, clock pin) and write a receiver. It works on the formats it was written on; in a blind round on recordings it had not seen, it learned 1 of 9 ([WRITEUP.md](WRITEUP.md), "Experimental: the learner").
 
 ## The chip
 
@@ -105,7 +154,7 @@ It also goes the other way. Give [sim/learn/learn.py](sim/learn/learn.py) a reco
 | Pins | 14: 8 bidirectional, 5 with separate input and output, 1 output only |
 | Host interface | SPI, plus an interrupt line |
 | Clock | 50 MHz, signed off in every corner, down to 1.08 V and 125 °C |
-| Size | 46k standard cells and 2 SRAMs, about 15 mW |
+| Size | 47k standard cells and 2 SRAMs, about 16 mW |
 
 ## Read more
 

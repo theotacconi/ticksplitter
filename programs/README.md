@@ -14,7 +14,7 @@ chip has one: a row marked **2** needs a build with two (the model, the RTL and 
 
 "On the tick grid" means the model puts the edge on the exact tick the program computed, with
 no rounding and no drift from bit to bit: it checks the program's arithmetic. On silicon each
-tick has the delay lines' error on top, a tap or two (`WRITEUP.md`, Limits). The placers have
+tick has the delay lines' error on top, a few taps (`WRITEUP.md`, Verifying time). The placers have
 patterns where silicon would differ from the model: placed edges on one pin in consecutive
 clocks, an untimed change the clock after a placed edge, a direction and a level changing
 together where their two flip-flops can race, and a timed write and a PAU edge on one pin in one

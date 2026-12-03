@@ -2,17 +2,17 @@
 
 Ticksplitter changes a pin, or tells when a pin changed, in **ticks of 1/256 of a clock** (78 ps
 at 50 MHz), with nothing but ordinary digital gates. A tick is the unit a program counts in;
-what sets how close a real edge lands is the delay lines' taps, 46 to 109 ps by corner (an
-input's about 87 ps), and how well they are calibrated ([WRITEUP.md](WRITEUP.md), Limits). The first part of this page
-shows the idea in eight pictures, with no knowledge of chip design assumed. The second part
-goes through every block of the chip. The exact rules, bit by bit, are in
+what sets how close a real edge lands is the delay lines' taps and how well they are calibrated
+(within 0.19 ns for a placed edge in the typical corner of the routed layout:
+[WRITEUP.md](WRITEUP.md), Verifying time). The first part of this page shows the idea, with no
+knowledge of chip design assumed. The second part goes through every block of the chip. The exact rules, bit by bit, are in
 [MANUAL.md](MANUAL.md) (the programmer's manual), [sim/model/ISA.md](sim/model/ISA.md) (the
 instruction set) and [sim/model/HOST.md](sim/model/HOST.md) (how a microcontroller talks to the
 chip).
 
 ## Contents
 
-- [The idea in eight pictures](#the-idea-in-eight-pictures)
+- [The idea](#the-idea)
 - [Words used on this page](#words-used-on-this-page)
 - [The whole chip](#the-whole-chip)
 - [The journey of a byte](#the-journey-of-a-byte)
@@ -35,85 +35,78 @@ chip).
 - [One state machine on the chip](#one-state-machine-on-the-chip)
 - [Why the timing is exact](#why-the-timing-is-exact)
 
-## The idea in eight pictures
+## The idea
 
-### 1. Everything happens on a clock edge
+A buffer is a small logic gate that just copies its input to its output. The useful thing about buffers is that they add a little delay, in the order of tens of picoseconds. Put a few hundred buffers in a row and tap the output of each one. An edge entering the chain reaches tap *k* after *k* buffer delays.
 
-A digital chip is made of **gates**, which compute, and **flip-flops**, which remember: a
-flip-flop copies its input to its output only when the clock rises, and holds it until the next
-rise. The clock ticks at 50 MHz, once every **20 ns**. Between two edges the gates compute; at
-the edge the flip-flops store, all together. Nothing is decided halfway between two edges,
-which is what makes digital chips reliable.
+That's a **delay line**, made only of ordinary buffers.
 
-It is also the problem. A pin is driven by a flip-flop, so **a pin can only change on a clock
-edge**. If a protocol wants the pin to change at 27 ns, the chip waits for the edge at 40 ns.
+![A row of 512 buffers of 68 ps; one clock, 20 ns between two rising edges, holds 294 of them, the rest are spare for faster chips; an edge that entered at the first clock edge has passed 147 buffers: 68 ps x 147 = 10 ns](docs/figures/readme_line.svg)
 
-![A change wanted between two clock edges: a clocked pin waits for the next edge, Ticksplitter's pin changes on time](docs/figures/clock_grid.svg)
+Ticksplitter's output lines have 512 buffers, more than a clock holds even on the fastest chip.
 
-### 2. The grid hurts, in both directions
+The numbers on this page are those of one bare buffer, 68 ps on a typical chip, to keep the arithmetic simple. In the chip's lines each tap also drives a multiplexer or two latches, so in the routed layout an output tap is about 40 / 59 / 94 ps and an input tap about 59 / 89 / 143 ps (fast / typical / slow chip). The method is the same.
 
-On the way out, a bit has to last a whole number of clocks. 115200 baud from 50 MHz is
-**434.03 clocks** a bit: count 434 and the frame drifts, alternate 434 and 435 and every edge
-jitters by up to a clock. The faster the link, the worse it gets: 10BASE-T Ethernet changes the
-wire every 50 ns, **2.5 clocks**, which a clock grid cannot even represent.
+How long is a buffer? The chip can't know it in picoseconds: a buffer's delay changes from chip to chip (about 50 ps on a fast one, 68 ps on a typical one, 95 ps on a slow one) and with the voltage and the temperature. The only time the chip knows exactly is its clock: 20 ns at 50 MHz. So it measures its buffers with the clock, in one more line of buffers, the **reference line**:
 
-On the way in, a flip-flop looks at the pin once a clock. When it sees a 1 that was a 0, all it
-knows is that the edge happened *somewhere* in the last 20 ns, so every pulse it measures comes
-out as a multiple of 20 ns.
+1. the line is fed by the clock itself, instead of a pin. The clock is a signal that falls half a clock after it rises;
+2. on every rising edge of the clock the line is frozen, like an input line. At that moment the clock's last falling edge entered the line exactly half a clock (10 ns) before, so the buffer it reached is the number of buffers in half a clock;
+3. on a typical chip that edge has reached buffer 147, so a whole clock holds 2 × 147 = **294** buffers (20 ns / 68 ps);
+4. the measure is repeated every clock and averaged over 256 clocks, so that a single unlucky one doesn't count, and the count follows the chip as it warms up.
 
-![A 33 ns pulse read by a clocked input: it is measured as 20 or 40 ns depending on where it falls](docs/figures/sampled_input.svg)
+![A line of buffers fed by the clock: the clock falls at 10 ns, the line is frozen at the rising edge at 20 ns, and the falling edge has got 147 buffers in, so a clock holds 2 x 147 = 294 buffers](docs/figures/readme_ref.svg)
 
-### 3. A tiny processor just for pins
+The chip keeps that count in a register; call it `buffers in a clock`.
 
-A microcontroller without hardware for a protocol has to *bit-bang* it: its program switches a
-pin, waits, switches it again, and any interrupt shifts a bit. A **PIO** (programmable
-input/output, made popular by the Raspberry Pi RP2040) takes that job: a tiny processor that
-runs a short program moving bits between pins and memory, one instruction per clock, so its
-timing is exact *to the clock*.
+A clock is now split into 294 buffers: from steps of 20 ns to steps of 68 ps.
 
-Ticksplitter keeps the short program and changes the **unit of time**: a **tick**, 1/256 of a
-clock, 78.125 ps.
+But 294 belongs to this chip, at this temperature, as we said buffers' delay may change: another chip may count 400, or 211. A program can't write its times in buffers, so Ticksplitter defines its own unit of time, the **tick**: **1/256 of a clock**, 78.125 ps at 50 MHz, the same on every chip.
 
-### 4. Splitting the clock: the delay line
+Why 256, and not 512? Two reasons:
 
-A gate is not instant. A **buffer**, the simplest gate, copies its input to its output about
-**68 ps** later. Put buffers in a row and tap the output of each one: an edge entering the
-chain reaches tap *k* after *k* × 68 ps, like a stadium wave. That is a **delay line**, made of
-ordinary digital gates.
+- **a tick should be about as long as a buffer.** 1/256 of a clock is 78 ps, close to a typical buffer's 68 ps. A tick of 1/512 would be 39 ps, about half a typical buffer: the last bit of every number would promise a precision that the silicon can't deliver. A tick of 1/128, 156 ps, would throw away half of the buffers' precision;
+- **256 is a power of two.** An instant in ticks is `clocks × 256 + ticks`, so its lowest 8 bits (a byte) are the ticks into the clock and the bits above count the clocks: the chip splits an instant in two just by taking its bits apart, with no division.
 
-![An edge running down a chain of 16 buffers, one tap every 68 ps](docs/figures/delay_line.svg)
+Programs speak in ticks, and the chip turns ticks into buffers, and back, with a proportion.
 
-### 5. Placing an edge between two clock edges
+```
+ticks : 256 = buffers : buffers in a clock
+```
 
-An instant is a number of ticks, so it splits in two for free: the bits above the lowest 8 count
-the clocks, the lowest 8 say how far into that clock (0 to 255 ticks). A flip-flop launches the
-new level on the clock edge, as in any digital chip; instead of going straight to the pin, the
-level goes into a delay line of 512 buffers, and a selector picks the tap that delays it by the
-second part. About 440 of these buffers fit in a clock, so one tick is 1.7 taps.
+Two examples on the typical chip, with 294 buffers in a clock:
 
-![An instant split into clock and fraction; the fraction picks a tap; the pin changes at the instant](docs/figures/edge_placer.svg)
+- **out**, an edge wanted 144 ticks (11.25 ns) after a clock edge: `144 : 256 = buffers : 294`, so buffers = 144 × 294 / 256 = **165**. The edge is taken from buffer 165;
+- **in**, an edge that got 206 buffers into the line before the freeze: `ticks : 256 = 206 : 294`, so ticks = 206 × 256 / 294 = **179**. The edge came 179 ticks (14 ns) before the clock.
 
-### 6. Measuring when an edge happened
+On a fast chip, with 400 buffers in a clock, the same 144 ticks are buffer = 144 × 400 / 256 = 225: a different buffer, the same time.
 
-Receiving reads the same kind of line the other way. The input pin feeds the line, and every
-tap feeds a **latch**, a memory cell that follows its input while open and keeps the last value
-when closed. On a clock edge all the latches close together: a photo of the whole line. The
-edge's position in the photo says how long before the clock it entered.
+So Ticksplitter counts time in ticks where a normal chip counts clocks. At the same 50 MHz clock, the smallest step a number can say:
 
-![An input edge frozen in a line of latches at the clock edge; its position gives its time](docs/figures/snapshot.svg)
+| | a normal chip, in clocks | Ticksplitter, in ticks |
+|---|---|---|
+| `0000000000000001` | 1 clock = 20 ns | 1 tick = 78.125 ps |
 
-### 7. Calibration: the clock measures the ruler
+Ticks are 256 times finer, and being finer costs nothing in reach: a longer time is just a bigger count.
 
-A buffer's delay is not a constant: it changes from chip to chip, with voltage and with
-temperature, from about 46 ps to 109 ps. A ruler whose marks move is useless, unless something
-measures it all the time. Ticksplitter has one more line, fed by its own clock: every clock it
-measures how many taps half a clock spans, and divides every measured or placed edge by that.
-All the lines are made of the same cells on the same silicon, so they speed up and slow down
-together.
+Ticksplitter uses the delay line both ways:
 
-![The same edge in three silicon corners: the tap count changes, the calibrated instant does not](docs/figures/calibration.svg)
+- **Out:** an instant in ticks splits in two: its upper bits say which clock edge, its lowest 8 bits how many ticks after it. A flip-flop launches the new level on that clock edge into the line, and a **multiplexer** picks the tap: a circuit with many inputs and one output, which connects to its output the input whose number is on its select input. Here the select is the lowest 8 bits, turned into buffers with the measured count, as above. The pin changes at its instant, to a tick (a tick is the resolution; each real edge also carries the lines' error, within 0.19 ns in the typical corner of the routed layout: [WRITEUP.md](WRITEUP.md), Verifying time).
 
-### 8. Programs on a timeline
+![The instant 11.25 ns is 144 ticks, clock 0 and tick 144: a flip-flop launches the level at rising edge 0 into the buffers; with 294 buffers in a clock, 144 ticks are tap 165, and a multiplexer with select 165 connects it to the pin](docs/figures/readme_out.svg)
+
+- **In:** the input pin runs down a delay line, and on the next rising clock edge the whole line is frozen. Counting how far the edge got tells how long before the clock it arrived.
+
+![An input edge at 26 ns runs down the buffers; the rising clock edge at 40 ns freezes the line with 206 buffers passed, 14 ns or 179 ticks, so the edge came in at 26 ns](docs/figures/readme_in.svg)
+
+- **Calibration:** the reference line keeps the count of buffers in a clock up to date, so the same instant in ticks is the same time on every chip, cold or hot.
+
+![On a fast, a typical and a slow chip a clock holds 400, 294 and 211 buffers, and the same input edge passes 80, 59 and 42: 51 ticks on all three](docs/figures/readme_cal.svg)
+
+*Blue: the buffers one clock holds, counted by the reference line. Yellow: the buffers an input edge passed, 4 ns before the clock. On a faster chip both counts grow, but not their ratio: yellow / blue × 256 is how many ticks before the clock the edge came, 51 on every chip.*
+
+Around this sits a tiny processor for pins, in the family of the Raspberry Pi's PIO: a **state machine** that runs a short program, plus a **line layer** (the PAU) for line codes, bit stuffing and CRCs. The difference is the unit of time: programs don't count clocks, they say *when*.
+
+### Writing programs
 
 With instants to a tick, a program no longer counts clocks. It keeps a **cursor** `T`, moves it
 one bit time at a time, and attaches each pin change to it (`@t`). The change waits in a small
@@ -542,8 +535,8 @@ reads, a timed input taps the input pad directly, **before** the 2-flip-flop syn
 ### Two-bank capture
 
 In [src/tick_line_cells.v](src/tick_line_cells.v), the input runs down **226 `sg13cmos5l_buf_1`
-buffers** — enough to hold one half-clock (10 ns at 50 MHz) even in the fast corner
-(226 x 46 ps = 10.4 ns). Every tap feeds **two latches**:
+buffers**: enough to hold one half-clock (10 ns at 50 MHz) even in the fast corner, where the
+routed layout's reference line counts 164 to 174 taps in a half clock (108 to 117 typical). Every tap feeds **two latches**:
 
 - **Bank 0 (`ql`, `dllrq_1`)** is transparent while `clk` is low and freezes at the **rising**
   edge `256n`, capturing the low half `(256n - 128, 256n]`.
@@ -613,28 +606,31 @@ instant = close - offset
 
 That is `(k + 1.5)` taps divided by the measured taps per half-clock, times 128 ticks,
 rounded. Example: if a falling edge arrives 3 ns before a rising clock edge, bank 0 catches it
-around tap 43 (at typical 68.3 ps/tap); calibration scales 44.5 against the reference's ~146.5
-taps per 10 ns and stamps it 39 ticks before the rising edge. Setting `TICK_CFG[0] = 1` enables
+around tap 34 (about 85 ps a tap in the typical corner of the routed layout); calibration
+scales 35.5 against the reference's ~118.5 taps per 10 ns and stamps it 38 ticks (2.97 ns)
+before the rising edge. Setting `TICK_CFG[0] = 1` enables
 **raw mode**, storing `{23'b0, bank, k[7:0]}` directly so the delay lines can be inspected on
 silicon.
 
 ## Why delay lines in standard cells work
 
 Digital chips normally restrict everything to clock edges. Ticksplitter resolves edges between
-them, in taps of 46 to 109 ps counted in 78 ps ticks, from ordinary standard cells — with no analog circuits and no PLL — for four reasons
-([src/tick_line_cells.v](src/tick_line_cells.v), [src/tick.sdc](src/tick.sdc),
-[KNOWLEDGE.md](KNOWLEDGE.md)):
+them, in taps of 40 to 143 ps counted in 78 ps ticks, from ordinary standard cells, with no
+analog circuits and no PLL, for four reasons ([src/tick_line_cells.v](src/tick_line_cells.v),
+[src/tick.sdc](src/tick.sdc), [agents/KNOWLEDGE.md](agents/KNOWLEDGE.md)):
 
-1. **A buffer is finer than a tick in typical silicon.** On IHP 130 nm CMOS5L, one routed
-   `sg13cmos5l_buf_1` delays an edge by **45.8 / 68.3 / 108.6 ps** (fast / typical / slow
-   corner). That gives roughly 145 taps per half-clock in typical silicon, and still fits inside
-   226 input taps and 512 output taps in the fast corner.
+1. **A tap is about a tick.** On IHP 130 nm CMOS5L, one routed `sg13cmos5l_buf_1` delays an
+   edge by **45.8 / 68.3 / 108.6 ps** (fast / typical / slow corner). In the lines, where each
+   tap also drives latches or a multiplexer, the routed layout's taps are **40 / 59 / 94 ps**
+   for an output and **59 / 89 / 143 ps** for an input; a clock still fits inside 512 output
+   taps, and half a clock inside 226 input taps, in the fast corner.
 2. **Process, voltage, and temperature drift are shared across the die.** The slow corner is
    about 1.57x slower than typical, so an uncalibrated buffer chain would be useless. Because
    the input lines, output lines, and reference line are all built from the same `buf_1` cells
    on the same silicon, their delays move together. Measuring the clock every 256 clocks cancels
-   that drift continuously for both polarities. In gate-level SDF simulations across CMOS5L
-   corners, calibrated edge error is **13 / 20 / 33 ps rms** (fast / typical / slow); on the
+   that drift continuously for both polarities. Through the routed layout's delays, a placed edge
+   lands within **±125 / 189 / 197 ps** of its instant (fast / typical / slow), and in gate-level
+   simulation a measured edge is read with **68 to 88 ps rms** of error; on the
    Tang Nano FPGA prototype, twin carry chains correlated at **0.973** and a clock-fed
    reference line cut real edge error from 191 ps to 106 ps.
 3. **Metastability and glitches are contained.** An asynchronous input edge can hit a latch
@@ -648,10 +644,10 @@ them, in taps of 46 to 109 ps counted in 78 ps ticks, from ordinary standard cel
    [src/tick.sdc](src/tick.sdc) (`set_disable_timing` on the reference line's first tap,
    `set_false_path` on async latch inputs and delayed outputs) keep the chains untouched while
    the rest of the chip closes timing at 50 MHz across every corner (down to 1.08 V and 125 C,
-   1.06 ns of setup slack).
+   1.26 ns of setup slack).
 
 One physical detail matters on the board ([docs/info.md](docs/info.md),
-[KNOWLEDGE.md](KNOWLEDGE.md)): because a timed input watches the pad before the synchronizer,
+[agents/KNOWLEDGE.md](agents/KNOWLEDGE.md)): because a timed input watches the pad before the synchronizer,
 a slowly rising wire (such as an open-drain bus with a weak pull-up) can cross the input
 threshold more than once and queue an extra rise/fall pair. Keep pull-ups strong and wires
 short.
@@ -739,20 +735,18 @@ The Tiny Tapeout chip fits in **8 x 4 tiles (1.72 x 0.71 mm)** on IHP 130 nm CMO
 **one state machine** (`ID = 0x1154`: ISA v1, 1 SM, `'T'`;
 [src/tt_um_theotacconi_ticksplitter.v](src/tt_um_theotacconi_ticksplitter.v)).
 
-Why did two not fit? Time as data is not cheap ([KNOWLEDGE.md](KNOWLEDGE.md)): an SM
-synthesizes to ~193k um^2 (+25k PAU), about twice a clock-grid PIO state machine with the same
-FIFOs and line layer, mostly in the 4-deep event queues
-(~33k), the 4-deep timed-write queue (~27k), and 32-bit time state (`T`, `E`, `H`), plus ~303k
-for five delay lines, calibration multipliers, FIFOs, and four edge placers. With 2 SMs,
-synthesized cell area reached ~684k–735k um^2 (66% placement density before resizer, clock
-tree, hold buffers, and decaps, which grow cells by ~1.45x, against a routable synthesized
-budget of ~450k–500k um^2); detailed placement failed inside clock-tree synthesis.
+Why one? A second state machine does not fit the tiles with room to route
+([agents/KNOWLEDGE.md](agents/KNOWLEDGE.md), "Final audit of two SMs"). Time as data is not
+cheap: a second SM adds 141.8k um^2 of cells to 451.0k (its registers 44k, its timed-write queue
+42k, its FIFO 21.8k, the muxes that pick the issuing SM 15.3k), plus two SRAM macros. A trial
+layout with two SMs started global placement at 62.9 % and failed detailed placement after clock
+tree synthesis; the highest utilization ever routed and signed off here is 54.8 %.
 
-With **1 SM** — and two fewer SRAM macros, freeing 67k um^2 of core area — the chip lands at
-**46k standard cells and 2 SRAMs, 15 mW**, signed off at 50 MHz in every corner
-([README.md](README.md)). The Tang Nano 20K FPGA build
-([fpga/tang_nano_20k/tang_top.v](fpga/tang_nano_20k/tang_top.v)) also runs 1 SM at 27 MHz,
-matching the taped-out chip.
+With **1 SM** the chip lands at **47k standard cells and 2 SRAMs, about 16 mW**, signed off at
+50 MHz in every corner. One SM still runs two protocols at once: the PAU keeps one on its own bit
+clock while the program runs the other ([programs/bridge/](programs/bridge/)). The Tang Nano
+20K FPGA build ([fpga/tang_nano_20k/tang_top.v](fpga/tang_nano_20k/tang_top.v)) also runs 1 SM,
+at 27 MHz, matching the taped-out chip.
 
 The instruction set ([sim/model/ISA.md](sim/model/ISA.md)), the Python reference model
 ([sim/model/chip.py](sim/model/chip.py)), and the RTL core

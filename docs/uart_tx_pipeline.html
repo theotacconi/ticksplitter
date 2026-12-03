@@ -1,0 +1,1264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticksplitter Pipeline &amp; Timeline — uart_tx.asm</title>
+<style>
+:root {
+  --bg: #121316; --panel: #161b22; --panel2: #14171d; --border: #282a30;
+  --text: #e0e0e0; --muted: #64748b; --dim: #334155;
+  --yellow: #facc15; --blue: #38bdf8; --green: #22c55e;
+  --purple: #a78bfa; --red: #ef4444; --amber: #f59e0b; --teal: #14b8a6;
+  --mono: 'SF Mono', Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 12.5px/1.4 var(--mono); overflow: hidden; }
+body { display: flex; flex-direction: column; }
+
+header {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 9px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+}
+header h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .2px; }
+.badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--border); color: var(--muted); }
+.badge.ok { color: var(--green); border-color: rgba(34,197,94,.4); }
+.badge.bad { color: var(--red); border-color: rgba(239,68,68,.5); font-weight: 700; }
+.spacer { flex: 1; }
+
+.tabs { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; }
+.tabs button { border: none; background: transparent; color: var(--muted); padding: 4px 12px; border-radius: 5px; font-weight: 600; }
+.tabs button.active { background: #232a36; color: var(--text); }
+
+button {
+  font: 12px var(--mono); color: var(--text); background: #1e222b; border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); background: #262b36; }
+button.active-toggle { border-color: rgba(56,189,248,.5); color: var(--blue); background: rgba(56,189,248,.1); }
+button.primary { background: #1f3326; border-color: rgba(34,197,94,.45); color: var(--green); }
+button.primary:hover { background: #264230; }
+
+/* Views */
+.view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+.view.active { display: flex; }
+
+/* ---------------- Pipeline (RISC-V style) view ---------------- */
+.pipe-legend {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 6px 16px; background: var(--panel2); border-bottom: 1px solid var(--border);
+  font-size: 11px; color: var(--muted);
+}
+.lg { display: inline-flex; align-items: center; gap: 6px; }
+.pill-demo {
+  display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700;
+}
+.pipe-wrap {
+  flex: 1; overflow: auto; position: relative; background: var(--bg);
+}
+table.pipe {
+  border-collapse: separate; border-spacing: 0; width: max-content; font-size: 11.5px;
+}
+table.pipe th, table.pipe td {
+  border-right: 1px solid rgba(255,255,255,.05);
+  border-bottom: 1px solid rgba(255,255,255,.05);
+  padding: 0; white-space: nowrap; vertical-align: middle;
+}
+
+/* Sticky left code columns */
+.col-idx { position: sticky; left: 0; z-index: 3; width: 34px; min-width: 34px; text-align: right;
+  padding: 0 7px !important; background: var(--panel); color: var(--dim); }
+.col-code { position: sticky; left: 34px; z-index: 3; width: 230px; min-width: 230px;
+  padding: 0 10px !important; background: var(--panel); color: var(--text); }
+.col-note { position: sticky; left: 264px; z-index: 3; width: 170px; min-width: 170px;
+  padding: 0 10px !important; background: var(--panel); color: var(--muted);
+  border-right: 2px solid var(--border) !important; font-size: 10.5px; }
+
+/* Sticky top header rows */
+thead tr.hdr-clk th {
+  position: sticky; top: 0; z-index: 4; height: 38px; background: #181d25;
+  border-bottom: 1px solid var(--border);
+}
+thead tr.hdr-clk th.col-idx,
+thead tr.hdr-clk th.col-code,
+thead tr.hdr-clk th.col-note { z-index: 6; background: #181d25; text-align: left; font-size: 10.5px; color: var(--muted); }
+thead tr.hdr-clk th.col-idx { text-align: right; }
+
+thead tr.hdr-pin th, thead tr.hdr-pin td {
+  position: sticky; top: 38px; z-index: 4; height: 30px; background: #141920;
+  border-bottom: 2px solid var(--border);
+}
+thead tr.hdr-pin th.col-idx,
+thead tr.hdr-pin th.col-code,
+thead tr.hdr-pin th.col-note { z-index: 6; background: #141920; }
+
+.clk-th {
+  width: 58px; min-width: 58px; text-align: center; cursor: pointer;
+}
+.clk-th:hover { background: #1f2631 !important; }
+.clk-th.selected { background: rgba(56,189,248,.16) !important; }
+.clk-th .cnum { display: block; font-size: 10.5px; font-weight: 700; color: var(--text); }
+.clk-th .ctik { display: block; font-size: 9px; color: var(--muted); font-weight: 400; }
+
+.gap-th, .gap-td {
+  width: 44px; min-width: 44px; text-align: center; background: #101216 !important;
+  color: var(--dim); font-size: 9px; border-right: 1px dashed var(--border) !important;
+  border-left: 1px dashed var(--border);
+}
+.gap-th { cursor: pointer; }
+.gap-th:hover { color: var(--blue); }
+
+/* Pin output data strip */
+.pin-cell {
+  text-align: center; position: relative; height: 30px;
+}
+.pin-lvl {
+  display: inline-block; width: 100%; height: 100%; line-height: 30px; font-size: 10px;
+}
+.pin-lvl.hi { background: rgba(34,197,94,.08); color: rgba(34,197,94,.55); }
+.pin-lvl.lo { background: transparent; color: var(--dim); }
+.pin-fire {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  width: calc(100% - 6px); height: 24px; border-radius: 4px; font-size: 10px; font-weight: 700;
+  background: rgba(34,197,94,.22); border: 1px solid rgba(34,197,94,.6); color: var(--green);
+  line-height: 1.05;
+}
+.pin-fire.val0 { background: rgba(56,189,248,.16); border-color: rgba(56,189,248,.55); color: var(--blue); }
+.pin-fire.late { background: rgba(239,68,68,.24); border-color: var(--red); color: var(--red); }
+.pin-fire small { font-size: 8px; opacity: .85; font-weight: 500; }
+
+/* Pipeline body rows */
+tbody tr { height: 28px; }
+tbody tr:hover td { background-color: rgba(255,255,255,.025); }
+tbody tr:hover td.col-idx,
+tbody tr:hover td.col-code,
+tbody tr:hover td.col-note { background-color: #1c222c; }
+tbody tr.row-sel td { background-color: rgba(250,204,21,.06); }
+tbody tr.row-sel td.col-idx,
+tbody tr.row-sel td.col-code,
+tbody tr.row-sel td.col-note { background-color: #232833; }
+
+.ins-pc { color: var(--dim); font-size: 10px; margin-right: 6px; }
+.ins-timed { color: var(--yellow); }
+.note-data { color: var(--green); }
+.note-time { color: var(--yellow); }
+.note-osr { color: var(--blue); font-weight: 600; }
+
+.stage-td {
+  width: 58px; min-width: 58px; height: 28px; text-align: center; position: relative; padding: 2px !important;
+}
+.stage-td.col-hl { background: rgba(56,189,248,.07); }
+
+.st {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 22px; border-radius: 4px; font-size: 10px; font-weight: 700; line-height: 1.05;
+  position: relative; overflow: hidden; cursor: pointer;
+}
+.st-ex { background: rgba(56,189,248,.22); border: 1px solid rgba(56,189,248,.6); color: var(--blue); }
+.st-stall { background: rgba(245,158,11,.15); border: 1px dashed rgba(245,158,11,.55); color: var(--amber); font-size: 9px; }
+.st-arm { background: rgba(250,204,21,.18); border: 1px solid rgba(250,204,21,.6); color: var(--yellow); }
+.st-out { background: rgba(34,197,94,.22); border: 1px solid rgba(34,197,94,.7); color: var(--green); }
+.st-out.val0 { background: rgba(34,197,94,.13); border-color: rgba(34,197,94,.55); color: #86efac; }
+.st-out.late { background: rgba(239,68,68,.26); border-color: var(--red); color: var(--red); }
+.st-imm { background: rgba(20,184,166,.18); border: 1px solid rgba(20,184,166,.55); color: var(--teal); }
+.st-smp { background: rgba(245,158,11,.22); border: 1px solid var(--amber); color: var(--amber); }
+.st small { font-size: 8px; opacity: .88; font-weight: 500; }
+
+/* Sub-clock tick position marker inside OUT cell */
+.sub-mark {
+  position: absolute; top: 0; bottom: 0; width: 2px; background: var(--yellow); opacity: .9;
+  pointer-events: none;
+}
+
+/* Queue & Stall horizontal bridge connectors */
+.q-line {
+  height: 4px; margin: 0 -2px; background: rgba(167,139,250,.45); border-radius: 2px;
+  position: relative; cursor: pointer;
+}
+.q-line.gap {
+  background: repeating-linear-gradient(90deg, rgba(167,139,250,.55) 0 4px, transparent 4px 8px);
+}
+.stall-line.gap {
+  height: 4px; margin: 0 -2px;
+  background: repeating-linear-gradient(90deg, rgba(245,158,11,.55) 0 4px, transparent 4px 8px);
+}
+
+/* ---------------- Timeline view ---------------- */
+.controls {
+  display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+  background: var(--panel2); border-bottom: 1px solid var(--border);
+}
+input[type=range] { flex: 1; accent-color: var(--blue); cursor: pointer; }
+.tl-main { display: grid; grid-template-columns: 360px 1fr; flex: 1; min-height: 0; }
+#sidebar {
+  display: flex; flex-direction: column; border-right: 1px solid var(--border);
+  background: var(--panel); min-height: 0;
+}
+.regs {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 10px 12px;
+  border-bottom: 1px solid var(--border); font-size: 11.5px;
+}
+.reg { background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 7px; }
+.reg span { color: var(--muted); font-size: 10px; display: block; }
+.reg b { font-weight: 700; }
+.reg.c-blue b { color: var(--blue); }
+.reg.c-yellow b { color: var(--yellow); }
+.reg.c-purple b { color: var(--purple); }
+.reg.c-amber b { color: var(--amber); }
+.reg.c-red b { color: var(--red); }
+#stall-banner {
+  padding: 5px 12px; font-size: 11px; color: var(--amber); background: rgba(245,158,11,.08);
+  border-bottom: 1px solid var(--border); min-height: 25px;
+}
+#code { flex: 1; overflow: auto; padding: 6px 0; }
+.code-row {
+  display: grid; grid-template-columns: 28px 46px 1fr; gap: 6px; padding: 2px 10px;
+  cursor: pointer; border-left: 3px solid transparent; white-space: pre;
+}
+.code-row:hover { background: rgba(255,255,255,.03); }
+.code-row.active { background: rgba(250,204,21,.13); border-left-color: var(--yellow); }
+.code-row .pc { color: var(--dim); text-align: right; }
+.code-row .lbl { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.code-row .ins { color: var(--text); }
+.code-row .cmt { color: var(--muted); }
+#viewport { position: relative; overflow: hidden; background: var(--bg); cursor: grab; }
+#viewport:active { cursor: grabbing; }
+#canvas { width: 100%; height: 100%; display: block; }
+
+#tooltip {
+  position: fixed; pointer-events: none; display: none; z-index: 100;
+  background: #1b2029; border: 1px solid var(--border); border-radius: 6px;
+  padding: 8px 10px; font-size: 11px; line-height: 1.5; max-width: 340px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.55);
+}
+.hint { padding: 4px 16px; font-size: 10.5px; color: var(--muted); background: var(--panel);
+  border-top: 1px solid var(--border); display: flex; gap: 16px; flex-wrap: wrap; }
+
+/* ---------------- Light theme ---------------- */
+body.light {
+  --bg: #ffffff; --panel: #f6f8fa; --panel2: #eef1f4; --border: #d0d7de;
+  --text: #1f2328; --muted: #57606a; --dim: #8c959f;
+  --yellow: #9a6700; --blue: #0969da; --green: #1a7f37;
+  --purple: #8250df; --red: #cf222e; --amber: #bc4c00; --teal: #0f766e;
+}
+body.light .tabs button.active { background: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+body.light button { background: #f6f8fa; }
+body.light button:hover { background: #eaeef2; }
+body.light button.primary { background: #dafbe1; border-color: rgba(26,127,55,.4); }
+body.light button.primary:hover { background: #c6f1d0; }
+body.light table.pipe th, body.light table.pipe td {
+  border-right-color: rgba(0,0,0,.06); border-bottom-color: rgba(0,0,0,.06);
+}
+body.light thead tr.hdr-clk th { background: #eef1f4; }
+body.light thead tr.hdr-pin th, body.light thead tr.hdr-pin td { background: #f6f8fa; }
+body.light .clk-th:hover { background: #e2e7ec !important; }
+body.light .gap-th, body.light .gap-td { background: #f3f4f6 !important; }
+body.light .pin-lvl.hi { background: rgba(26,127,55,.08); color: rgba(26,127,55,.7); }
+body.light tbody tr:hover td { background-color: rgba(0,0,0,.025); }
+body.light tbody tr:hover td.col-idx,
+body.light tbody tr:hover td.col-code,
+body.light tbody tr:hover td.col-note { background-color: #eaeef2; }
+body.light tbody tr.row-sel td { background-color: rgba(154,103,0,.07); }
+body.light tbody tr.row-sel td.col-idx,
+body.light tbody tr.row-sel td.col-code,
+body.light tbody tr.row-sel td.col-note { background-color: #fff8c5; }
+body.light .st-ex { background: rgba(9,105,218,.12); border-color: rgba(9,105,218,.55); }
+body.light .st-stall { background: rgba(188,76,0,.08); border-color: rgba(188,76,0,.5); }
+body.light .st-arm { background: rgba(212,167,44,.2); border-color: rgba(154,103,0,.55); }
+body.light .st-out { background: rgba(26,127,55,.14); border-color: rgba(26,127,55,.6); }
+body.light .st-out.val0 { background: rgba(26,127,55,.07); border-color: rgba(26,127,55,.45); color: #1a7f37; }
+body.light .st-imm { background: rgba(15,118,110,.1); border-color: rgba(15,118,110,.5); }
+body.light .pin-fire { background: rgba(26,127,55,.14); border-color: rgba(26,127,55,.6); }
+body.light .pin-fire.val0 { background: rgba(9,105,218,.1); border-color: rgba(9,105,218,.5); }
+body.light .sub-mark { background: #bf8700; }
+body.light .q-line { background: rgba(130,80,223,.4); }
+body.light .code-row:hover { background: rgba(0,0,0,.03); }
+body.light .code-row.active { background: #fff8c5; }
+body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,159,.35); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="hdr-title"></h1>
+  <span class="badge" id="hdr-clk"></span>
+  <span class="badge" id="hdr-tx"></span>
+  <span class="badge" id="hdr-late"></span>
+  <div class="tabs">
+    <button id="tab-pipe" class="active">Pipeline</button>
+    <button id="tab-tl">Timeline</button>
+  </div>
+  <div class="spacer"></div>
+  <div id="pipe-actions" style="display:flex;gap:8px;align-items:center">
+    <button id="btn-compact" class="active-toggle" title="Collapse long idle clock gaps">Compact gaps</button>
+  </div>
+  <div id="tl-actions" style="display:none;gap:8px;align-items:center">
+    <button id="btn-prev-edge" title="Jump to previous scheduled edge (p)">◀ Edge</button>
+    <button id="btn-next-edge" title="Jump to next scheduled edge (n)">Edge ▶</button>
+    <button id="btn-zoom-in" title="Zoom in (+)">Zoom +</button>
+    <button id="btn-zoom-out" title="Zoom out (-)">Zoom −</button>
+    <button id="btn-fit" title="Fit entire timeline (0)">Fit</button>
+  </div>
+  <button id="btn-theme" title="Switch light / dark theme">☀ Light</button>
+  <button id="btn-export" class="primary" title="Download current view as SVG (in the current theme)">Export SVG</button>
+</header>
+
+<!-- Pipeline View (default) -->
+<section id="view-pipe" class="view active">
+  <div class="pipe-legend">
+    <span><b style="color:var(--text)">1 col = 1 clock (256 ticks)</b></span>
+    <span class="lg"><span class="pill-demo st-ex">EX</span> Execute (1 clk)</span>
+    <span class="lg"><span class="pill-demo st-stall">STALL</span> Wait FIFO / queue</span>
+    <span class="lg"><span style="display:inline-block;width:18px;height:4px;background:rgba(167,139,250,.65);border-radius:2px"></span> Q (in 4-entry queue)</span>
+    <span class="lg"><span class="pill-demo st-arm">ARM</span> Delay line arm (1 clk before T)</span>
+    <span class="lg"><span class="pill-demo st-out">OUT 1</span> Pin changes at exact tick (yellow bar = sub-clock offset)</span>
+  </div>
+  <div class="pipe-wrap" id="pipe-wrap">
+    <table class="pipe" id="pipe-table"></table>
+  </div>
+</section>
+
+<!-- Timeline View -->
+<section id="view-tl" class="view">
+  <div class="controls">
+    <button id="btn-start" title="First clock">⏮</button>
+    <button id="btn-back" title="Step back 1 clock (←)">◀</button>
+    <button id="btn-play" title="Play / Pause (Space)">▶ Play</button>
+    <button id="btn-fwd" title="Step forward 1 clock (→)">▶</button>
+    <button id="btn-end" title="Last clock">⏭</button>
+    <input id="scrubber" type="range" min="0" max="1" value="0">
+    <span id="clk-readout" style="min-width:130px;text-align:right;color:var(--blue)"></span>
+  </div>
+  <div class="tl-main">
+    <aside id="sidebar">
+      <div class="regs" id="regs"></div>
+      <div id="stall-banner"></div>
+      <div id="code"></div>
+    </aside>
+    <section id="viewport">
+      <canvas id="canvas"></canvas>
+    </section>
+  </div>
+</section>
+
+<div id="tooltip"></div>
+<div class="hint" id="hint-bar">
+  <span>Hover any pipeline stage or data cell for exact ticks, ns, and sub-clock offset · Click a clock header to inspect it on the Timeline tab</span>
+</div>
+
+<script>
+const D = {"name":"uart_tx.asm","clockHz":50000000.0,"txWords":[215],"totalClocks":4492,"finalT":1113168,"lateCount":0,"unit":1,"listing":[{"pc":0,"line":13,"label":"","code":"set pins, 1","comment":"idle high"},{"pc":1,"line":14,"label":"","code":"set pindirs, 1","comment":""},{"pc":2,"line":16,"label":"","code":"pull block","comment":""},{"pc":3,"line":17,"label":"","code":"time at least now + 768ticks","comment":"after idle: 3 clocks ahead; back-to-back: keep T"},{"pc":4,"line":18,"label":"","code":"set pins, 0 @t","comment":"start bit (>= 2 clocks ahead -> on time)"},{"pc":5,"line":19,"label":"","code":"set y, 7","comment":""},{"pc":6,"line":21,"label":"bit:","code":"time + x","comment":""},{"pc":7,"line":22,"label":"","code":"out pins, 1 @t","comment":"8 data bits, LSB first"},{"pc":8,"line":23,"label":"","code":"jmp y--, bit","comment":""},{"pc":9,"line":24,"label":"","code":"time + x","comment":""},{"pc":10,"line":25,"label":"","code":"set pins, 1 @t","comment":"stop bit"},{"pc":11,"line":26,"label":"","code":"time + x","comment":"earliest start of next frame"}],"pins":[{"id":0,"name":"PIN 0 (TX)","color":"#22c55e","init":0,"edges":[[512,1],[2048,0],[113160,1],[446496,0],[557608,1],[668720,0],[779832,1]]}],"actions":[{"kind":"immediate","tTarget":256,"tIssued":0,"clkIssued":0,"pc":0,"latch":0,"mask":1,"val":1,"late":false,"lead":0},{"kind":"immediate","tTarget":512,"tIssued":256,"clkIssued":1,"pc":1,"latch":1,"mask":1,"val":1,"late":false,"lead":0},{"kind":"timed","tTarget":2048,"tIssued":1536,"clkIssued":6,"pc":4,"latch":0,"mask":1,"val":0,"late":false,"lead":512},{"kind":"timed","tTarget":113160,"tIssued":2304,"clkIssued":9,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":110856},{"kind":"timed","tTarget":224272,"tIssued":3072,"clkIssued":12,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":221200},{"kind":"timed","tTarget":335384,"tIssued":3840,"clkIssued":15,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":331544},{"kind":"timed","tTarget":446496,"tIssued":4608,"clkIssued":18,"pc":7,"latch":0,"mask":1,"val":0,"late":false,"lead":441888},{"kind":"timed","tTarget":557608,"tIssued":112896,"clkIssued":441,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":444712},{"kind":"timed","tTarget":668720,"tIssued":224000,"clkIssued":875,"pc":7,"latch":0,"mask":1,"val":0,"late":false,"lead":444720},{"kind":"timed","tTarget":779832,"tIssued":335104,"clkIssued":1309,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":444728},{"kind":"timed","tTarget":890944,"tIssued":446208,"clkIssued":1743,"pc":7,"latch":0,"mask":1,"val":1,"late":false,"lead":444736},{"kind":"timed","tTarget":1002056,"tIssued":557312,"clkIssued":2177,"pc":10,"latch":0,"mask":1,"val":1,"late":false,"lead":444744}],"samples":[],"execRows":[{"idx":0,"pc":0,"clkStart":0,"clkExec":0,"stall":"","note":"pin\u21901 (now)","writeKind":"immediate","tTarget":256,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":1,"pc":1,"clkStart":1,"clkExec":1,"stall":"","note":"dir\u21901","writeKind":"immediate","tTarget":512,"pinMask":1,"pinVal":1,"latch":1,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":2,"pc":2,"clkStart":2,"clkExec":4,"stall":"PULL","note":"OSR\u21900xD7 (11010111)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":3,"pc":3,"clkStart":5,"clkExec":5,"stall":"","note":"T\u21902048t","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":4,"pc":4,"clkStart":6,"clkExec":6,"stall":"","note":"pin\u21900 @ 2048t","writeKind":"timed","tTarget":2048,"pinMask":1,"pinVal":0,"latch":0,"late":false,"lead":512,"sampleTick":null,"sampleVal":null},{"idx":5,"pc":5,"clkStart":7,"clkExec":7,"stall":"","note":"Y\u21907","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":6,"pc":6,"clkStart":8,"clkExec":8,"stall":"","note":"T\u2190113160t (+8t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":7,"pc":7,"clkStart":9,"clkExec":9,"stall":"","note":"pin\u21901 @ 113160t (+8t)","writeKind":"timed","tTarget":113160,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":110856,"sampleTick":null,"sampleVal":null},{"idx":8,"pc":8,"clkStart":10,"clkExec":10,"stall":"","note":"Y\u21906","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":9,"pc":6,"clkStart":11,"clkExec":11,"stall":"","note":"T\u2190224272t (+16t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":10,"pc":7,"clkStart":12,"clkExec":12,"stall":"","note":"pin\u21901 @ 224272t (+16t)","writeKind":"timed","tTarget":224272,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":221200,"sampleTick":null,"sampleVal":null},{"idx":11,"pc":8,"clkStart":13,"clkExec":13,"stall":"","note":"Y\u21905","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":12,"pc":6,"clkStart":14,"clkExec":14,"stall":"","note":"T\u2190335384t (+24t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":13,"pc":7,"clkStart":15,"clkExec":15,"stall":"","note":"pin\u21901 @ 335384t (+24t)","writeKind":"timed","tTarget":335384,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":331544,"sampleTick":null,"sampleVal":null},{"idx":14,"pc":8,"clkStart":16,"clkExec":16,"stall":"","note":"Y\u21904","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":15,"pc":6,"clkStart":17,"clkExec":17,"stall":"","note":"T\u2190446496t (+32t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":16,"pc":7,"clkStart":18,"clkExec":18,"stall":"","note":"pin\u21900 @ 446496t (+32t)","writeKind":"timed","tTarget":446496,"pinMask":1,"pinVal":0,"latch":0,"late":false,"lead":441888,"sampleTick":null,"sampleVal":null},{"idx":17,"pc":8,"clkStart":19,"clkExec":19,"stall":"","note":"Y\u21903","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":18,"pc":6,"clkStart":20,"clkExec":20,"stall":"","note":"T\u2190557608t (+40t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":19,"pc":7,"clkStart":21,"clkExec":441,"stall":"QUEUE","note":"pin\u21901 @ 557608t (+40t)","writeKind":"timed","tTarget":557608,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444712,"sampleTick":null,"sampleVal":null},{"idx":20,"pc":8,"clkStart":442,"clkExec":442,"stall":"","note":"Y\u21902","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":21,"pc":6,"clkStart":443,"clkExec":443,"stall":"","note":"T\u2190668720t (+48t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":22,"pc":7,"clkStart":444,"clkExec":875,"stall":"QUEUE","note":"pin\u21900 @ 668720t (+48t)","writeKind":"timed","tTarget":668720,"pinMask":1,"pinVal":0,"latch":0,"late":false,"lead":444720,"sampleTick":null,"sampleVal":null},{"idx":23,"pc":8,"clkStart":876,"clkExec":876,"stall":"","note":"Y\u21901","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":24,"pc":6,"clkStart":877,"clkExec":877,"stall":"","note":"T\u2190779832t (+56t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":25,"pc":7,"clkStart":878,"clkExec":1309,"stall":"QUEUE","note":"pin\u21901 @ 779832t (+56t)","writeKind":"timed","tTarget":779832,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444728,"sampleTick":null,"sampleVal":null},{"idx":26,"pc":8,"clkStart":1310,"clkExec":1310,"stall":"","note":"Y\u21900","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":27,"pc":6,"clkStart":1311,"clkExec":1311,"stall":"","note":"T\u2190890944t (+64t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":28,"pc":7,"clkStart":1312,"clkExec":1743,"stall":"QUEUE","note":"pin\u21901 @ 890944t (+64t)","writeKind":"timed","tTarget":890944,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444736,"sampleTick":null,"sampleVal":null},{"idx":29,"pc":8,"clkStart":1744,"clkExec":1744,"stall":"","note":"Y\u219065535","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":30,"pc":9,"clkStart":1745,"clkExec":1745,"stall":"","note":"T\u21901002056t (+72t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":31,"pc":10,"clkStart":1746,"clkExec":2177,"stall":"QUEUE","note":"pin\u21901 @ 1002056t (+72t)","writeKind":"timed","tTarget":1002056,"pinMask":1,"pinVal":1,"latch":0,"late":false,"lead":444744,"sampleTick":null,"sampleVal":null},{"idx":32,"pc":11,"clkStart":2178,"clkExec":2178,"stall":"","note":"T\u21901113168t (+80t)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null},{"idx":33,"pc":2,"clkStart":2179,"clkExec":null,"stall":"PULL","note":"waiting (pull)","writeKind":null,"tTarget":null,"pinMask":0,"pinVal":0,"latch":0,"late":false,"lead":0,"sampleTick":null,"sampleVal":null}],"clocks":[[0,0,null,null,55556,0,0,0,0,"",0,[]],[1,1,null,null,55556,0,0,0,0,"",0,[]],[2,2,null,null,55556,0,0,0,0,"",0,[]],[3,2,null,null,55556,0,0,0,0,"PULL",0,[]],[5,3,null,null,55556,0,215,0,0,"",0,[]],[6,4,2048,null,55556,0,215,0,0,"",0,[]],[7,5,2048,null,55556,0,215,0,1,"",0,[2048]],[8,6,2048,null,55556,7,215,0,0,"",0,[]],[9,7,113160,null,55556,7,215,0,0,"",0,[]],[10,8,113160,null,55556,7,107,0,1,"",0,[113160]],[11,6,113160,null,55556,6,107,0,1,"",0,[113160]],[12,7,224272,null,55556,6,107,0,1,"",0,[113160]],[13,8,224272,null,55556,6,53,0,2,"",0,[113160,224272]],[14,6,224272,null,55556,5,53,0,2,"",0,[113160,224272]],[15,7,335384,null,55556,5,53,0,2,"",0,[113160,224272]],[16,8,335384,null,55556,5,26,0,3,"",0,[113160,224272,335384]],[17,6,335384,null,55556,4,26,0,3,"",0,[113160,224272,335384]],[18,7,446496,null,55556,4,26,0,3,"",0,[113160,224272,335384]],[19,8,446496,null,55556,4,13,0,4,"",0,[113160,224272,335384,446496]],[20,6,446496,null,55556,3,13,0,4,"",0,[113160,224272,335384,446496]],[21,7,557608,null,55556,3,13,0,4,"",0,[113160,224272,335384,446496]],[22,7,557608,null,55556,3,13,0,4,"QUEUE",0,[113160,224272,335384,446496]],[442,8,557608,null,55556,3,6,0,4,"QUEUE",0,[224272,335384,446496,557608]],[443,6,557608,null,55556,2,6,0,4,"QUEUE",0,[224272,335384,446496,557608]],[444,7,668720,null,55556,2,6,0,4,"QUEUE",0,[224272,335384,446496,557608]],[876,8,668720,null,55556,2,3,0,4,"QUEUE",0,[335384,446496,557608,668720]],[877,6,668720,null,55556,1,3,0,4,"QUEUE",0,[335384,446496,557608,668720]],[878,7,779832,null,55556,1,3,0,4,"QUEUE",0,[335384,446496,557608,668720]],[1310,8,779832,null,55556,1,1,0,4,"QUEUE",0,[446496,557608,668720,779832]],[1311,6,779832,null,55556,0,1,0,4,"QUEUE",0,[446496,557608,668720,779832]],[1312,7,890944,null,55556,0,1,0,4,"QUEUE",0,[446496,557608,668720,779832]],[1744,8,890944,null,55556,0,0,0,4,"QUEUE",0,[557608,668720,779832,890944]],[1745,9,890944,null,55556,65535,0,0,4,"QUEUE",0,[557608,668720,779832,890944]],[1746,10,1002056,null,55556,65535,0,0,4,"QUEUE",0,[557608,668720,779832,890944]],[2178,11,1002056,null,55556,65535,0,0,4,"QUEUE",0,[668720,779832,890944,1002056]],[2179,2,1113168,null,55556,65535,0,0,4,"QUEUE",0,[668720,779832,890944,1002056]],[2180,2,1113168,null,55556,65535,0,0,4,"PULL",0,[668720,779832,890944,1002056]],[2612,2,1113168,null,55556,65535,0,0,3,"PULL",0,[779832,890944,1002056]],[3046,2,1113168,null,55556,65535,0,0,2,"PULL",0,[890944,1002056]],[3480,2,1113168,null,55556,65535,0,0,1,"PULL",0,[1002056]],[3914,2,1113168,null,55556,65535,0,0,0,"PULL",0,[]],[4491,2,1113168,null,55556,65535,0,0,0,"PULL",0,[]]]};
+
+// ---------------- Theme ----------------
+// Drawing code is written in dark colors; in light theme tc() maps them, for the canvas
+// (through the fillStyle/strokeStyle setters) and for exported SVG (themeSvg()).
+const LIGHT_MAP = {
+  "#121316": "#ffffff", "#161b22": "#f6f8fa", "#282a30": "#d0d7de", "#101216": "#f3f4f6",
+  "#e0e0e0": "#1f2328", "#64748b": "#57606a", "#334155": "#8c959f", "#475569": "#8c959f",
+  "#facc15": "#9a6700", "#38bdf8": "#0969da", "#22c55e": "#1a7f37", "#a78bfa": "#8250df",
+  "#ef4444": "#cf222e", "#f59e0b": "#bc4c00", "#14b8a6": "#0f766e", "#86efac": "#1a7f37",
+  "rgba(255,255,255,0.06)": "rgba(0,0,0,0.08)", "rgba(255,255,255,0.04)": "rgba(0,0,0,0.06)",
+};
+let lightTheme = (localStorage.getItem("ts-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light";
+function tc(c) { return (lightTheme && typeof c === "string" && LIGHT_MAP[c.toLowerCase()]) || c; }
+function themeSvg(svg) {
+  if (!lightTheme) return svg;
+  for (const [d, l] of Object.entries(LIGHT_MAP)) svg = svg.split(d).join(l).split(d.toUpperCase()).join(l);
+  return svg;
+}
+function applyTheme() {
+  document.body.classList.toggle("light", lightTheme);
+  document.getElementById("btn-theme").textContent = lightTheme ? "☾ Dark" : "☀ Light";
+}
+applyTheme();
+
+let activeTab = "pipe";
+let compactGaps = true;
+let selectedRowIdx = -1;
+let selectedClk = -1;
+
+// Timeline state
+let curClk = 0;
+let playing = false;
+let rafId = null;
+
+const allEdgeTicks = D.pins.flatMap(p => p.edges.map(e => e[0]));
+const timedActs = D.actions.filter(a => a.kind === "timed" && a.latch === 0);
+const allPts = [...allEdgeTicks, ...timedActs.map(a => a.tTarget)];
+if (D.finalT !== null && allPts.length) {
+  const mx = Math.max(...allPts), mn = Math.min(...allPts);
+  if (D.finalT >= mx && D.finalT - mx <= Math.max(mx - mn, 256 * 20) * 0.5) allPts.push(D.finalT);
+}
+const minT = allPts.length ? Math.max(0, Math.min(...allPts) - Math.max(Math.max(...allPts) - Math.min(...allPts), 256 * 16) * 0.04) : 0;
+const maxT = allPts.length ? Math.max(...allPts) + Math.max(Math.max(...allPts) - Math.min(...allPts), 256 * 16) * 0.05 : Math.max(D.totalClocks, 20) * 256;
+let viewT0 = minT, viewT1 = maxT;
+
+const actionByTarget = new Map();
+for (const a of D.actions) {
+  if (a.latch === 0) actionByTarget.set(a.tTarget, a);
+}
+
+function stateAt(clk) {
+  const arr = D.clocks;
+  if (!arr.length) return [clk, 0, null, null, 0, 0, 0, 0, 0, "", 0, []];
+  let lo = 0, hi = arr.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (arr[mid][0] <= clk) lo = mid; else hi = mid - 1;
+  }
+  return arr[lo];
+}
+
+function fmtNs(ticks) {
+  const ns = (ticks / 256) * (1e9 / D.clockHz);
+  if (Math.abs(ns) >= 1e6) return (ns / 1e6).toFixed(3) + " ms";
+  if (Math.abs(ns) >= 1e3) return (ns / 1e3).toFixed(2) + " µs";
+  return ns.toFixed(1) + " ns";
+}
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function chooseStep(spanClks, target = 8) {
+  const raw = Math.max(spanClks / target, 0.5);
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
+  return 10 * mag;
+}
+
+function pinLevelAt(pin, tick) {
+  let lv = pin.init;
+  for (const [et, ev] of pin.edges) {
+    if (et <= tick) lv = ev; else break;
+  }
+  return lv;
+}
+
+function singleBitOf(mask, val) {
+  if (mask && (mask & (mask - 1)) === 0) {
+    const idx = Math.round(Math.log2(mask));
+    return (val >> idx) & 1;
+  }
+  return val;
+}
+
+// Header badges
+document.getElementById("hdr-title").textContent = D.name;
+document.getElementById("hdr-clk").textContent = (D.clockHz / 1e6) + " MHz · 256 ticks/clk";
+document.getElementById("hdr-tx").textContent = D.txWords.length
+  ? "TX: " + D.txWords.map(w => w <= 0xFF ? `0b${w.toString(2).padStart(8,"0")} (0x${w.toString(16).toUpperCase().padStart(2,"0")})` : `0x${w.toString(16).toUpperCase()}`).join(", ")
+  : `${D.totalClocks} clocks`;
+const lateBadge = document.getElementById("hdr-late");
+lateBadge.textContent = D.lateCount ? `${D.lateCount} LATE` : "0 late";
+lateBadge.className = "badge " + (D.lateCount ? "bad" : "ok");
+
+// Tooltip helper
+const tooltip = document.getElementById("tooltip");
+function showTip(ev, html) {
+  tooltip.innerHTML = html;
+  tooltip.style.display = "block";
+  const w = tooltip.offsetWidth || 260, h = tooltip.offsetHeight || 80;
+  tooltip.style.left = Math.min(window.innerWidth - w - 12, Math.max(8, ev.clientX + 14)) + "px";
+  tooltip.style.top = Math.min(window.innerHeight - h - 12, Math.max(8, ev.clientY + 14)) + "px";
+}
+function hideTip() { tooltip.style.display = "none"; }
+
+// ============================================================================
+// PIPELINE VIEW (RISC-V style)
+// ============================================================================
+
+let pipeCols = [];
+
+function buildPipeColumns() {
+  const rows = D.execRows;
+  if (!rows.length) return [];
+
+  if (!compactGaps) {
+    let maxC = 0;
+    for (const r of rows) {
+      if (r.clkExec !== null) maxC = Math.max(maxC, r.clkExec);
+      if (r.tTarget !== null) maxC = Math.max(maxC, Math.floor(r.tTarget / 256));
+    }
+    const cap = Math.min(maxC, 220);
+    const cols = [];
+    for (let c = 0; c <= cap; c++) cols.push({ kind: "clk", clk: c });
+    if (maxC > cap) cols.push({ kind: "gap", from: cap + 1, to: maxC, count: maxC - cap });
+    return cols;
+  }
+
+  const pts = new Set();
+  for (const r of rows) {
+    pts.add(r.clkStart);
+    if (r.clkExec !== null) {
+      pts.add(r.clkExec);
+      if (r.clkExec - r.clkStart <= 4) {
+        for (let c = r.clkStart; c <= r.clkExec; c++) pts.add(c);
+      } else {
+        pts.add(r.clkStart + 1);
+        pts.add(r.clkExec - 1);
+      }
+    } else {
+      pts.add(r.clkStart + 1);
+    }
+    if (r.writeKind === "timed" && r.tTarget !== null) {
+      const cf = Math.floor(r.tTarget / 256);
+      pts.add(cf);
+      if (cf - 1 > (r.clkExec ?? -1)) pts.add(cf - 1);
+    } else if (r.writeKind === "immediate" && r.clkExec !== null) {
+      pts.add(r.clkExec + 1);
+    }
+    if (r.sampleTick !== null) {
+      pts.add(Math.floor(r.sampleTick / 256));
+    }
+  }
+  const sorted = [...pts].filter(c => c >= 0).sort((a, b) => a - b);
+  const cols = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const c = sorted[i];
+    if (i > 0) {
+      const prev = sorted[i - 1];
+      const diff = c - prev - 1;
+      if (diff > 0 && diff <= 3) {
+        for (let k = prev + 1; k < c; k++) cols.push({ kind: "clk", clk: k });
+      } else if (diff > 3) {
+        cols.push({ kind: "gap", from: prev + 1, to: c - 1, count: diff });
+      }
+    }
+    cols.push({ kind: "clk", clk: c });
+  }
+  return cols;
+}
+
+function renderPipeline() {
+  const table = document.getElementById("pipe-table");
+  const rows = D.execRows;
+  pipeCols = buildPipeColumns();
+  const primaryPin = D.pins[0] || null;
+
+  // Map fire clocks -> timed row for pin strip
+  const fireByClk = new Map();
+  for (const r of rows) {
+    if (r.writeKind === "timed" && r.latch === 0 && r.tTarget !== null) {
+      const cf = Math.floor(r.tTarget / 256);
+      fireByClk.set(cf, r);
+    }
+  }
+
+  let html = "<thead>";
+  // Row 1: Clock & ticks header
+  html += `<tr class="hdr-clk">`;
+  html += `<th class="col-idx">#</th>`;
+  html += `<th class="col-code">Instruction (1 clk = 256 ticks)</th>`;
+  html += `<th class="col-note">Data / Effect</th>`;
+  for (const col of pipeCols) {
+    if (col.kind === "gap") {
+      html += `<th class="gap-th" data-gap="1" title="Click to toggle compact/linear">···<br>${col.count} clk</th>`;
+    } else {
+      const sel = col.clk === selectedClk ? " selected" : "";
+      html += `<th class="clk-th${sel}" data-clk="${col.clk}"><span class="cnum">clk ${col.clk}</span><span class="ctik">${col.clk * 256}t</span></th>`;
+    }
+  }
+  html += `</tr>`;
+
+  // Row 2: Pin Data Output strip (aligned directly with clock columns!)
+  if (primaryPin) {
+    html += `<tr class="hdr-pin">`;
+    html += `<th class="col-idx" style="color:${tc(primaryPin.color)}">OUT</th>`;
+    html += `<th class="col-code" style="color:${tc(primaryPin.color)};font-weight:700">${esc(primaryPin.name)} — data on wire</th>`;
+    html += `<th class="col-note" style="color:var(--muted)">bit @ exact tick</th>`;
+    for (const col of pipeCols) {
+      if (col.kind === "gap") {
+        html += `<td class="gap-td">···</td>`;
+      } else {
+        const fire = fireByClk.get(col.clk);
+        if (fire) {
+          const bv = singleBitOf(fire.pinMask, fire.pinVal);
+          const sub = fire.tTarget - col.clk * 256;
+          const cls = fire.late ? "late" : (bv === 0 ? "val0" : "");
+          html += `<td class="pin-cell"><span class="pin-fire ${cls}" data-tip-fire="${fire.idx}">${bv}<small>+${sub}t</small></span></td>`;
+        } else {
+          const lv = pinLevelAt(primaryPin, col.clk * 256 + 128);
+          html += `<td class="pin-cell"><span class="pin-lvl ${lv ? "hi" : "lo"}">${lv}</span></td>`;
+        }
+      }
+    }
+    html += `</tr>`;
+  }
+  html += "</thead><tbody>";
+
+  // Body: one row per executed instruction
+  for (const r of rows) {
+    const ins = D.listing[r.pc] || { code: `pc=${r.pc}`, line: 0 };
+    const isTimed = ins.code.includes("@t");
+    const rowCls = r.idx === selectedRowIdx ? "row-sel" : "";
+    const noteCls = r.note.startsWith("OSR") ? "note-osr"
+      : (r.note.startsWith("T←") ? "note-time" : (r.note.startsWith("pin←") ? "note-data" : ""));
+
+    const clkFire = (r.writeKind === "timed" && r.tTarget !== null) ? Math.floor(r.tTarget / 256) : null;
+    const subTicks = (r.writeKind === "timed" && r.tTarget !== null) ? (r.tTarget - clkFire * 256) : 0;
+    const clkArm = (clkFire !== null && r.clkExec !== null && clkFire - 1 > r.clkExec) ? (clkFire - 1) : null;
+    const immOutClk = (r.writeKind === "immediate" && r.clkExec !== null) ? (r.clkExec + 1) : null;
+
+    html += `<tr class="${rowCls}" data-row="${r.idx}">`;
+    html += `<td class="col-idx">${r.idx}</td>`;
+    html += `<td class="col-code"><span class="ins-pc">${String(r.pc).padStart(2," ")}</span><span class="${isTimed ? "ins-timed" : ""}">${esc(ins.code)}</span></td>`;
+    html += `<td class="col-note ${noteCls}">${esc(r.note)}</td>`;
+
+    for (const col of pipeCols) {
+      if (col.kind === "gap") {
+        // Bridge stall or queue cleanly across compressed gaps
+        const stallAcross = r.clkStart < col.from && (r.clkExec === null || r.clkExec > col.to);
+        const queueAcross = r.writeKind === "timed" && r.clkExec !== null && clkFire !== null
+          && r.clkExec < col.from && (clkArm ?? clkFire) > col.to;
+        if (stallAcross) {
+          html += `<td class="gap-td"><div class="stall-line gap" title="Stalled across ${col.count} clocks"></div></td>`;
+        } else if (queueAcross) {
+          html += `<td class="gap-td"><div class="q-line gap" title="Waiting in 4-entry queue across ${col.count} clocks"></div></td>`;
+        } else {
+          html += `<td class="gap-td"></td>`;
+        }
+        continue;
+      }
+
+      const c = col.clk;
+      const hl = c === selectedClk ? " col-hl" : "";
+      let cell = "";
+
+      if (r.clkExec === null) {
+        if (c >= r.clkStart) {
+          cell = `<div class="st st-stall" data-cell="${r.idx}:${c}:STALL">STALL</div>`;
+        }
+      } else if (c >= r.clkStart && c < r.clkExec) {
+        cell = `<div class="st st-stall" data-cell="${r.idx}:${c}:STALL">${r.stall || "STALL"}</div>`;
+      } else if (c === r.clkExec) {
+        cell = `<div class="st st-ex" data-cell="${r.idx}:${c}:EX">EX</div>`;
+      } else if (r.writeKind === "timed" && clkFire !== null) {
+        if (c === clkFire) {
+          const bv = singleBitOf(r.pinMask, r.pinVal);
+          const cls = r.late ? "late" : (bv === 0 ? "val0" : "");
+          const pct = Math.min(96, Math.max(4, (subTicks / 256) * 100));
+          const lbl = r.late ? `LATE ${bv}` : `OUT ${bv}`;
+          cell = `<div class="st st-out ${cls}" data-cell="${r.idx}:${c}:OUT">`
+            + `<span class="sub-mark" style="left:${pct.toFixed(1)}%"></span>`
+            + `${lbl}<small>+${subTicks}t</small></div>`;
+        } else if (c === clkArm) {
+          cell = `<div class="st st-arm" data-cell="${r.idx}:${c}:ARM">ARM</div>`;
+        } else if (c > r.clkExec && c < (clkArm ?? clkFire)) {
+          cell = `<div class="q-line" data-cell="${r.idx}:${c}:Q"></div>`;
+        }
+      } else if (c === immOutClk) {
+        const bv = singleBitOf(r.pinMask, r.pinVal);
+        const lbl = r.latch ? `DIR ${bv}` : `OUT ${bv}`;
+        cell = `<div class="st st-imm" data-cell="${r.idx}:${c}:IMM">${lbl}</div>`;
+      } else if (r.sampleTick !== null && c === Math.floor(r.sampleTick / 256)) {
+        cell = `<div class="st st-smp" data-cell="${r.idx}:${c}:SMP">IN ${r.sampleVal}</div>`;
+      }
+
+      html += `<td class="stage-td${hl}">${cell}</td>`;
+    }
+    html += `</tr>`;
+  }
+  html += "</tbody>";
+  table.innerHTML = html;
+}
+
+// Pipeline interactions (delegated on table)
+const pipeTable = document.getElementById("pipe-table");
+pipeTable.addEventListener("mousemove", e => {
+  const cellEl = e.target.closest("[data-cell]");
+  if (cellEl) {
+    const [rIdx, cStr, stage] = cellEl.dataset.cell.split(":");
+    const r = D.execRows[Number(rIdx)];
+    const c = Number(cStr);
+    const ins = D.listing[r.pc] || { code: `pc=${r.pc}`, line: "?" };
+    const lines = [
+      `<b style="color:var(--yellow)">${esc(ins.code)}</b> <span style="color:var(--muted)">(PC ${r.pc}, line ${ins.line})</span>`,
+      `clock: <b>clk ${c}</b> (${c * 256} ticks · ${fmtNs(c * 256)})`,
+    ];
+    if (stage === "EX") {
+      lines.push(`stage: <b style="color:var(--blue)">EX</b> — executes in 1 clock (256 ticks)`);
+      if (r.note) lines.push(`effect: <b>${esc(r.note)}</b>`);
+      if (r.writeKind === "timed") {
+        lines.push(`lead time: <b>${(r.lead / 256).toFixed(2)} clk</b> (${r.lead} ticks) · ${r.late ? '<b style="color:var(--red)">LATE (&lt; 2 clk)</b>' : '<b style="color:var(--green)">ON TIME (≥ 2 clk)</b>'}`);
+      }
+    } else if (stage === "STALL") {
+      lines.push(`stage: <b style="color:var(--amber)">STALL (${r.stall || "WAIT"})</b> — waiting before executing`);
+    } else if (stage === "Q") {
+      lines.push(`stage: <b style="color:var(--purple)">QUEUE</b> — waiting in 4-entry hardware queue until T = ${r.tTarget}t`);
+    } else if (stage === "ARM") {
+      const sub = r.tTarget % 256;
+      lines.push(`stage: <b style="color:var(--yellow)">ARM</b> — delay line loads tap for +${sub} ticks (${fmtNs(sub)})`);
+    } else if (stage === "OUT") {
+      const sub = r.tTarget % 256;
+      const bv = singleBitOf(r.pinMask, r.pinVal);
+      lines.push(`stage: <b style="color:var(--green)">PIN OUT = ${bv}</b> at exact tick <b>${r.tTarget}</b> (clk ${c} + ${sub} ticks = ${fmtNs(r.tTarget)})`);
+      lines.push(`issued at clk ${r.clkExec} · lead ${(r.lead / 256).toFixed(2)} clk`);
+    } else if (stage === "IMM") {
+      const bv = singleBitOf(r.pinMask, r.pinVal);
+      lines.push(`stage: <b style="color:var(--teal)">IMMEDIATE</b> — applies at rising edge of clk ${c} (${c * 256} ticks), value ${bv}`);
+    }
+    showTip(e, lines.join("<br>"));
+    return;
+  }
+  const fireEl = e.target.closest("[data-tip-fire]");
+  if (fireEl) {
+    const r = D.execRows[Number(fireEl.dataset.tipFire)];
+    const bv = singleBitOf(r.pinMask, r.pinVal);
+    const cf = Math.floor(r.tTarget / 256), sub = r.tTarget - cf * 256;
+    const ins = D.listing[r.pc] || { code: "" };
+    showTip(e,
+      `<b style="color:var(--green)">Data out: ${bv}</b><br>`
+      + `exact instant: <b>${r.tTarget} ticks</b> (clk ${cf} + ${sub}t · ${fmtNs(r.tTarget)})<br>`
+      + `scheduled by: <code>${esc(ins.code)}</code> at clk ${r.clkExec}`
+    );
+    return;
+  }
+  hideTip();
+});
+pipeTable.addEventListener("mouseleave", hideTip);
+pipeTable.addEventListener("click", e => {
+  const gap = e.target.closest("[data-gap]");
+  if (gap) { toggleCompact(); return; }
+  const th = e.target.closest("th[data-clk]");
+  if (th) {
+    const c = Number(th.dataset.clk);
+    selectedClk = c;
+    setClock(c);
+    switchTab("tl");
+    return;
+  }
+  const tr = e.target.closest("tr[data-row]");
+  if (tr) {
+    const idx = Number(tr.dataset.row);
+    selectedRowIdx = (selectedRowIdx === idx) ? -1 : idx;
+    const r = D.execRows[idx];
+    if (r && r.clkExec !== null) selectedClk = r.clkExec;
+    renderPipeline();
+  }
+});
+
+function toggleCompact() {
+  compactGaps = !compactGaps;
+  document.getElementById("btn-compact").classList.toggle("active-toggle", compactGaps);
+  document.getElementById("btn-compact").textContent = compactGaps ? "Compact gaps" : "Linear clocks";
+  renderPipeline();
+}
+document.getElementById("btn-compact").onclick = toggleCompact;
+
+// Export Pipeline SVG
+function exportPipelineSvg() {
+  const rows = D.execRows;
+  const cols = pipeCols;
+  const colW = 54, gapW = 36, leftW = 340, topH = 92, rowH = 24, pad = 12;
+  const gridW = cols.reduce((s, c) => s + (c.kind === "gap" ? gapW : colW), 0);
+  const W = leftW + gridW + pad * 2;
+  const H = topH + rows.length * rowH + pad;
+  const f = v => (+v.toFixed(1)).toString();
+
+  const p = [];
+  p.push(`<rect x="0.5" y="0.5" width="${W-1}" height="${H-1}" rx="8" fill="#121316" stroke="#282a30"/>`);
+  p.push(`<text x="16" y="24" fill="#e0e0e0" font-size="13" font-weight="700">${esc(D.name)} — Instruction Pipeline</text>`);
+  p.push(`<text x="16" y="40" fill="#64748b" font-size="10">${D.clockHz/1e6} MHz · 1 column = 1 clock (256 ticks) · EX (blue), ARM (yellow), OUT (green)</text>`);
+
+  const xs = [];
+  let x = leftW + pad;
+  for (const col of cols) {
+    const w = col.kind === "gap" ? gapW : colW;
+    xs.push({ x, w, col });
+    if (col.kind === "gap") {
+      p.push(`<rect x="${x}" y="52" width="${w}" height="${H - 52 - pad}" fill="#101216"/>`);
+      p.push(`<text x="${x + w/2}" y="70" fill="#475569" font-size="8.5" text-anchor="middle">···</text>`);
+      p.push(`<text x="${x + w/2}" y="82" fill="#475569" font-size="8" text-anchor="middle">${col.count}c</text>`);
+    } else {
+      p.push(`<line x1="${x}" y1="52" x2="${x}" y2="${H - pad}" stroke="rgba(255,255,255,0.06)"/>`);
+      p.push(`<text x="${x + w/2}" y="68" fill="#e0e0e0" font-size="9.5" font-weight="700" text-anchor="middle">c${col.clk}</text>`);
+      p.push(`<text x="${x + w/2}" y="81" fill="#64748b" font-size="8" text-anchor="middle">${col.clk * 256}t</text>`);
+    }
+    x += w;
+  }
+  p.push(`<line x1="${pad}" y1="${topH}" x2="${W - pad}" y2="${topH}" stroke="#282a30"/>`);
+
+  rows.forEach((r, ri) => {
+    const y = topH + ri * rowH;
+    const ins = D.listing[r.pc] || { code: `pc=${r.pc}` };
+    p.push(`<line x1="${pad}" y1="${y + rowH}" x2="${W - pad}" y2="${y + rowH}" stroke="rgba(255,255,255,0.04)"/>`);
+    p.push(`<text x="${pad + 18}" y="${y + 16}" fill="#475569" font-size="9.5" text-anchor="end">${r.idx}</text>`);
+    p.push(`<text x="${pad + 28}" y="${y + 16}" fill="${ins.code.includes("@t") ? "#facc15" : "#e0e0e0"}" font-size="10">${esc(ins.code)}</text>`);
+    p.push(`<text x="${leftW}" y="${y + 16}" fill="#64748b" font-size="9" text-anchor="end">${esc(r.note)}</text>`);
+
+    const clkFire = (r.writeKind === "timed" && r.tTarget !== null) ? Math.floor(r.tTarget / 256) : null;
+    const sub = (r.writeKind === "timed" && r.tTarget !== null) ? (r.tTarget - clkFire * 256) : 0;
+    const clkArm = (clkFire !== null && r.clkExec !== null && clkFire - 1 > r.clkExec) ? (clkFire - 1) : null;
+
+    for (const { x: cx, w: cw, col } of xs) {
+      if (col.kind === "gap") {
+        const qa = r.writeKind === "timed" && r.clkExec !== null && clkFire !== null && r.clkExec < col.from && (clkArm ?? clkFire) > col.to;
+        const sa = r.clkStart < col.from && (r.clkExec === null || r.clkExec > col.to);
+        if (qa) p.push(`<line x1="${cx}" y1="${y + 12}" x2="${cx + cw}" y2="${y + 12}" stroke="#a78bfa" stroke-width="2" stroke-dasharray="3 3" stroke-opacity="0.7"/>`);
+        else if (sa) p.push(`<line x1="${cx}" y1="${y + 12}" x2="${cx + cw}" y2="${y + 12}" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 3" stroke-opacity="0.7"/>`);
+        continue;
+      }
+      const c = col.clk;
+      const bx = cx + 3, bw = cw - 6, by = y + 3, bh = rowH - 6;
+      if (r.clkExec === null && c >= r.clkStart) {
+        p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="#f59e0b" fill-opacity="0.16" stroke="#f59e0b" stroke-opacity="0.6"/>`);
+        p.push(`<text x="${cx + cw/2}" y="${y + 15}" fill="#f59e0b" font-size="8.5" font-weight="700" text-anchor="middle">STALL</text>`);
+      } else if (r.clkExec !== null && c >= r.clkStart && c < r.clkExec) {
+        p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="#f59e0b" fill-opacity="0.16" stroke="#f59e0b" stroke-opacity="0.6"/>`);
+        p.push(`<text x="${cx + cw/2}" y="${y + 15}" fill="#f59e0b" font-size="8.5" font-weight="700" text-anchor="middle">${esc(r.stall || "STALL")}</text>`);
+      } else if (c === r.clkExec) {
+        p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="#38bdf8" fill-opacity="0.22" stroke="#38bdf8"/>`);
+        p.push(`<text x="${cx + cw/2}" y="${y + 15}" fill="#38bdf8" font-size="9" font-weight="700" text-anchor="middle">EX</text>`);
+      } else if (r.writeKind === "timed" && clkFire !== null) {
+        if (c === clkFire) {
+          const bv = singleBitOf(r.pinMask, r.pinVal);
+          const colr = r.late ? "#ef4444" : "#22c55e";
+          p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="${colr}" fill-opacity="0.22" stroke="${colr}"/>`);
+          p.push(`<text x="${cx + cw/2}" y="${y + 15}" fill="${colr}" font-size="8.5" font-weight="700" text-anchor="middle">${r.late ? "LATE" : "OUT " + bv}${sub ? "+" + sub : ""}</text>`);
+        } else if (c === clkArm) {
+          p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="#facc15" fill-opacity="0.18" stroke="#facc15"/>`);
+          p.push(`<text x="${cx + cw/2}" y="${y + 15}" fill="#facc15" font-size="8.5" font-weight="700" text-anchor="middle">ARM</text>`);
+        } else if (c > r.clkExec && c < (clkArm ?? clkFire)) {
+          p.push(`<line x1="${cx}" y1="${y + 12}" x2="${cx + cw}" y2="${y + 12}" stroke="#a78bfa" stroke-width="2.5" stroke-opacity="0.55"/>`);
+        }
+      } else if (r.writeKind === "immediate" && r.clkExec !== null && c === r.clkExec + 1) {
+        const bv = singleBitOf(r.pinMask, r.pinVal);
+        p.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="#14b8a6" fill-opacity="0.18" stroke="#14b8a6"/>`);
+        p.push(`<text x="${cx + cw/2}" y="${y + 15}" fill="#14b8a6" font-size="8.5" font-weight="700" text-anchor="middle">${r.latch ? "DIR " : "OUT "}${bv}</text>`);
+      }
+    }
+  });
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="'SF Mono', Menlo, Consolas, monospace">\n` + p.join("\n") + `\n</svg>\n`;
+  downloadSvg(svg, D.name.replace(/[^a-zA-Z0-9._-]+/g, "_") + "_pipeline.svg");
+}
+
+function downloadSvg(svgText, filename) {
+  svgText = themeSvg(svgText);
+  const blob = new Blob([svgText], { type: "image/svg+xml" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ============================================================================
+// TIMELINE VIEW
+// ============================================================================
+
+const scrubber = document.getElementById("scrubber");
+scrubber.max = Math.max(D.totalClocks - 1, 0);
+
+const codeEl = document.getElementById("code");
+const codeRows = [];
+for (const s of D.listing) {
+  const row = document.createElement("div");
+  row.className = "code-row";
+  row.innerHTML = `<span class="pc">${s.pc}</span><span class="lbl">${esc(s.label)}</span><span class="ins">${esc(s.code)}${s.comment ? ' <span class="cmt">; ' + esc(s.comment) + '</span>' : ''}</span>`;
+  row.addEventListener("click", () => {
+    const after = D.clocks.find(r => r[0] > curClk && r[1] === s.pc);
+    const first = D.clocks.find(r => r[1] === s.pc);
+    const target = after || first;
+    if (target) setClock(target[0]);
+  });
+  codeEl.appendChild(row);
+  codeRows.push(row);
+}
+
+const STALL_TEXT = {
+  "": "running",
+  "PULL": "stalled: waiting for TX FIFO (pull block)",
+  "PUSH": "stalled: RX FIFO full (push block)",
+  "QUEUE": "stalled: timed-write queue full (4/4)",
+  "RETRY": "stalled: waiting for slot / sample instant",
+  "WAIT_EVENT": "stalled: waiting for input edge event",
+  "WAIT_COND": "stalled: waiting for condition",
+  "IRQ": "stalled: waiting for IRQ",
+};
+
+function updateSidebar() {
+  const st = stateAt(curClk);
+  const [_, pc, T, E, x, y, osr, isr, qLen, stall, late] = st;
+  const nowTicks = curClk * 256;
+  document.getElementById("clk-readout").textContent = `clk ${curClk} (${fmtNs(nowTicks)})`;
+  scrubber.value = curClk;
+
+  const regs = [
+    ["now", `${nowTicks} ticks`, "c-blue"],
+    ["T (cursor)", T !== null ? `${T} ticks (${(T/256).toFixed(2)} clk)` : "—", "c-yellow"],
+    ["X", `${x} (0x${x.toString(16)})`, ""],
+    ["Y", `${y}`, ""],
+    ["QUEUE", `${qLen} / 4`, "c-purple"],
+    ["OSR / ISR", `0x${osr.toString(16).padStart(2,"0")} / 0x${isr.toString(16).padStart(2,"0")}`, ""],
+  ];
+  if (E !== null) regs.push(["E (event)", `${E} ticks`, "c-amber"]);
+  if (late) regs.push(["LATE", "FLAG SET!", "c-red"]);
+
+  document.getElementById("regs").innerHTML = regs.map(
+    ([k, v, cls]) => `<div class="reg ${cls}"><span>${k}</span><b>${v}</b></div>`
+  ).join("");
+
+  const sb = document.getElementById("stall-banner");
+  sb.textContent = STALL_TEXT[stall] || ("stalled: " + stall);
+  sb.style.color = stall ? "var(--amber)" : "var(--green)";
+  codeRows.forEach((r, i) => r.classList.toggle("active", i === pc));
+}
+
+const viewport = document.getElementById("viewport");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+for (const prop of ["fillStyle", "strokeStyle"]) {
+  const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, prop);
+  Object.defineProperty(ctx, prop, { get() { return d.get.call(this); }, set(v) { d.set.call(this, tc(v)); } });
+}
+const LEFT = 104, RIGHT = 24, TOP = 54, PIN_H = 54, PIN_GAP = 26, Q_H = 54;
+let hitTargets = [];
+
+function layoutGeometry() {
+  const W = viewport.clientWidth, H = viewport.clientHeight;
+  const plotW = Math.max(W - LEFT - RIGHT, 100);
+  const yPins = TOP + 34;
+  const yQueue = yPins + D.pins.length * (PIN_H + PIN_GAP) + 12;
+  const yAxis = yQueue + Q_H + 16;
+  return { W, H, plotW, yPins, yQueue, yAxis };
+}
+function xOf(t, plotW) { return LEFT + (t - viewT0) / (viewT1 - viewT0) * plotW; }
+function tOf(x, plotW) { return viewT0 + (x - LEFT) / plotW * (viewT1 - viewT0); }
+
+function drawTimeline() {
+  if (activeTab !== "tl") return;
+  const dpr = window.devicePixelRatio || 1;
+  const g = layoutGeometry();
+  if (g.W < 10 || g.H < 10) return;
+  if (canvas.width !== Math.round(g.W * dpr) || canvas.height !== Math.round(g.H * dpr)) {
+    canvas.width = Math.round(g.W * dpr);
+    canvas.height = Math.round(g.H * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#121316";
+  ctx.fillRect(0, 0, g.W, g.H);
+
+  const st = stateAt(curClk);
+  const [_, pc, T, E, xVal, yVal, osr, isr, qLen, stall, late, qTargets] = st;
+  const nowTicks = curClk * 256;
+  hitTargets = [];
+
+  const stepClk = chooseStep((viewT1 - viewT0) / 256, Math.max(5, Math.floor(g.plotW / 110)));
+  const k0 = Math.ceil((viewT0 / 256) / stepClk);
+  for (let k = k0; k * stepClk <= viewT1 / 256 + 1e-6; k++) {
+    const c = k * stepClk, gx = xOf(c * 256, g.plotW);
+    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(gx, TOP - 8); ctx.lineTo(gx, g.yAxis - 4); ctx.stroke();
+    ctx.fillStyle = "#64748b"; ctx.textAlign = "center";
+    ctx.font = "10px 'SF Mono', Menlo, Consolas, monospace";
+    ctx.fillText((Number.isInteger(c) ? c : c.toFixed(1)) + " clk", gx, g.yAxis + 12);
+    ctx.fillStyle = "#334155"; ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace";
+    ctx.fillText(fmtNs(c * 256), gx, g.yAxis + 24);
+  }
+
+  ctx.textAlign = "right";
+  ctx.font = "bold 10px 'SF Mono', Menlo, Consolas, monospace";
+  ctx.fillStyle = "#facc15"; ctx.fillText("CURSOR T", LEFT - 12, TOP + 10);
+  ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace";
+  ctx.fillStyle = "#64748b"; ctx.fillText("scheduled @t", LEFT - 12, TOP + 22);
+
+  for (const a of timedActs) {
+    if (a.tTarget < viewT0 || a.tTarget > viewT1) continue;
+    const ax = xOf(a.tTarget, g.plotW), col = a.late ? "#ef4444" : "#facc15";
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.25; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(ax, TOP + 24); ctx.lineTo(ax, g.yAxis - 6); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 0.9; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(ax - 4, TOP + 13); ctx.lineTo(ax + 4, TOP + 13); ctx.lineTo(ax, TOP + 21); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  for (const qt of qTargets) {
+    if (qt < viewT0 || qt > viewT1) continue;
+    const qx = xOf(qt, g.plotW);
+    ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(qx, TOP + 24); ctx.lineTo(qx, g.yQueue + Q_H); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle = "#a78bfa"; ctx.fillRect(qx - 3, TOP + 22, 6, 6);
+  }
+
+  D.pins.forEach((pin, idx) => {
+    const py = g.yPins + idx * (PIN_H + PIN_GAP), hi = py + 8, lo = py + PIN_H - 6, mid = (hi + lo) / 2;
+    ctx.textAlign = "right"; ctx.font = "bold 11px 'SF Mono', Menlo, Consolas, monospace";
+    ctx.fillStyle = pin.color; ctx.fillText(pin.name, LEFT - 12, mid);
+    ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace"; ctx.fillStyle = "#64748b"; ctx.fillText("1 / 0", LEFT - 12, mid + 12);
+    ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(LEFT, hi); ctx.lineTo(g.W - RIGHT, hi); ctx.moveTo(LEFT, lo); ctx.lineTo(g.W - RIGHT, lo); ctx.stroke();
+
+    let lvl = pin.init, prevEdgeT = null;
+    for (const [et, ev] of pin.edges) if (et <= viewT0) { lvl = ev; prevEdgeT = et; }
+    const pts = [[xOf(viewT0, g.plotW), lvl ? hi : lo]];
+    const visEdges = [];
+    for (const [et, ev] of pin.edges) {
+      if (et <= viewT0) continue;
+      if (et > viewT1) break;
+      const ex = xOf(et, g.plotW);
+      pts.push([ex, lvl ? hi : lo], [ex, ev ? hi : lo]);
+      visEdges.push([et, lvl, ev, prevEdgeT]);
+      lvl = ev; prevEdgeT = et;
+    }
+    pts.push([xOf(viewT1, g.plotW), lvl ? hi : lo]);
+
+    ctx.fillStyle = pin.color; ctx.globalAlpha = 0.11;
+    ctx.beginPath(); ctx.moveTo(xOf(viewT0, g.plotW), lo);
+    for (const [px, py2] of pts) ctx.lineTo(px, py2);
+    ctx.lineTo(xOf(viewT1, g.plotW), lo); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = pin.color; ctx.lineWidth = 2;
+    ctx.beginPath(); pts.forEach(([px, py2], i) => i ? ctx.lineTo(px, py2) : ctx.moveTo(px, py2)); ctx.stroke();
+
+    let lastLblX = -1e9;
+    for (const [et, oldV, newV, pT] of visEdges) {
+      const ex = xOf(et, g.plotW), act = actionByTarget.get(et), isLate = act && act.late;
+      hitTargets.push({ x: ex, y: mid, r: 10, pin, et, oldV, newV, prevT: pT, act });
+      if (isLate) { ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(ex, mid, 4.5, 0, Math.PI * 2); ctx.fill(); }
+      if (ex - lastLblX >= 52) {
+        ctx.fillStyle = isLate ? "#ef4444" : "#64748b"; ctx.textAlign = "center";
+        ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace"; ctx.fillText(String(et), ex, lo + 14);
+        lastLblX = ex;
+      }
+    }
+  });
+
+  const qHi = g.yQueue + 6, qLo = g.yQueue + Q_H - 4, qMid = (qHi + qLo) / 2;
+  ctx.textAlign = "right"; ctx.font = "bold 10.5px 'SF Mono', Menlo, Consolas, monospace";
+  ctx.fillStyle = "#a78bfa"; ctx.fillText("QUEUE", LEFT - 12, qMid);
+  ctx.font = "9px 'SF Mono', Menlo, Consolas, monospace"; ctx.fillStyle = "#64748b"; ctx.fillText("0..4 entries", LEFT - 12, qMid + 12);
+  for (const lv of [0, 2, 4]) {
+    const gy = qLo - (lv / 4) * (qLo - qHi);
+    ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(LEFT, gy); ctx.lineTo(g.W - RIGHT, gy); ctx.stroke();
+  }
+  const qPts = []; let lastQ = 0;
+  for (const row of D.clocks) {
+    const ct = row[0] * 256, ql = row[8];
+    if (ct < viewT0) { lastQ = ql; continue; }
+    if (!qPts.length) qPts.push([xOf(viewT0, g.plotW), qLo - (lastQ / 4) * (qLo - qHi)]);
+    if (ct > viewT1) break;
+    if (ql !== lastQ) { const cx = xOf(ct, g.plotW); qPts.push([cx, qLo - (lastQ / 4) * (qLo - qHi)], [cx, qLo - (ql / 4) * (qLo - qHi)]); lastQ = ql; }
+  }
+  if (!qPts.length) qPts.push([xOf(viewT0, g.plotW), qLo - (lastQ / 4) * (qLo - qHi)]);
+  qPts.push([xOf(viewT1, g.plotW), qLo - (lastQ / 4) * (qLo - qHi)]);
+  ctx.fillStyle = "#a78bfa"; ctx.globalAlpha = 0.16;
+  ctx.beginPath(); ctx.moveTo(xOf(viewT0, g.plotW), qLo);
+  for (const [px, py2] of qPts) ctx.lineTo(px, py2);
+  ctx.lineTo(xOf(viewT1, g.plotW), qLo); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = "#a78bfa"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); qPts.forEach(([px, py2], i) => i ? ctx.lineTo(px, py2) : ctx.moveTo(px, py2)); ctx.stroke();
+
+  if (nowTicks >= viewT0 && nowTicks <= viewT1) {
+    const nx = xOf(nowTicks, g.plotW);
+    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(nx, 24); ctx.lineTo(nx, g.yAxis - 4); ctx.stroke();
+    ctx.fillStyle = "#38bdf8"; ctx.textAlign = "center"; ctx.font = "bold 10px 'SF Mono', Menlo, Consolas, monospace";
+    ctx.fillText("now", nx, 18);
+  }
+  if (T !== null && T >= viewT0 && T <= viewT1) {
+    const tx = xOf(T, g.plotW);
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath(); ctx.moveTo(tx - 6, 26); ctx.lineTo(tx + 6, 26); ctx.lineTo(tx, 36); ctx.closePath(); ctx.fill();
+    ctx.textAlign = "center"; ctx.font = "bold 10.5px 'SF Mono', Menlo, Consolas, monospace";
+    ctx.fillText("T", tx, 20);
+  }
+}
+
+function setClock(c) {
+  curClk = Math.max(0, Math.min(D.totalClocks - 1, Math.round(c)));
+  updateSidebar();
+  drawTimeline();
+}
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById("btn-play").textContent = playing ? "⏸ Pause" : "▶ Play";
+  if (playing) {
+    const step = () => {
+      if (!playing) return;
+      if (curClk >= D.totalClocks - 1) { togglePlay(); return; }
+      setClock(curClk + Math.max(1, Math.floor((viewT1 - viewT0) / 256 / 240)));
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+  } else if (rafId) cancelAnimationFrame(rafId);
+}
+
+function zoomAt(factor, centerT) {
+  const span = (viewT1 - viewT0) * factor;
+  const clamped = Math.max(256 * 8, Math.min((maxT - minT) * 2, span));
+  const frac = (centerT - viewT0) / (viewT1 - viewT0);
+  viewT0 = centerT - frac * clamped; viewT1 = viewT0 + clamped;
+  drawTimeline();
+}
+
+let dragging = false, dragX0 = 0, dragT0 = 0, dragT1 = 0, moved = false;
+viewport.addEventListener("mousedown", e => { dragging = true; moved = false; dragX0 = e.clientX; dragT0 = viewT0; dragT1 = viewT1; });
+window.addEventListener("mousemove", e => {
+  if (activeTab !== "tl") return;
+  const rect = viewport.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  if (dragging) {
+    const dx = e.clientX - dragX0;
+    if (Math.abs(dx) > 3) moved = true;
+    const g = layoutGeometry();
+    const dt = -dx / g.plotW * (dragT1 - dragT0);
+    viewT0 = dragT0 + dt; viewT1 = dragT1 + dt;
+    drawTimeline();
+    return;
+  }
+  if (mx < 0 || my < 0 || mx > rect.width || my > rect.height) { hideTip(); return; }
+  let best = null, bestD = 14;
+  for (const h of hitTargets) { const d = Math.hypot(h.x - mx, h.y - my); if (d < bestD) { best = h; bestD = d; } }
+  if (best) {
+    const { pin, et, oldV, newV, prevT, act } = best;
+    const lines = [
+      `<b style="color:${tc(pin.color)}">${esc(pin.name)}: ${oldV} → ${newV}</b>`,
+      `instant: <b>${et} ticks</b> (${(et/256).toFixed(3)} clk · ${fmtNs(et)})`,
+    ];
+    if (prevT !== null) lines.push(`Δ prev: <b>+${et - prevT} ticks</b> (${((et-prevT)/256).toFixed(3)} clk · ${fmtNs(et-prevT)})`);
+    if (act) {
+      const s = D.listing[act.pc];
+      const tag = act.kind === "timed" ? (act.late ? `<b style="color:#ef4444">LATE</b>` : `<b style="color:#22c55e">ON TIME</b>`) : `<b style="color:#38bdf8">IMMEDIATE</b>`;
+      lines.push(`source: <code>${esc(s ? s.code : "pc=" + act.pc)}</code> (line ${s ? s.line : "?"})`);
+      lines.push(`issued: clk ${act.clkIssued} · lead ${(act.lead/256).toFixed(2)} clk · ${tag}`);
+    }
+    showTip(e, lines.join("<br>"));
+  } else hideTip();
+});
+window.addEventListener("mouseup", e => {
+  if (dragging && !moved && activeTab === "tl") {
+    const rect = viewport.getBoundingClientRect(), mx = e.clientX - rect.left, g = layoutGeometry();
+    if (mx >= LEFT && mx <= g.W - RIGHT) setClock(tOf(mx, g.plotW) / 256);
+  }
+  dragging = false;
+});
+viewport.addEventListener("wheel", e => {
+  e.preventDefault();
+  const rect = viewport.getBoundingClientRect(), g = layoutGeometry();
+  zoomAt(e.deltaY > 0 ? 1.25 : 0.8, tOf(e.clientX - rect.left, g.plotW));
+}, { passive: false });
+
+function exportTimelineSvg() {
+  const W = 800, LEFT_S = 108, RIGHT_S = 24, plotW = W - LEFT_S - RIGHT_S;
+  const HDR = 46, CUR_H = 48, P_H = 52, P_GAP = 28, AXIS_H = 34;
+  const yPins = HDR + CUR_H;
+  const yAx = yPins + D.pins.length * P_H + Math.max(0, D.pins.length - 1) * P_GAP + 24;
+  const H = yAx + AXIS_H;
+  const sx = t => LEFT_S + (t - viewT0) / (viewT1 - viewT0) * plotW;
+  const f = v => (+v.toFixed(2)).toString();
+
+  const p = [];
+  p.push(`<rect x="0.5" y="0.5" width="${W-1}" height="${H-1}" rx="8" fill="#121316" stroke="#282a30"/>`);
+  p.push(`<text x="18" y="24" fill="#e0e0e0" font-size="12.5" font-weight="700">${esc(D.name)}</text>`);
+  p.push(`<text x="18" y="39" fill="#64748b" font-size="10">${D.clockHz/1e6} MHz · ${timedActs.length} timed writes · ${D.lateCount} late</text>`);
+  p.push(`<line x1="14" y1="${HDR+1}" x2="${W-14}" y2="${HDR+1}" stroke="#282a30"/>`);
+
+  const stepClk = chooseStep((viewT1 - viewT0) / 256, 7);
+  for (let k = Math.ceil((viewT0 / 256) / stepClk); k * stepClk <= viewT1 / 256 + 1e-6; k++) {
+    const c = k * stepClk, gx = sx(c * 256);
+    const anc = gx - LEFT_S < 18 ? "start" : ((W - RIGHT_S) - gx < 18 ? "end" : "middle");
+    p.push(`<line x1="${f(gx)}" y1="${yPins-10}" x2="${f(gx)}" y2="${yAx-4}" stroke="rgba(255,255,255,0.06)"/>`);
+    p.push(`<text x="${f(gx)}" y="${yAx+10}" fill="#64748b" font-size="9.5" text-anchor="${anc}">${c} clk</text>`);
+    p.push(`<text x="${f(gx)}" y="${yAx+22}" fill="#334155" font-size="8.5" text-anchor="${anc}">${esc(fmtNs(c*256))}</text>`);
+  }
+  p.push(`<text x="${LEFT_S-14}" y="${yAx+10}" fill="#64748b" font-size="9.5" font-weight="700" text-anchor="end">TIME</text>`);
+  p.push(`<text x="${LEFT_S-12}" y="${HDR+34}" fill="#facc15" font-size="10" font-weight="700" text-anchor="end">CURSOR T</text>`);
+  for (const a of timedActs) {
+    if (a.tTarget < viewT0 || a.tTarget > viewT1) continue;
+    const tx = sx(a.tTarget), col = a.late ? "#ef4444" : "#facc15";
+    p.push(`<line x1="${f(tx)}" y1="${HDR+46}" x2="${f(tx)}" y2="${yAx-6}" stroke="${col}" stroke-dasharray="3 3" stroke-opacity="0.42"/>`);
+    p.push(`<polygon points="${f(tx-5)},${HDR+35.5} ${f(tx+5)},${HDR+35.5} ${f(tx)},${HDR+44}" fill="${col}"/>`);
+  }
+  D.pins.forEach((pin, idx) => {
+    const py = yPins + idx * (P_H + P_GAP), hi = py + 8, lo = py + P_H - 6, mid = (hi + lo) / 2;
+    p.push(`<text x="${LEFT_S-12}" y="${f(mid)}" fill="${pin.color}" font-size="10.5" font-weight="700" text-anchor="end">${esc(pin.name)}</text>`);
+    p.push(`<line x1="${LEFT_S}" y1="${f(lo)}" x2="${W-RIGHT_S}" y2="${f(lo)}" stroke="rgba(255,255,255,0.06)"/>`);
+    let lvl = pin.init;
+    for (const [et, ev] of pin.edges) if (et <= viewT0) lvl = ev;
+    const pts = [[sx(viewT0), lvl ? hi : lo]];
+    let lastLx = -1e9;
+    for (const [et, ev] of pin.edges) {
+      if (et <= viewT0) continue;
+      if (et > viewT1) break;
+      const ex = sx(et);
+      pts.push([ex, lvl ? hi : lo], [ex, ev ? hi : lo]);
+      lvl = ev;
+      if (ex - lastLx >= 48) {
+        p.push(`<text x="${f(ex)}" y="${f(lo+14)}" fill="#64748b" font-size="8.5" text-anchor="middle">${et}</text>`);
+        lastLx = ex;
+      }
+    }
+    pts.push([sx(viewT1), lvl ? hi : lo]);
+    const poly = [[sx(viewT0), lo], ...pts, [sx(viewT1), lo]].map(([a,b]) => `${f(a)},${f(b)}`).join(" ");
+    const d = pts.map(([a,b],i) => `${i?"L":"M"}${f(a)},${f(b)}`).join(" ");
+    p.push(`<polygon points="${poly}" fill="${pin.color}" fill-opacity="0.11"/>`);
+    p.push(`<path d="${d}" fill="none" stroke="${pin.color}" stroke-width="2"/>`);
+  });
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="'SF Mono', Menlo, Consolas, monospace">\n` + p.join("\n") + `\n</svg>\n`;
+  downloadSvg(svg, D.name.replace(/[^a-zA-Z0-9._-]+/g, "_") + "_timeline.svg");
+}
+
+// Tabs & bindings
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById("tab-pipe").classList.toggle("active", tab === "pipe");
+  document.getElementById("tab-tl").classList.toggle("active", tab === "tl");
+  document.getElementById("view-pipe").classList.toggle("active", tab === "pipe");
+  document.getElementById("view-tl").classList.toggle("active", tab === "tl");
+  document.getElementById("pipe-actions").style.display = tab === "pipe" ? "flex" : "none";
+  document.getElementById("tl-actions").style.display = tab === "tl" ? "flex" : "none";
+  document.getElementById("hint-bar").innerHTML = tab === "pipe"
+    ? "<span>Hover any pipeline stage or data cell for exact ticks, ns, and sub-clock offset · Click a clock header to jump to that clock in Timeline</span>"
+    : "<span>←/→ step 1 clk (Shift: ±10)</span><span>Space: play/pause</span><span>Wheel: zoom · Drag: pan · Click: set clock</span><span>p/n: prev/next edge</span>";
+  hideTip();
+  if (tab === "tl") { updateSidebar(); drawTimeline(); }
+}
+
+document.getElementById("tab-pipe").onclick = () => switchTab("pipe");
+document.getElementById("tab-tl").onclick = () => switchTab("tl");
+document.getElementById("btn-export").onclick = () => activeTab === "pipe" ? exportPipelineSvg() : exportTimelineSvg();
+
+document.getElementById("btn-start").onclick = () => setClock(0);
+document.getElementById("btn-end").onclick = () => setClock(D.totalClocks - 1);
+document.getElementById("btn-back").onclick = () => setClock(curClk - 1);
+document.getElementById("btn-fwd").onclick = () => setClock(curClk + 1);
+document.getElementById("btn-play").onclick = togglePlay;
+document.getElementById("btn-zoom-in").onclick = () => zoomAt(0.65, (viewT0 + viewT1) / 2);
+document.getElementById("btn-zoom-out").onclick = () => zoomAt(1.5, (viewT0 + viewT1) / 2);
+document.getElementById("btn-fit").onclick = () => { viewT0 = minT; viewT1 = maxT; drawTimeline(); };
+document.getElementById("btn-next-edge").onclick = () => { const n = D.actions.find(a => a.clkIssued > curClk); if (n) setClock(n.clkIssued); };
+document.getElementById("btn-prev-edge").onclick = () => { const p = [...D.actions].reverse().find(a => a.clkIssued < curClk); if (p) setClock(p.clkIssued); };
+scrubber.oninput = () => setClock(Number(scrubber.value));
+
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (activeTab !== "tl") return;
+  if (e.key === "ArrowRight") setClock(curClk + (e.shiftKey ? 10 : 1));
+  else if (e.key === "ArrowLeft") setClock(curClk - (e.shiftKey ? 10 : 1));
+  else if (e.key === " ") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "+" || e.key === "=") zoomAt(0.7, (viewT0 + viewT1) / 2);
+  else if (e.key === "-") zoomAt(1.4, (viewT0 + viewT1) / 2);
+  else if (e.key === "0") { viewT0 = minT; viewT1 = maxT; drawTimeline(); }
+  else if (e.key === "n") document.getElementById("btn-next-edge").click();
+  else if (e.key === "p") document.getElementById("btn-prev-edge").click();
+});
+window.addEventListener("resize", drawTimeline);
+
+document.getElementById("btn-theme").onclick = () => {
+  lightTheme = !lightTheme;
+  localStorage.setItem("ts-theme", lightTheme ? "light" : "dark");
+  applyTheme();
+  renderPipeline();
+  drawTimeline();
+};
+
+renderPipeline();
+setClock(0);
+</script>
+</body>
+</html>

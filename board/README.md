@@ -36,6 +36,12 @@ host.push(0, b"hello")
   no board needed: `python3 board/explain.py board/captures/nec_remote.sr`.
 - `captures/`: logic analyzer recordings of the Tang Nano build, what the learner finds in each
   (`test/learn/test_captures.py`).
+- The demos' tools (`cable.py`, `latency.py`, `margin.py`, `ethernet_link.py`, `usb_device.py`,
+  `bridge.py`, `density.py`, `correction.py`, and `show.py` to run them in front of a camera):
+  [DEMO.md](DEMO.md). `pin_skew.py` and `reference_edges.py` measure the bench itself: each pio
+  pin's edge against pio 0's, and the timed input's error against the Pico's PIO edges.
+- On the Tiny Tapeout demo board: [POWER_ON.md](POWER_ON.md) (the first power-on, from its
+  RP2350: `rp2350/`) and [PMOD.md](PMOD.md) (the demos' parts on its Pmod).
 
 ## Wiring: Pico to Tang Nano 20K
 

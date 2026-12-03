@@ -53,9 +53,9 @@ The instruction set has 16 pin positions; pin k is `uio[k]`, pin 8 + k is `uo_ou
 
 ### Clock
 
-`clk` is 50 MHz (info.yaml), signed off at 20 ns, setup and hold, in every corner, from the slow one (1.08 V, 125 C: 1.06 ns of setup slack) to the fast one. At typical conditions (1.2 V, 25 C) the paths allow about 60 MHz. A tick is 1/256 of the clock period at any clock the delay lines span: the placers' 512 taps span a clock down to about 50 MHz on fast silicon (34 MHz typical), the inputs' 226 taps half a clock down to 38 MHz (25 MHz typical). The example programs give their times for 50 MHz, and the reference line measures the delay lines against the clock actually applied.
+`clk` is 50 MHz (info.yaml), signed off at 20 ns, setup and hold, in every corner, from the slow one (1.08 V, 125 C: 1.26 ns of setup slack) to the fast one. At typical conditions (1.2 V, 25 C) the paths allow about 60 MHz. A tick is 1/256 of the clock period at any clock the delay lines span: the placers' 512 taps span a clock down to about 50 MHz on fast silicon (34 MHz typical), the inputs' 226 taps half a clock down to 38 MHz (25 MHz typical). The example programs give their times for 50 MHz, and the reference line measures the delay lines against the clock actually applied.
 
-Traced through the routed layout's delays, every placed instant lands within 0.12 ns (fast corner), 0.19 ns (typical) or 0.20 ns (slow) of where it should, after a fixed latency per pin and polarity (`test/timing/placer_ps.py`); the placers' gain (`TICK_CFG[15:6]`) can be trimmed per chip. Measured edges read within a few percent of their travel in the line (up to about 0.5 ns), plus about a tap.
+Traced through the routed layout's delays, every placed instant lands within 0.13 ns (fast corner), 0.19 ns (typical) or 0.20 ns (slow) of where it should, after a fixed latency per pin and polarity (`test/timing/placer_ps.py`); the placers' gain (`TICK_CFG[15:6]`) can be trimmed per chip. Measured edges, simulated on the same layout, read with an error of 0.07 to 0.09 ns rms over the corners, most of it set by where they fall in the clock; in raw mode (`TICK_CFG[0]`) the chip hands over each edge's tap code, and a table the host builds from the codes takes that to 0.03 to 0.05 ns rms (`MANUAL.md`, Input edges).
 
 ## How to test
 
