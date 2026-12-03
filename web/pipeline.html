@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticksplitter pipeline</title>
+<style>
+  body { margin: 0; background: #121316; color: #e0e0e0; display: grid; place-items: center;
+         min-height: 100vh; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  p { max-width: 60ch; text-align: center; color: #94a3b8; }
+  .err { color: #f97066; white-space: pre-wrap; text-align: left; font-family: ui-monospace, monospace; }
+  a { color: #38bdf8; }
+</style>
+</head>
+<body>
+<!-- The program index.html last ran (its saved state), or ?example=<name>, through
+     scripts/timeline.py in Pyodide; the page it renders replaces this one. -->
+<p id="status">Loading Python (Pyodide)…</p>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+<script>
+const FILES = ["sim/model/asm.py", "sim/model/chip.py", "sim/model/emu.py", "sim/model/host.py",
+               "test/shared/bench.py", "scripts/timeline.py", "web/sim_web.py"];
+const ROOT = "/home/pyodide/ts/";
+const status = document.getElementById("status");
+
+async function main() {
+  const py = await loadPyodide();
+  const base = new URL("./", location.href);
+  for (const f of FILES) {
+    const text = await (await fetch(new URL(f, base))).text();
+    py.FS.mkdirTree(ROOT + f.slice(0, f.lastIndexOf("/")));
+    py.FS.writeFile(ROOT + f, text);
+  }
+  py.runPython(`import sys; sys.path.insert(0, "${ROOT}web"); import sim_web, json`);
+  const want = new URLSearchParams(location.search).get("example");
+  let run = want ? null : JSON.parse(localStorage.getItem("ticksplitter.program") || "null");
+  if (!run) {
+    const examples = JSON.parse(py.runPython("json.dumps(sim_web.EXAMPLES)"));
+    run = examples[want] || examples.uart_tx;
+    run.src = await (await fetch(new URL(run.program, base))).text();
+    run.name = run.program.split("/").pop();
+  }
+  status.textContent = `Running ${run.name} for ${run.clocks} clocks…`;
+  await new Promise((r) => setTimeout(r, 20));
+  py.globals.set("RUN", py.toPy(run));
+  const html = py.runPython(`sim_web.pipeline(RUN["src"], list(RUN["words"]), RUN["clocks"],
+                                               [tuple(e) for e in RUN.get("edges") or []],
+                                               name=RUN.get("name") or "program.asm")`);
+  document.open(); document.write(html); document.close();
+}
+
+main().catch((e) => {
+  status.className = "err";
+  status.textContent = "Could not run the program:\n" + String(e.message || e).split("\n").filter(Boolean).slice(-3).join("\n")
+    + "\n\nFix it in the editor (index.html) and press Pipeline again.";
+});
+</script>
+</body>
+</html>

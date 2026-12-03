@@ -159,6 +159,18 @@ print(program.config())                      # the registers the host writes
 
 `disassemble(word)` in `asm.py` turns a word back into text, handy when reading a dump.
 
+To see a program run, clock by clock, write it in your editor and make its page:
+
+```
+python3 scripts/timeline.py blink.asm --tx 0x55 --edges "2048 3 0; 113160 3 1" --html blink.html
+```
+
+`--tx` gives the host's words to the TX FIFO, `--edges` the edges played on input pins (`instant
+pin level`, in ticks; `--edges @file` reads them one per line). The page shows each instruction
+with its stalls, `T`, the timed-write queue, the pins at their ticks and the words the program
+pushes to the host, and exports the timeline as SVG. The same page, with an editor in front, is
+at <https://theotacconi.github.io/ticksplitter/>.
+
 ## 4. Three programs, step by step
 
 ### Placing edges: a UART transmitter

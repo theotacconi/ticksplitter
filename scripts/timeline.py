@@ -15,6 +15,13 @@ Examples:
 
     python3 scripts/timeline.py programs/ws2812/ws2812.asm --tx 0xAA,0x55 \\
         --html /tmp/ws2812.html
+
+    # a receiver: edges played on its input pin, 'instant pin level' in ticks (or --edges @file)
+    python3 scripts/timeline.py programs/skew/skew.asm \\
+        --edges "5157 5 1; 5257 4 1; 15560 5 0; 15666 4 0" --html /tmp/skew.html
+
+The same page, with an editor in front, runs in the browser: web/, on
+https://theotacconi.github.io/ticksplitter/.
 """
 from __future__ import annotations
 
@@ -32,7 +39,7 @@ sys.path[:0] = [str(ROOT / "sim/model"), str(ROOT / "test/shared")]
 
 import asm  # noqa: E402
 from asm import OP_IN, R_PINS, assemble, disassemble  # noqa: E402
-from bench import Bench  # noqa: E402
+from bench import Bench, EdgeScript  # noqa: E402
 from emu import sdiff  # noqa: E402
 
 # Palette matching docs/figures.py and docs/figures_readme.py
@@ -176,6 +183,7 @@ class TraceData:
     source_path: str
     clock_hz: float
     tx_words: list[int]
+    rx_words: list[int]
     listing: list[SourceLine]
     pins: list[int]
     pin_names: dict[int, str]
@@ -200,6 +208,25 @@ def parse_words(spec: str | None) -> list[int]:
         return []
     parts = re.split(r"[\s,]+", spec.strip())
     return [int(p, 0) & 0xFFFF for p in parts if p]
+
+
+def parse_edges(spec: str | None) -> list[tuple[int, int, int]]:
+    """Input edges: 'instant pin level' (instant in ticks), one per line or ';'-separated;
+    '@file' reads them from a file. A pin starts at the opposite of its first edge's level."""
+    if not spec:
+        return []
+    if spec.startswith("@"):
+        spec = Path(spec[1:]).read_text()
+    out = []
+    for item in re.split(r"[;\n]", spec):
+        item = item.split("#")[0].strip()
+        if not item:
+            continue
+        f = [int(v, 0) for v in re.split(r"[\s,]+", item)]
+        if len(f) != 3 or not 0 <= f[1] < 16 or f[2] not in (0, 1):
+            raise ValueError(f"an edge is 'instant pin level', level 0 or 1: {item!r}")
+        out.append((f[0], f[1], f[2]))
+    return sorted(out)
 
 
 def parse_overrides(items: list[str] | None) -> dict[str, int]:
@@ -256,7 +283,7 @@ def detect_pins(program: asm.Program, bench: Bench, explicit: list[int] | None) 
 
 
 def capture_trace(
-    src_path: Path,
+    src_path: Path | str,
     tx_words: list[int],
     cycles: int | None = None,
     pullups: int = 0,
@@ -264,14 +291,27 @@ def capture_trace(
     explicit_pins: list[int] | None = None,
     pin_names: dict[int, str] | None = None,
     tx_delay: int = 0,
+    edges: list[tuple[int, int, int]] | None = None,
+    source: str | None = None,
 ) -> TraceData:
-    src = src_path.read_text()
+    """Run a program on the model and record it. `source` is the program's text (else read from
+    `src_path`, which then only names it); `edges` are played on input pins (parse_edges)."""
+    src_path = Path(src_path)
+    src = source if source is not None else src_path.read_text()
     clock_hz = parse_clock_hz(src)
     program = assemble(src)
     listing = parse_asm_listing(src, program)
 
     bench = Bench(n_sm=1, pullups=pullups)
     bench.load(0, program, **(overrides or {}))
+    edges = sorted(edges or [])
+    if edges:
+        steps: dict[int, dict[int, int]] = {}
+        for t, pin, lv in edges:
+            steps.setdefault(t, {})[pin] = lv
+        first = {pin: 1 - lv for _, pin, lv in reversed(edges)}
+        bench.add(EdgeScript([(0, first)] + sorted(steps.items())))
+    last_edge_clk = edges[-1][0] // 256 + 8 if edges else 0
     bench.start()
 
     sm = bench.chip.sms[0]
@@ -489,11 +529,11 @@ def capture_trace(
             pending_start_clk = None
             pending_stall_reason = ""
 
-        if actions or samples or sm.tw_queue:
+        if actions or samples or sm.tw_queue or bench.received[0]:
             had_activity = True
 
         # Smart auto-stop: once TX FIFO & timed-write queue are drained and `now` has passed T
-        if auto_stop and had_activity and not pending_tx and not bench.to_send[0]:
+        if auto_stop and had_activity and not pending_tx and not bench.to_send[0] and clk >= last_edge_clk:
             tx_empty = (not sm.tx_fifo and not sm.tx_back and sm.tx_in is None)
             now_b = sm.now - now_off
             t_b = (sm.T - tick_off) if t_ever_written else 0
@@ -539,6 +579,7 @@ def capture_trace(
         source_path=str(src_path.name),
         clock_hz=clock_hz,
         tx_words=list(tx_words),
+        rx_words=list(bench.received[0]),
         listing=listing,
         pins=pins,
         pin_names=names,
@@ -1257,6 +1298,7 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
   <h1 id="hdr-title"></h1>
   <span class="badge" id="hdr-clk"></span>
   <span class="badge" id="hdr-tx"></span>
+  <span class="badge" id="hdr-rx"></span>
   <span class="badge" id="hdr-late"></span>
   <div class="tabs">
     <button id="tab-pipe" class="active">Pipeline</button>
@@ -1423,6 +1465,11 @@ document.getElementById("hdr-clk").textContent = (D.clockHz / 1e6) + " MHz · 25
 document.getElementById("hdr-tx").textContent = D.txWords.length
   ? "TX: " + D.txWords.map(w => w <= 0xFF ? `0b${w.toString(2).padStart(8,"0")} (0x${w.toString(16).toUpperCase().padStart(2,"0")})` : `0x${w.toString(16).toUpperCase()}`).join(", ")
   : `${D.totalClocks} clocks`;
+const rxBadge = document.getElementById("hdr-rx");
+rxBadge.textContent = D.rxWords.length
+  ? "RX: " + D.rxWords.slice(0, 8).map(w => `0x${w.toString(16).toUpperCase().padStart(2,"0")}`).join(", ") + (D.rxWords.length > 8 ? ` … (${D.rxWords.length})` : "")
+  : "";
+rxBadge.style.display = D.rxWords.length ? "" : "none";
 const lateBadge = document.getElementById("hdr-late");
 lateBadge.textContent = D.lateCount ? `${D.lateCount} LATE` : "0 late";
 lateBadge.className = "badge " + (D.lateCount ? "bad" : "ok");
@@ -2245,6 +2292,7 @@ def render_html(trace: TraceData, title: str | None = None) -> str:
         "name": title or trace.source_path,
         "clockHz": trace.clock_hz,
         "txWords": trace.tx_words,
+        "rxWords": trace.rx_words,
         "totalClocks": trace.total_clocks,
         "finalT": trace.final_T,
         "lateCount": trace.late_count,
@@ -2325,6 +2373,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("program", type=Path, help="Path to the .asm program")
     ap.add_argument("--tx", default="", help="Words to push into TX FIFO (comma/space separated, e.g. 0x55 or 0x55,0xA3)")
+    ap.add_argument("--edges", default="", help="Edges played on input pins: 'instant pin level' (ticks), ';'-separated, or @file with one per line")
     ap.add_argument("--tx-delay", type=int, default=0, help="Clocks to wait before pushing --tx words")
     ap.add_argument("--cycles", type=int, default=None, help="Clocks to simulate (default: auto-stop after activity)")
     ap.add_argument("--pins", default="", help="Comma-separated pin numbers to display (default: auto-detect)")
@@ -2353,6 +2402,7 @@ def main(argv: list[str] | None = None) -> int:
         explicit_pins=explicit_pins,
         pin_names=parse_pin_names(args.pin_names),
         tx_delay=args.tx_delay,
+        edges=parse_edges(args.edges),
     )
 
     if args.svg:
@@ -2375,7 +2425,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"Trace: {trace.source_path} · {trace.total_clocks} clocks · "
         f"{len(trace.actions)} writes ({sum(1 for a in trace.actions if a.kind == 'timed')} timed) · "
-        f"{trace.late_count} late"
+        f"{trace.late_count} late · {len(trace.rx_words)} words received"
     )
     return 0
 

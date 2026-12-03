@@ -50,6 +50,11 @@
   .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
   @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
   .scroll { max-height: 320px; overflow: auto; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pair button.alt { background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
+  .file { display: inline-block; width: auto; margin: 6px 0 0; font-size: 0.8rem; color: var(--muted);
+          cursor: pointer; text-decoration: underline; }
+  .file input { display: none; }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
   a { color: var(--wave); }
 </style>
@@ -59,17 +64,20 @@
   <h1>Ticksplitter, in the browser</h1>
   <p class="lede">The chip's Python model (<code>sim/model/</code>, the specification the RTL is
   checked against every clock) running here in Pyodide, with one state machine as on the Tiny
-  Tapeout chip. Pick an example or write a program; every pin change is shown at its instant in
-  ticks, 1/256 of a clock (78 ps at 50 MHz). The chip's layout is in the
-  <a href="gds/">3D viewer</a>; the source on
+  Tapeout chip. Write a program, open a file, or pick one; <b>Run</b> shows every pin change at its
+  instant in ticks, 1/256 of a clock (78 ps at 50 MHz), and <b>Pipeline</b> opens the same run
+  clock by clock: each instruction, its stalls, <code>T</code>, the timed-write queue and the pins.
+  From your own editor, <code>python3 scripts/timeline.py prog.asm --html prog.html</code> makes
+  that page. The chip's layout is in the <a href="gds/">3D viewer</a>; the source on
   <a href="https://github.com/theotacconi/ticksplitter">GitHub</a>.</p>
 
   <div class="grid">
     <section>
-      <label for="ex">Example</label>
+      <label for="ex">Example or program</label>
       <select id="ex"></select>
       <label for="src">Program (<a href="https://github.com/theotacconi/ticksplitter/blob/main/MANUAL.md">manual</a>)</label>
       <textarea id="src" spellcheck="false"></textarea>
+      <label class="file">Open a file…<input id="file" type="file" accept=".asm,.s,.txt"></label>
       <div class="row">
         <div>
           <label for="words">Host words to the TX FIFO (hex)</label>
@@ -82,7 +90,10 @@
       </div>
       <label for="edges">Edges played on input pins: instant in ticks, pin, level; one per line</label>
       <textarea id="edges" style="height: 70px"></textarea>
-      <button id="run" disabled>Loading the model…</button>
+      <div class="pair">
+        <button id="run" disabled>Loading the model…</button>
+        <button id="pipe" class="alt" disabled>Pipeline ↗</button>
+      </div>
       <div class="status" id="status"></div>
     </section>
 
@@ -115,10 +126,11 @@
 <script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
 <script>
 const FILES = ["sim/model/asm.py", "sim/model/chip.py", "sim/model/emu.py", "sim/model/host.py",
-               "test/shared/bench.py", "web/sim_web.py"];
+               "test/shared/bench.py", "scripts/timeline.py", "web/sim_web.py"];
+const SAVED = "ticksplitter.program";    // the editor's state, kept between visits and read by pipeline.html
 const ROOT = "/home/pyodide/ts/";
 const $ = (id) => document.getElementById(id);
-let py, examples, result = null, view = [0, 1];
+let py, examples, programs = [], name = "program.asm", result = null, view = [0, 1];
 
 function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
@@ -134,21 +146,57 @@ async function boot() {
   py.runPython(`import sys; sys.path.insert(0, "${ROOT}web"); import sim_web, json`);
   examples = py.runPython("json.dumps({k: {**v} for k, v in sim_web.EXAMPLES.items()})");
   examples = JSON.parse(examples);
-  for (const name of Object.keys(examples)) {
-    const o = document.createElement("option"); o.value = o.textContent = name; $("ex").appendChild(o);
-  }
+  programs = await (await fetch(new URL("programs.json", base))).json();
+  const group = (label, items) => {
+    const g = document.createElement("optgroup"); g.label = label;
+    for (const v of items) { const o = document.createElement("option"); o.value = v; o.textContent = v; g.appendChild(o); }
+    $("ex").appendChild(g);
+  };
+  group("Examples, with their inputs", Object.keys(examples));
+  group("Every program (add its inputs)", programs);
   $("ex").onchange = () => load($("ex").value);
-  await load(Object.keys(examples)[0]);
+  $("file").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    $("src").value = await f.text(); name = f.name; $("ex").value = "";
+    $("note").textContent = `${f.name}: set the host's words and the edges it needs, then Run.`;
+    e.target.value = "";
+  };
+  const saved = JSON.parse(localStorage.getItem(SAVED) || "null");
+  const want = new URLSearchParams(location.search).get("example");
+  if (saved && !want) restore(saved); else await load(want in examples ? want : Object.keys(examples)[0]);
   $("run").disabled = false; $("run").textContent = "Run";
   $("run").onclick = run;
+  $("pipe").disabled = false;
+  $("pipe").onclick = () => { if (save()) window.open("pipeline.html", "_blank"); };
   $("status").textContent = "";
   await run();
 }
 
-async function load(name) {
-  const ex = examples[name];
+function state() {
+  return { name, src: $("src").value, words: parseWords($("words").value),
+           clocks: Math.min(200000, Math.max(1, parseInt($("clocks").value) || 1000)),
+           edges: parseEdges($("edges").value) };
+}
+
+function save() {
+  try { localStorage.setItem(SAVED, JSON.stringify(state())); return true; }
+  catch (e) { $("status").className = "status err"; $("status").textContent = String(e.message || e); return false; }
+}
+
+function restore(s) {
+  name = s.name || "program.asm"; $("src").value = s.src;
+  $("words").value = s.words.map((w) => "0x" + w.toString(16)).join(" ");
+  $("clocks").value = s.clocks;
+  $("edges").value = s.edges.map((e) => e.join(", ")).join("\n");
+  $("ex").value = "";
+  $("note").textContent = `${name}, as you left it. Pick an example to start again.`;
+}
+
+async function load(choice) {
+  const ex = examples[choice] || { program: choice, words: [], clocks: 2000, edges: [],
+    note: `${choice}: its header says what it expects; set the host's words and the edges, then Run.` };
   const src = await (await fetch(new URL(ex.program, new URL("./", location.href)))).text();
-  $("src").value = src;
+  $("src").value = src; name = ex.program.split("/").pop();
   $("words").value = ex.words.map((w) => "0x" + w.toString(16)).join(" ");
   $("clocks").value = ex.clocks;
   $("edges").value = (ex.edges || []).map((e) => e.join(", ")).join("\n");
@@ -175,9 +223,8 @@ async function run() {
   $("run").disabled = true; $("status").className = "status"; $("status").textContent = "Running…";
   await new Promise((r) => setTimeout(r, 20));
   try {
-    const args = { src: $("src").value, words: parseWords($("words").value),
-                   clocks: Math.min(200000, Math.max(1, parseInt($("clocks").value) || 1000)),
-                   edges: parseEdges($("edges").value) };
+    const args = state();
+    save();
     py.globals.set("ARGS", py.toPy(args));
     const t0 = performance.now();
     const out = py.runPython(`json.dumps(sim_web.run(ARGS["src"], list(ARGS["words"]), ARGS["clocks"], [tuple(e) for e in ARGS["edges"]]))`);

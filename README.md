@@ -100,7 +100,13 @@ To see every instruction executing clock by clock (1 clock = 256 ticks) alongsid
 python3 scripts/timeline.py programs/uart/uart_tx.asm --tx 0b11010111 --html docs/uart_tx_pipeline.html --svg uart_tx.svg
 ```
 
+A receiver needs its input: `--edges "instant pin level; ..."` plays edges on its pins, instants in ticks (`--edges @file` reads them one per line), and the page shows the words it hands to the host.
+
 ## Try it
+
+### In the browser
+
+[theotacconi.github.io/ticksplitter](https://theotacconi.github.io/ticksplitter/) runs the same model in your browser, nothing to install: write a program or open a file, give it the host's words and the edges on its input pins, and see every pin change at its tick. **Pipeline** opens the same run clock by clock, the page `timeline.py` makes.
 
 ### In Python, no hardware
 

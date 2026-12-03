@@ -1,7 +1,8 @@
-# GitHub Pages: the browser simulator (web/, the model in Pyodide) at the site's root, the UART
-# transmitter's pipeline (docs/uart_tx_pipeline.html, scripts/timeline.py), and the
-# 3D GDS viewer of the last gds run with gds and precheck green, under gds/ (what tt-gds-action's viewer job deploys,
-# which would replace the whole site).
+# GitHub Pages: the browser simulator at the site's root (web/: index.html writes and runs a
+# program, pipeline.html shows the run clock by clock with scripts/timeline.py; the model in
+# Pyodide), the UART transmitter's pipeline page (docs/uart_tx_pipeline.html), and under gds/ the
+# layout of the last gds run with gds and precheck green, opened in a 3D viewer (deployed here, not
+# by tt-gds-action's viewer job, which would replace the whole site).
 name: pages
 
 on:
@@ -9,6 +10,7 @@ on:
     branches: [main]
     paths:
       - 'web/**'
+      - 'scripts/timeline.py'
       - 'docs/uart_tx_pipeline.html'
       - 'sim/model/**'
       - 'test/shared/bench.py'
@@ -54,15 +56,16 @@ jobs:
           done
           [ -n "$run" ] || { echo "no gds run with gds and precheck green"; exit 0; }
           gh run download "$run" -n tt_submission -D sub
-          gh run download "$run" -n gds_render -D _site/gds
+          mkdir -p _site/gds
           cp sub/tt_submission/*.gds _site/gds/tinytapeout.gds
           cp sub/tt_submission/*.oas _site/gds/tinytapeout.oas
-          pdk=$(jq -r .PDK sub/tt_submission/pdk.json)
-          cat > _site/gds/index.html <<HTML
+          # Tiny Tapeout Explorer (github.com/znah/tiny_explorer) runs smoother than TT's 3D viewer.
+          # Given ihp-sg13g2, the IHP name its examples use, this CMOS5L layout looked right (2026-12-03).
+          cat > _site/gds/index.html <<'HTML'
           <!doctype html>
           <meta charset="utf-8">
-          <title>Ticksplitter: 3D GDS viewer</title>
-          <script>location.href = "https://gds-viewer.tinytapeout.com/?pdk=$pdk&model=" + encodeURIComponent(location.href.replace(/[^/]*$/, "") + "tinytapeout.oas");</script>
+          <title>Ticksplitter: the chip's layout in 3D</title>
+          <script>location.href = "https://znah.net/tiny_explorer/viewer.html?pdk=ihp-sg13g2&file=" + encodeURIComponent(location.href.replace(/[^/]*$/, "") + "tinytapeout.oas");</script>
           HTML
           echo "gds run $run" > _site/gds/RUN.txt
 

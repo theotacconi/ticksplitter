@@ -1,6 +1,7 @@
-"""sim_web.py - the browser simulator's Python side (web/index.html runs it in Pyodide): a program
-on the chip model (sim/model/chip.py, one SM as on the Tiny Tapeout chip), the host's words, edges
-played on input pins, and back the pins' changes at their exact tick instants.
+"""sim_web.py - the browser simulator's Python side (web/index.html and web/pipeline.html run it
+in Pyodide): a program on the chip model (sim/model/chip.py, one SM as on the Tiny Tapeout chip),
+the host's words, edges played on input pins, and back the pins' changes at their exact tick
+instants (run), or the whole pipeline clock by clock (pipeline: scripts/timeline.py's page).
 
     python3 web/sim_web.py uart_tx          # an example, from the command line
 """
@@ -11,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "test" / "shared"), str(ROOT / "sim" / "model")]
+sys.path[:0] = [str(ROOT / "test" / "shared"), str(ROOT / "sim" / "model"), str(ROOT / "scripts")]
 from bench import Bench, EdgeScript     # noqa: E402
 
 # name: program, the host's TX words, edges played (instant in ticks, pin, level), clocks, pull-ups,
@@ -53,6 +54,15 @@ def run(source: str, words: list[int], clocks: int, edges: list | None = None, p
     pins = {p: bench.ticks(p) for p in range(16) if len(bench.ticks(p)) > 1 or bench.wave(p).count("1")}
     return {"clocks": clocks, "pins": {str(p): v for p, v in pins.items()},
             "received": [f"0x{w:04x}" for w in bench.received[0]], "errors": bench.errors()}
+
+
+def pipeline(source: str, words: list[int], clocks: int, edges: list | None = None,
+             pullups: int = 0, name: str = "program.asm") -> str:
+    """The same run as scripts/timeline.py's interactive page: every clock, the pipeline and pins."""
+    import timeline
+    trace = timeline.capture_trace(name, words, cycles=min(clocks, 50000), pullups=pullups,
+                                   edges=[tuple(e) for e in edges or []], source=source)
+    return timeline.render_html(trace)
 
 
 def example(name: str) -> dict:
