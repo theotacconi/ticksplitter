@@ -71,3 +71,10 @@ script printed, the kernel's lines and `lsusb -v`.
 protocols on one SM. SPI to UART, the Pico's SPI controller in and its UART out, at 250 to 889 kHz
 and 115200 baud to 3 Mbaud; UART to SPI, the Pico's UART in and the SPI read by the analyzer with
 sigrok's decoder. Every byte through, 12 trials of 12.
+
+`density.txt` is a log of `board/density.py` (2026-12-03): the timed input's linearity corrected on
+the host by code density, with the chip in raw mode and the Pico's PIO as the edges. On half the
+bursts not used to build the table, the INL went from 25 ticks peak to peak (3.6 ns) to 13 to 14
+(1.8 to 2.1 ns) and the single-shot spread from 8.5 to 4.2 ticks (1.2 ns to 0.6 ns). What is left
+sits at one code, tap 74 of every line, 13 to 16 ticks wide: one code no table can split. The
+figure is `docs/figures/density_inl.svg`.
