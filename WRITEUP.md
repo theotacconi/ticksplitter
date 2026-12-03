@@ -65,17 +65,17 @@ blind rounds, whose record is in `flex/`.
 ## From openPIO to Ticksplitter
 
 It began as openPIO (tag `openpio-v3` in this history): a cycle-exact PIO with the same line
-layer, signed off for the same Tiny Tapeout slot. It could place an edge only on a clock and
-could not say *when* an input edge arrived, only in which clock it was sampled. On
-2026-11-24 four checks decided the change, before any design work: one routed `buf_1` in this
-process delays 46 / 68 / 109 ps (fast / typical / slow); gate-level simulation of a line, its
-latches and its calibration gave 13 / 20 / 33 ps rms; the same scheme in a Tang Nano 20K's carry
-chain measured a Pico's edges on the bench, the clock-fed reference line cutting the error from
-191 to 106 ps; and openPIO with four timed inputs and two placers routed and met 20 ns on 8 x 4
-tiles. Then, in order: the instruction set and host interface as documents, a Python model of
-them, the assembler, every openPIO program rewritten on a timeline and passing on the model, the
-RTL, hardening. The model came first so every later step had something exact to be checked
-against.
+layer, signed off for the same Tiny Tapeout slot. It could place an edge only on a clock and could
+not say *when* an input edge arrived, only in which clock it was sampled. On 2026-11-24 four
+checks decided the change, before any design work: one routed `buf_1` in this process delays
+46 / 68 / 109 ps (fast / typical / slow); gate-level simulation of a line, its latches and its
+calibration gave 13 / 20 / 33 ps rms; the same scheme in a Tang Nano 20K's carry chain measured a
+Pico's edges on the bench, the clock-fed reference line cutting the error from 191 to 106 ps; and
+openPIO with four timed inputs and two placers routed and signed off at 20 ns on 8 x 4 tiles
+(local runs, not in CI; agents/KNOWLEDGE.md, "G3"). Then, in order: the instruction set and host
+interface as documents, a Python model of them, the assembler, every openPIO program rewritten on
+a timeline and passing on the model, the RTL, hardening. The model came first so every later step
+had something exact to be checked against.
 
 **Why Verilog, not Hardcaml:** every check here consumes Verilog (Verilator, SymbiYosys, Yosys's
 equivalence, Tiny Tapeout's flow), and the role a generator language plays, a higher-level
@@ -112,15 +112,15 @@ checked in turn.**
   exactly 2^31 ticks), the host's two-clock write path, the SRAM macros against the flip-flop
   models. The proofs have cover properties and planted bugs they must reject, but for the host's
   write path and the second proofs of the placer and of delivery. **proved**
-- **How many bugs are left.** Two teams, a fresh Claude session and Gemini, hunted apart in
-  copies of the repository with one brief; a bug both found is a recapture. Round 1: 10 and 16
-  bugs, 6 in common, so about 26 in all (95 %: 21-42) by Chapman's estimate, a floor, not a
-  count. Of the 20 found, none was in the RTL: 13 in the programs (11 a promise at the edge of a range
-  the tests stopped short of), 7 in the tools and tests; each fixed
+- **How many bugs are left.** Two teams, a fresh Claude session and Gemini, hunted apart in copies
+  of the repository with one brief; a bug both found is a recapture. Round 1: 10 and 16 bugs, 6 in
+  common, so about 26 in all (95 %: 21-42) by Chapman's estimate, a floor, not a count. Of the 20
+  found, none was in the RTL: 13 in the programs (11 a promise at the edge of a range the tests
+  stopped short of), 7 in the tools and tests; each fixed
   ([docs/capture/](docs/capture/README.md), [docs/bugs.md](docs/bugs.md)). Round 2's first team
   found 4 more, all promises of programs or tests at the edge of a range (`skew.asm`,
-  `edges2.asm`, `swd.asm`, `test_skew.py`), each fixed; its second team has not run yet, so
-  round 2 has no estimate. **tested**
+  `edges2.asm`, `swd.asm`, `test_skew.py`), each fixed; its second team has not run yet, so round
+  2 has no estimate. **tested**
 - **Netlists against each other** (`test/lec/lec.sh`): each netlist cut at its state, the miter
   swept by ABC. The routed netlist equals the synthesized one on all 11138 cut ports; the RTL
   equals the synthesized netlist on 11111 of them, the 27 left undecided, not refuted: the
@@ -163,9 +163,9 @@ the delays are: on the hardened netlist.
   submitted layout). Most of the error is the layout's: with no mismatch the four outputs and
   polarities are already 169 to 199 ps. **tested** (the 5 % is an assumption)
 - **Metastability** (`test/timing/latch_tau.py`, ngspice on the PDK's transistor models): the
-  latches' tau is 13.8 ps typical, 31 ps slow; mean time between failures of the whole chip
-  1e104 years typical, **0.13 years in the slow corner** (the submitted layout's 1.67 ns budget), and the encoder outvotes a wrong latch
-  (`tick_enc.sby`). **tested** / **proved**
+  latches' tau is 13.8 ps typical, 31 ps slow; mean time between failures of the whole chip 1e104
+  years typical, **0.13 years in the slow corner** (the submitted layout's 1.67 ns budget), and
+  the encoder outvotes a wrong latch (`tick_enc.sby`). **tested** / **proved**
 - **Sealed predictions** (`test/silicon/predictions.json`, sha256 `07f5c000...`, committed
   2026-12-01): taps per clock 130-350, every pin's scale 0.99-1.04, worst residual ≤ 340 ps, each
   with its basis. `test/silicon/compare.py` checks the first chip's measurement against them;
@@ -204,8 +204,8 @@ clock pin. On 10 recordings drawn from sigrok's test dumps, keyed blind by anoth
 hashed before the run, it learned **1 of 9** (predicted 5;
 [flex/learn/round1/](flex/learn/round1/README.md)). Each failure is analysed in the round's
 README: one-frame recordings, a near-edge heuristic, frame splitting on a noisy line, two formats
-its families do not cover; for one (USB PD) no cause was isolated. It works on the formats it was written on and is kept as an
-experiment, not a claim.
+its families do not cover; for one (USB PD) no cause was isolated. It works on the formats it was
+written on and is kept as an experiment, not a claim.
 
 ## Limits
 
