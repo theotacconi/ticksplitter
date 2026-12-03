@@ -43,6 +43,7 @@ against a judge that did not write the design; *on the board* when the FPGA buil
 | Claim | Level | Its judge | Run |
 |---|---|---|---|
 | The RTL does what the model does, every clock | tested | the model, itself checked against the documents; 56 of 58 non-equivalent planted bugs caught | [test](https://github.com/theotacconi/ticksplitter/actions/runs/46862234323), [fresh seeds nightly](https://github.com/theotacconi/ticksplitter/actions/workflows/fresh.yaml) |
+| A protocol handed to a fresh agent with only the manual and the simulator: 7 of 8 pass tests they never saw | tested | 8 protocols drawn by a public beacon; hidden tests sealed by hash before any solver | [flex/heldout/round1/](flex/heldout/round1/results.md) |
 | 24 protocols run as programs on one state machine | tested | 164 tests against devices written from the protocols' specifications; sigrok's decoders for 17 | [model](https://github.com/theotacconi/ticksplitter/actions/workflows/model.yaml) |
 | A program cannot touch a pin outside its mask; FIFOs lose nothing; every input edge gives one event in its half clock; a timed write leaves in its clock or says late | proved | SymbiYosys, k-induction; each proof rejects its planted bugs | [test](https://github.com/theotacconi/ticksplitter/actions/runs/46862234323) (formal job) |
 | A placed edge lands within ±188 ps of its instant (typical corner, routed delays, after calibration) | proved under STA's delays; tested at gate level and over 1000 Monte Carlo chips | OpenSTA's routed SDF; the fit knows nothing of the design | `reproduce.sh --gds` |
@@ -149,18 +150,34 @@ the delays are: on the hardened netlist.
 - **A held-out round** ([flex/heldout/](flex/heldout/PREREG.md)): 8 protocols drawn from sigrok's
   decoders by a public randomness beacon at a round fixed in advance (drand 34469812,
   2026-12-02 12:00 UTC), each handed to a fresh agent with only the manual and the simulator,
-  judged by hidden tests sealed by hash before any solver started. Predicted: 6 of 8. The result goes to
-  `flex/heldout/round1/` as run, failures and their causes included. An earlier pre-registration, withdrawn
-  before its draw, is kept in [flex/withdrawn/](flex/withdrawn/README.md).
-- **The learner, blind** ([flex/learn/round1/](flex/learn/round1/README.md)): `learn.py` writes a
-  receiver from a recording. On 10 recordings drawn from sigrok's test dumps, keyed blind by
-  another agent and hashed before the run, it learned **1 of 9** (predicted 5). Each failure's
-  cause is published: one-frame recordings, a near-edge heuristic, frame splitting on a noisy
-  line; and two formats the families do not cover. **tested**, and a limit.
+  judged by hidden tests sealed by hash before any solver started. **7 of 8 passed** (predicted
+  6): an AC '97 controller on the codec's bit clock, the SuperH AUD debug port at 10 MHz, an SD
+  bus host, DMX512, RC-5 with its 36 kHz carrier, an AM2302 sensor, a stepper driver; 30 to 174
+  instructions each, and each also passes in lockstep with the RTL. The failure, the EM4305
+  reader, sent every 0 half an RF period short, so its frame drifted off the bit grid; the
+  solver's own decoder checks resynchronized on each gap and missed it. Each hidden test ran
+  once, as handed in; the whole round, prompts, programs and outputs, is in
+  [flex/heldout/round1/](flex/heldout/round1/results.md). An earlier pre-registration, withdrawn
+  before its draw, is kept in [flex/withdrawn/](flex/withdrawn/README.md). **tested**
+- **Two protocols at once on the one SM** ([programs/bridge/](programs/bridge/)): UART in to SPI
+  out, and SPI in to UART out. The PAU runs one protocol on its own bit clock while the program
+  runs the other. Judged by the reference devices and sigrok on both sides, in lockstep with the
+  RTL, and on the board against a Pico's UART and SPI with a logic analyzer: 12 trials of 12
+  (`board/captures/bridge.txt`). **tested on the board**
 - **The ticks off** (`test/ablation/`): with the placers' gain at 0 every edge goes to the clock.
   22 of 28 test files keep every function (10 lose only tick-exactness); 6 lose one: the skew
   meter, the logic analyzer's sub-clock timing, the self-test, autobaud's precision, the Ethernet
   receiver at 100 ppm, SWD's turnaround. That is what the ticks add. **tested**
+
+## Experimental: the learner
+
+`sim/learn/learn.py` writes a receiver from a recording of a line: bit time, line code, CRC,
+clock pin. On 10 recordings drawn from sigrok's test dumps, keyed blind by another agent and
+hashed before the run, it learned **1 of 9** (predicted 5;
+[flex/learn/round1/](flex/learn/round1/README.md)). Each failure's cause is published:
+one-frame recordings, a near-edge heuristic, frame splitting on a noisy line; and two formats
+its families do not cover. It works on the formats it was written on and is kept as an
+experiment, not a claim.
 
 ## Limits
 
@@ -187,7 +204,7 @@ the delays are: on the hardened netlist.
   documents. The judges outside that: reference devices from the protocols' specifications,
   sigrok, the Pico's peripherals, a PC's USB and Ethernet stacks, and the ISA checker written
   apart.
-- **The learner** generalizes poorly beyond the formats it was written on (1 of 9, above).
+- **The learner** generalizes poorly beyond the formats it was written on (1 of 9, below).
 
 ## On silicon, first
 
