@@ -1,6 +1,7 @@
 # GitHub Pages: the browser simulator at the site's root (web/: index.html writes and runs a
 # program, pipeline.html shows the run clock by clock with scripts/timeline.py; the model in
-# Pyodide), the UART transmitter's pipeline page (docs/uart_tx_pipeline.html), and under gds/ the
+# Pyodide), the UART transmitter's pipeline page (docs/uart_tx_pipeline.html) and its run explained
+# (docs/uart_tx_run.html, from docs/run_page.py), and under gds/ the
 # layout of the last gds run with gds and precheck green, opened in a 3D viewer (deployed here, not
 # by tt-gds-action's viewer job, which would replace the whole site).
 name: pages
@@ -12,6 +13,7 @@ on:
       - 'web/**'
       - 'scripts/timeline.py'
       - 'docs/uart_tx_pipeline.html'
+      - 'docs/uart_tx_run.html'
       - 'sim/model/**'
       - 'test/shared/bench.py'
       - 'programs/**'
