@@ -1,52 +1,55 @@
-# python3 test/ablation/ablation.py at 63599ed (2026-12-01), the model, 28 test files
+# python3 test/ablation/ablation.py at 620be3c (2026-12-03), the model, 29 test files
 protocol      on     off  exact  first failure with the ticks off, exactness aside
-can/can       8/8    8/8     1     (22 s)
+bridge/bridge  6/6    6/6     0     (109 s)
+can/can       8/8    8/8     1     (23 s)
                                   exact: CanRx.test_sweep: 26880 != 26824 : ACK width on the tick grid
-dali/dali     4/4    4/4     0     (202 s)
-ethernet/ethernet 14/14  12/14    2   EthernetRx.test_sweep (trial=1, ppm=-19, jitter=0.29, sizes=[64, 1317, 64]): AssertionError: -2 not found in (0, 1) : the frame, then at most a bit of TP_IDL  (527 s)
+dali/dali     4/4    4/4     0     (197 s)
+ethernet/ethernet 14/14  12/14    2   EthernetRx.test_sweep (trial=1, ppm=-19, jitter=0.29, sizes=[64, 1317, 64]): AssertionError: -2 not found in (0, 1) : the frame, then at most a bit of TP_IDL  (546 s)
                                   EthernetRx.test_unsynchronized_source (ppm=100): AssertionError: -7 not found in (0, 1) : the frame, then at most a bit of TP_IDL
                                   exact: EthernetTx.test_frames_50mhz_exact: 740352 != 740480 : edge at +740480 ticks on the tick grid
                                   exact: EthernetTx.test_longest_frame_streamed_at_50_mhz: 15670272 != 15670400 : edge at +15670400 ticks on the tick grid
-fourb5b/fourb5b  6/6    6/6     0     (55 s)
-hdlc/hdlc     7/7    7/7     0     (25 s)
-i2c/i2c      13/13  13/13    0     (165 s)
-i2s/i2s       2/2    2/2     2     (15 s)
+fourb5b/fourb5b  6/6    6/6     0     (49 s)
+hdlc/hdlc     9/9    9/9     0     (31 s)
+i2c/i2c      13/13  13/13    0     (139 s)
+i2s/i2s       2/2    2/2     2     (195 s)
                                   exact: I2s.test_duplex_on_one_sm: Diff is 14004 characters long. Set self.maxDiff to None to see it. : exact BCLK half-periods
                                   exact: I2s.test_out_and_in_on_two_sms: Diff is 14004 characters long. Set self.maxDiff to None to see it. : exact BCLK half-periods
-iso7816/iso7816  3/3    3/3     0     (462 s)
+iso7816/iso7816  3/3    3/3     0     (377 s)
 jtag/jtag     4/4    4/4     3     (3 s)
                                   exact: Jtag.test_bypass_is_one_bit: Diff is 1134 characters long. Set self.maxDiff to None to see it. : exact TCK half-periods
                                   exact: Jtag.test_idcode_after_reset: Diff is 1710 characters long. Set self.maxDiff to None to see it. : exact TCK half-periods
                                   exact: Jtag.test_user_register_write_and_read: Diff is 2286 characters long. Set self.maxDiff to None to see it. : exact TCK half-periods
-lin/lin       5/5    5/5     2     (120 s)
+lin/lin       5/5    5/5     2     (103 s)
                                   exact: LinMaster.test_19200_baud_from_50_mhz: 9332992 != 9333184 : bit 14 edge on the tick grid
                                   exact: LinMaster.test_sweep: 104704 != 104832 : bit 14 edge on the tick grid
-logic/logic   9/9    7/9     0   EdgeTimes.test_tick_resolution_unit_0: AssertionError: False is not true : every sub-clock interval within <= 2 ticks (156 ps at 50 MHz)  (8 s)
+logic/logic  10/10   8/10    0   EdgeTimes.test_tick_resolution_unit_0: AssertionError: False is not true : every sub-clock interval within <= 2 ticks (156 ps at 50 MHz)  (8 s)
                                   TwoPins.test_edges_of_two_pins_in_one_stream: Diff is 1197 characters long. Set self.maxDiff to None to see it. : pin, level
-mfm/mfm       4/4    4/4     0     (30 s)
-mil1553/mil1553  5/5    5/5     0     (41 s)
-modbus/modbus  7/7    7/7     0     (212 s)
-nec/nec       4/4    4/4     0     (517 s)
-onewire/onewire  5/5    5/5     1     (20 s)
+mfm/mfm       4/4    4/4     0     (24 s)
+mil1553/mil1553  5/5    5/5     0     (32 s)
+modbus/modbus  7/7    7/7     0     (175 s)
+nec/nec       4/4    4/4     0     (389 s)
+onewire/onewire  5/5    5/5     1     (19 s)
                                   exact: OneWire.test_tick_exact_timing: 342016 != 342144 : reset slot exact to a tick
-ps2/ps2       7/7    7/7     0     (37 s)
-quadrature/quadrature  5/5    5/5     0     (6 s)
-sd/sd         1/1    1/1     0     (4 s)
-selftest/selftest  1/1    0/1     0   SelfTest.test_every_pin (pin=0): Diff is 4678 characters long. Set self.maxDiff to None to see it. : the sweep  (18 s)
-sent/sent     5/5    5/5     0     (357 s)
-skew/skew     3/3    0/3     0   Echo.test_delays (rise=300, fall=1000): AssertionError: 212 not less than or equal to 1 : [512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024]  (16 s)
+ps2/ps2       7/7    7/7     0     (40 s)
+quadrature/quadrature  5/5    5/5     0     (7 s)
+sd/sd         1/1    1/1     0     (5 s)
+selftest/selftest  1/1    0/1     0   SelfTest.test_every_pin (pin=0): Diff is 3076 characters long. Set self.maxDiff to None to see it. : the sweep  (14 s)
+sent/sent     5/5    5/5     0     (303 s)
+skew/skew     4/4    0/4     0   Echo.test_delays (rise=300, fall=1000): AssertionError: 212 not less than or equal to 1 : [512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024, 512, 1024]  (17 s)
+                                  Rate.test_edges_10_clocks_apart (delay=300): AssertionError: 212 not less than or equal to 1
                                   Raw.test_codes (delay=140): AssertionError: 116 not less than or equal to 1 : ('0x100', '0x100')
-                                  Skew.test_delays (delay=300): AssertionError: 212 not less than or equal to 1 : [212, -44, 212, -44, -44, -44, -44, -44, -44, -44, -44, -44, -44, -44, -44, -44, 212, -44, -44, -44, -44, -44,
-spi/spi       8/8    8/8     1     (34 s)
+                                  Skew.test_delays (delay=300): AssertionError: 212 not less than or equal to 1 : [-44, 212, -44, -44, -44, -44, -44, -44, -44, -44, -44, -44, 212, -44, -44, 212, -44, -44, 212, -44, -44, -44,
+spi/spi       8/8    8/8     1     (37 s)
                                   exact: SpiMasterTest.test_all_modes: +  1600] : word 0 SCK half-periods
-spi/spi_pau   3/3    3/3     0     (2 s)
-swd/swd       3/3    0/3     0   Swd.test_line_reset_first: Diff is 5933 characters long. Set self.maxDiff to None to see it.  (6 s)
+spi/spi_pau   3/3    3/3     0     (3 s)
+swd/swd       4/4    0/4     0   Swd.test_line_reset_first: Diff is 5933 characters long. Set self.maxDiff to None to see it.  (11 s)
+                                  Swd.test_other_rates (unit=5): Diff is 50052 characters long. Set self.maxDiff to None to see it.
                                   Swd.test_reads_and_writes: Diff is 30062 characters long. Set self.maxDiff to None to see it.
                                   Swd.test_wait_and_fault: Diff is 13904 characters long. Set self.maxDiff to None to see it.
-uart/uart    12/12  11/12    2   UartAutobaudTest.test_subclock_precision: AssertionError: 153.60000000000582 not less than or equal to 18 : 8 bit times measured to <= 18 ticks (1.4 ns at 50 MHz)  (46 s)
+uart/uart    13/13  12/13    2   UartAutobaudTest.test_subclock_precision: AssertionError: 153.60000000000582 not less than or equal to 18 : 8 bit times measured to <= 18 ticks (1.4 ns at 50 MHz)  (84 s)
                                   exact: UartTxTest.test_115200_baud: 111104 != 111112 : bit 1 edge on the tick grid (zero drift)
                                   exact: UartTxTest.test_fractional_rate: 5120 != 5248 : bit 1 edge on the tick grid (zero drift)
-usb/usb      10/10  10/10    1     (75 s)
+usb/usb      10/10  10/10    1     (82 s)
                                   exact: UsbTxTest.test_1_5mbit_from_50mhz: False is not true : SE0 -> J within 1 clock of 2 bit times (diff=298)
 ws2812/ws2812  1/1    1/1     1     (5 s)
                                   exact: Ws2812.test_two_frames: 102.39999999999964 not less than or equal to 2 : bit 0 high width exact to <= 2 ticks

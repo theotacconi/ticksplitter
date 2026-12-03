@@ -190,7 +190,7 @@ the delays are: on the hardened netlist.
   RTL, and on the board against a Pico's UART and SPI with a logic analyzer: 12 trials of 12
   (`board/captures/bridge.txt`). **tested on the board**
 - **The ticks off** (`test/ablation/`): with the placers' gain at 0 every edge goes to the clock.
-  22 of 28 test files keep every function (10 lose only tick-exactness); 6 lose one: the skew
+  23 of 29 test files keep every function (8 lose only tick-exactness); 6 lose one: the skew
   meter, the logic analyzer's sub-clock timing, the self-test, autobaud's precision, the Ethernet
   receiver at 100 ppm, SWD's turnaround. That is what the ticks add. **tested**
 
