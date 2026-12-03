@@ -145,9 +145,10 @@ bit:
 - Pin 0 has a timed output, so every edge lands on its tick. On a pin without one, a timed write
   lands on the first clock edge at or after its instant: never early, at most a clock late.
 
-Here it is running, clock by clock, with the bit cut to 6.4 clocks so that a byte fits:
-
-![uart_tx.asm sending a byte, clock by clock: the instructions, the queue and the pin](docs/figures/program_run.svg)
+[How a program runs](https://theotacconi.github.io/ticksplitter/uart_tx_run.html) shows it sending a
+byte clock by clock, with the bit cut to 6.4 clocks so that a byte fits: which instruction runs in
+each clock and which waits, and every queued write from the clock it enters the queue to the tick
+it reaches the pin.
 
 ## Receiving: a UART receiver
 

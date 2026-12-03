@@ -56,60 +56,57 @@ Two pieces of syntax work with `T`:
 - **`time ...`** updates register `T` (for example, `time + x` adds `x` ticks to `T`).
 - **`@t`** on a pin instruction (`set pins, ... @t`, `out pins, ... @t`) means *"don't change the pin now, queue this change to happen when `now` reaches `T`"*.
 
-Here is a complete UART transmitter: 115200 baud, 8 data bits and a stop bit, from a 50 MHz clock.
+Here is a complete UART transmitter: 115200 baud, 8 data bits and a stop bit, from a 50 MHz clock. Before reading it, keep two kinds of time apart:
+
+- **Instructions run on the clock.** One instruction per clock, always on a clock edge. Most take exactly one clock; only two kinds can wait, and the comments below say which.
+- **Pin changes run on ticks.** `@t` doesn't touch the pin when the instruction runs: it puts the change in a **queue** of 4, together with its instant, and the hardware puts it on the pin at that instant, anywhere *inside* a clock, to 1/256 of it.
+
+So the program works on the clock, but what it *programs* is finer than the clock.
 
 ```asm
 .unit 1                  ; durations count in units of 2 ticks
-.x 55556                 ; x = one bit: 111112 ticks, that is 434.03 clocks
+.x 55556                 ; x = one bit: 111112 ticks = 434 clocks + 8 ticks
 .set_pins 0 1            ; set writes pin 0
 .out_pins 0              ; out writes pin 0
 .timed_out 0             ; pin 0 gets a delay line: its edges land on their tick
 
-    set pins, 1                     ; the line idles high
-    set pindirs, 1                  ; pin 0 is an output
+                                    ; clocks it takes
+    set pins, 1                     ; 1    the line idles high
+    set pindirs, 1                  ; 1    pin 0 is an output
 .wrap_target
-    pull block                      ; wait for a byte from the host
-    time at least now + 768ticks    ; T = 3 clocks from now (kept if bytes come back to back)
-    set pins, 0 @t                  ; start bit, at T
-    set y, 7                        ; 8 data bits
+    pull block                      ; 1, or WAITS until the host sends a byte
+    time at least now + 768ticks    ; 1    T = 3 clocks from now (or later, if T already is)
+    set pins, 0 @t                  ; 1    start bit: queued, the pin falls at T
+    set y, 7                        ; 1    8 data bits
 bit:
-    time + x                        ; T moves one bit on
-    out pins, 1 @t                  ; the next bit, at T
-    jmp y--, bit
-    time + x
-    set pins, 1 @t                  ; stop bit
-    time + x                        ; the next byte may start here
-.wrap
+    time + x                        ; 1    T moves one bit on
+    out pins, 1 @t                  ; 1, or WAITS while the queue is full: next bit, at T
+    jmp y--, bit                    ; 1
+    time + x                        ; 1
+    set pins, 1 @t                  ; 1, or WAITS while the queue is full: stop bit, at T
+    time + x                        ; 1    the next byte may start here
+.wrap                               ; 0    back to pull block, for free
 ```
 
-Nothing in it counts clocks: the program moves `T` one bit at a time and hangs a pin change on each position.
+Follow one byte:
 
-### How it runs
+1. `pull block` waits for the host. When a byte comes, it runs.
+2. `time at least now + 768ticks` puts `T` 3 clocks ahead of `now`. Why 3? The next instruction runs one clock later, and a queued change needs to be there at least 2 clocks before its instant: the hardware takes it out of the queue in the clock before, to pick the right tap of the delay line.
+3. `set pins, 0 @t` runs and the start bit enters the queue. The pin falls 2 clocks later, at `T`.
+4. The loop: `time + x`, `out pins, 1 @t`, `jmp`. Three clocks to queue a bit that lasts 434. The program runs far ahead of the pin: after 4 bits the queue is full, and `out` waits until the oldest change leaves. The program isn't slow, it's early.
+5. The stop bit, and a last `time + x` marks where the next byte can begin. If the host has already sent one, `T` is still ahead of `now`, `time at least` keeps it, and the next start bit follows with no gap.
 
-Every instruction takes one clock. Here is the program sending one byte, clock by clock. To fit a whole byte in the picture we cut the bit to 6.4 clocks; the real one is 434.03, but the story is the same.
-
-![uart_tx.asm sending a byte, clock by clock: which instruction runs in each clock, the timed writes waiting in the queue, and the pin changing at their ticks](docs/figures/program_run.svg)
-
-From left to right:
-
-1. `pull block` waits until the host sends a byte.
-2. `time at least now + 768ticks` puts `T` 3 clocks ahead.
-3. `set pins, 0 @t` runs at clock 6, but the pin doesn't move yet: the write goes into a 4-entry **queue** together with its instant, and at clock 8 the pin goes low.
-4. The loop starts: `time + x`, `out pins, 1 @t`, `jmp`. Three clocks for a bit that lasts 6.4 (or 434), so the program runs ahead of the pin and every bit waits in the queue for its moment.
-5. After four writes the queue is full and `out` waits for the oldest one to leave. The program isn't slow, it's early.
-6. Now look at the pin: its edges don't sit on the clock grid. The second one is at 3688 ticks, clock 14 plus 104 ticks. Every bit is exactly 1640 ticks long, wherever it falls in the clock.
-
-A queued write takes three steps, one clock each: **EX**, the instruction runs and the write enters the queue; **ARM**, in the clock before its instant the hardware takes it out and picks the delay line's tap; **OUT**, the clock edge launches the new level into the delay line and the pin changes that many ticks later.
+[How a program runs](https://theotacconi.github.io/ticksplitter/uart_tx_run.html) shows exactly this, clock by clock: every instruction in its clock, which ones wait and why, and every queued change numbered, from the clock it enters the queue to the tick it reaches the pin.
 
 ### Thinking in time
 
-So, writing a program, you don't ask "how many clocks does this loop take?". You ask one thing: **is every `@t` write issued at least 2 clocks before its instant?** If it is, the edge lands on its tick, however many instructions ran in between.
+So, writing a program, you don't ask "how many clocks does this loop take?". You ask one thing: **does every `@t` write enter the queue at least 2 clocks before its instant?** If it does, the edge lands on its tick, however many instructions ran in between.
 
 Here the loop needs 3 clocks a bit, and a bit lasts 434: plenty of room. A write that comes too late still happens, at the next clock edge, and raises a `late` flag that the program and the host can read. The tests of every program fail if it goes up.
 
-Times are just numbers you add. A bit is 111112 ticks, 434 clocks and 8 ticks, so each edge falls 8 ticks further into its clock than the one before, and a byte never drifts.
+Times are just numbers you add. A bit is 434 clocks and 8 ticks, so each edge falls 8 ticks further into its clock than the one before: the instructions stay on the clock, the edges slide through it, and a byte never drifts.
 
-To see any program like this, every instruction and every stage, open [the pipeline page](https://theotacconi.github.io/ticksplitter/uart_tx_pipeline.html) or make your own with [scripts/timeline.py](scripts/timeline.py):
+To see any program clock by clock, with every stage, open [the pipeline page](https://theotacconi.github.io/ticksplitter/uart_tx_pipeline.html) or make your own with [scripts/timeline.py](scripts/timeline.py):
 
 ```
 python3 scripts/timeline.py programs/uart/uart_tx.asm --tx 0b11010111 --html uart_tx.html

@@ -43,6 +43,7 @@ jobs:
         run: |
           web/build.sh _site
           cp docs/uart_tx_pipeline.html _site/
+          cp docs/uart_tx_run.html _site/
 
       - name: The GDS viewer of the last gds run whose gds and precheck jobs passed
         env:

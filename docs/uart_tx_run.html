@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticksplitter: how a program runs</title>
+<style>
+  /* The palette of the site (web/index.html) and of docs/figures. */
+  :root { --bg: #121316; --panel: #161b22; --border: #282a30; --text: #e0e0e0; --muted: #64748b;
+          --blue: #38bdf8; --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --col: #1a1d23;
+          --mono: 'SF Mono', Menlo, Monaco, Consolas, 'Courier New', monospace; }
+  body.light { --bg: #ffffff; --panel: #f6f8fa; --border: #d0d7de; --text: #1f2328; --muted: #57606a;
+               --blue: #0969da; --green: #1a7f37; --amber: #bc4c00; --red: #cf222e; --col: #f1f3f5; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.55 var(--mono); }
+  header { display: flex; gap: 14px; align-items: center; padding: 9px 16px; background: var(--panel);
+           border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 14px; margin: 0; flex: 1; }
+  a { color: var(--blue); text-decoration: none; } a:hover { text-decoration: underline; }
+  button { font: 12px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--border);
+           border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  main { padding: 16px; max-width: 1180px; }
+  p, ul { max-width: 900px; } li { margin: 3px 0; }
+  .scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; padding: 8px 0; margin: 14px 0; }
+  svg text { font: 11px var(--mono); fill: var(--text); }
+  svg .num { fill: var(--muted); font-size: 10px; } svg .full { fill: var(--red); font-size: 10px; font-weight: 700; }
+  svg .head { fill: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+  svg .col { fill: var(--col); }
+  svg .run { fill: var(--blue); } svg .wait { fill: var(--amber); opacity: .45; }
+  svg .wn { fill: #fff; font-size: 10px; font-weight: 700; }
+  svg .note { font-size: 10.5px; } svg .amber { fill: var(--amber); } svg .green { fill: var(--green); font-weight: 700; }
+  svg .pin { fill: none; stroke: var(--green); stroke-width: 2; stroke-linejoin: round; }
+  .w { transition: opacity .1s; } .dim .w:not(.on) { opacity: .18; }
+  table { border-collapse: collapse; margin: 10px 0; } td, th { padding: 3px 12px 3px 0; text-align: left; }
+  th { color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--border); }
+  tr.w { cursor: default; }
+  .key span { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 14px; }
+</style>
+</head>
+<body>
+<script>if ((localStorage.getItem("ts-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light") document.body.classList.add("light");</script>
+<header>
+  <h1>Ticksplitter · how a program runs</h1>
+  <a href="./">Simulator</a>
+  <a href="https://github.com/theotacconi/ticksplitter#a-program">README</a>
+  <button id="theme">Theme</button>
+</header>
+<main>
+<p>This is <a href="https://github.com/theotacconi/ticksplitter/blob/main/programs/uart/uart_tx.asm">uart_tx.asm</a>,
+the UART transmitter of the README, sending the byte <code>0x35</code> on the model. To fit a byte on
+the screen we cut the bit to 1640 ticks, 6.4 clocks; the real one is 434.03 clocks, and nothing
+else changes.</p>
+
+<p>Keep two kinds of time apart:</p>
+<ul>
+  <li><b>Instructions run on the clock.</b> Each column is a clock. Every instruction takes one clock
+  (a blue cell), except two kinds that can wait (amber): <code>pull block</code> waits for a byte from
+  the host, and a timed write (<code>@t</code>) waits when the queue already holds 4 writes.</li>
+  <li><b>Pin changes run on ticks</b>, 256 to a clock. A timed write doesn't touch the pin: it
+  enters the queue with its instant (a numbered cell), waits there (a bar of its colour), leaves it the
+  clock before its instant, and the pin changes at the instant (◆), anywhere inside a clock.</li>
+</ul>
+
+<div class="scroll" id="chart">
+<svg viewBox="0 0 1128 564" width="1128" height="564" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="uart_tx.asm sending one byte, clock by clock">
+<rect class="col" x="230" y="22" width="13" height="524"/>
+<rect class="col" x="256" y="22" width="13" height="524"/>
+<rect class="col" x="282" y="22" width="13" height="524"/>
+<rect class="col" x="308" y="22" width="13" height="524"/>
+<rect class="col" x="334" y="22" width="13" height="524"/>
+<rect class="col" x="360" y="22" width="13" height="524"/>
+<rect class="col" x="386" y="22" width="13" height="524"/>
+<rect class="col" x="412" y="22" width="13" height="524"/>
+<rect class="col" x="438" y="22" width="13" height="524"/>
+<rect class="col" x="464" y="22" width="13" height="524"/>
+<rect class="col" x="490" y="22" width="13" height="524"/>
+<rect class="col" x="516" y="22" width="13" height="524"/>
+<rect class="col" x="542" y="22" width="13" height="524"/>
+<rect class="col" x="568" y="22" width="13" height="524"/>
+<rect class="col" x="594" y="22" width="13" height="524"/>
+<rect class="col" x="620" y="22" width="13" height="524"/>
+<rect class="col" x="646" y="22" width="13" height="524"/>
+<rect class="col" x="672" y="22" width="13" height="524"/>
+<rect class="col" x="698" y="22" width="13" height="524"/>
+<rect class="col" x="724" y="22" width="13" height="524"/>
+<rect class="col" x="750" y="22" width="13" height="524"/>
+<rect class="col" x="776" y="22" width="13" height="524"/>
+<rect class="col" x="802" y="22" width="13" height="524"/>
+<rect class="col" x="828" y="22" width="13" height="524"/>
+<rect class="col" x="854" y="22" width="13" height="524"/>
+<rect class="col" x="880" y="22" width="13" height="524"/>
+<rect class="col" x="906" y="22" width="13" height="524"/>
+<rect class="col" x="932" y="22" width="13" height="524"/>
+<rect class="col" x="958" y="22" width="13" height="524"/>
+<rect class="col" x="984" y="22" width="13" height="524"/>
+<rect class="col" x="1010" y="22" width="13" height="524"/>
+<rect class="col" x="1036" y="22" width="13" height="524"/>
+<rect class="col" x="1062" y="22" width="13" height="524"/>
+<rect class="col" x="1088" y="22" width="13" height="524"/>
+<text class="num" x="230" y="17" text-anchor="middle">0</text>
+<text class="num" x="230" y="560" text-anchor="middle">0</text>
+<text class="num" x="256" y="17" text-anchor="middle">2</text>
+<text class="num" x="256" y="560" text-anchor="middle">2</text>
+<text class="num" x="282" y="17" text-anchor="middle">4</text>
+<text class="num" x="282" y="560" text-anchor="middle">4</text>
+<text class="num" x="308" y="17" text-anchor="middle">6</text>
+<text class="num" x="308" y="560" text-anchor="middle">6</text>
+<text class="num" x="334" y="17" text-anchor="middle">8</text>
+<text class="num" x="334" y="560" text-anchor="middle">8</text>
+<text class="num" x="360" y="17" text-anchor="middle">10</text>
+<text class="num" x="360" y="560" text-anchor="middle">10</text>
+<text class="num" x="386" y="17" text-anchor="middle">12</text>
+<text class="num" x="386" y="560" text-anchor="middle">12</text>
+<text class="num" x="412" y="17" text-anchor="middle">14</text>
+<text class="num" x="412" y="560" text-anchor="middle">14</text>
+<text class="num" x="438" y="17" text-anchor="middle">16</text>
+<text class="num" x="438" y="560" text-anchor="middle">16</text>
+<text class="num" x="464" y="17" text-anchor="middle">18</text>
+<text class="num" x="464" y="560" text-anchor="middle">18</text>
+<text class="num" x="490" y="17" text-anchor="middle">20</text>
+<text class="num" x="490" y="560" text-anchor="middle">20</text>
+<text class="num" x="516" y="17" text-anchor="middle">22</text>
+<text class="num" x="516" y="560" text-anchor="middle">22</text>
+<text class="num" x="542" y="17" text-anchor="middle">24</text>
+<text class="num" x="542" y="560" text-anchor="middle">24</text>
+<text class="num" x="568" y="17" text-anchor="middle">26</text>
+<text class="num" x="568" y="560" text-anchor="middle">26</text>
+<text class="num" x="594" y="17" text-anchor="middle">28</text>
+<text class="num" x="594" y="560" text-anchor="middle">28</text>
+<text class="num" x="620" y="17" text-anchor="middle">30</text>
+<text class="num" x="620" y="560" text-anchor="middle">30</text>
+<text class="num" x="646" y="17" text-anchor="middle">32</text>
+<text class="num" x="646" y="560" text-anchor="middle">32</text>
+<text class="num" x="672" y="17" text-anchor="middle">34</text>
+<text class="num" x="672" y="560" text-anchor="middle">34</text>
+<text class="num" x="698" y="17" text-anchor="middle">36</text>
+<text class="num" x="698" y="560" text-anchor="middle">36</text>
+<text class="num" x="724" y="17" text-anchor="middle">38</text>
+<text class="num" x="724" y="560" text-anchor="middle">38</text>
+<text class="num" x="750" y="17" text-anchor="middle">40</text>
+<text class="num" x="750" y="560" text-anchor="middle">40</text>
+<text class="num" x="776" y="17" text-anchor="middle">42</text>
+<text class="num" x="776" y="560" text-anchor="middle">42</text>
+<text class="num" x="802" y="17" text-anchor="middle">44</text>
+<text class="num" x="802" y="560" text-anchor="middle">44</text>
+<text class="num" x="828" y="17" text-anchor="middle">46</text>
+<text class="num" x="828" y="560" text-anchor="middle">46</text>
+<text class="num" x="854" y="17" text-anchor="middle">48</text>
+<text class="num" x="854" y="560" text-anchor="middle">48</text>
+<text class="num" x="880" y="17" text-anchor="middle">50</text>
+<text class="num" x="880" y="560" text-anchor="middle">50</text>
+<text class="num" x="906" y="17" text-anchor="middle">52</text>
+<text class="num" x="906" y="560" text-anchor="middle">52</text>
+<text class="num" x="932" y="17" text-anchor="middle">54</text>
+<text class="num" x="932" y="560" text-anchor="middle">54</text>
+<text class="num" x="958" y="17" text-anchor="middle">56</text>
+<text class="num" x="958" y="560" text-anchor="middle">56</text>
+<text class="num" x="984" y="17" text-anchor="middle">58</text>
+<text class="num" x="984" y="560" text-anchor="middle">58</text>
+<text class="num" x="1010" y="17" text-anchor="middle">60</text>
+<text class="num" x="1010" y="560" text-anchor="middle">60</text>
+<text class="num" x="1036" y="17" text-anchor="middle">62</text>
+<text class="num" x="1036" y="560" text-anchor="middle">62</text>
+<text class="num" x="1062" y="17" text-anchor="middle">64</text>
+<text class="num" x="1062" y="560" text-anchor="middle">64</text>
+<text class="num" x="1088" y="17" text-anchor="middle">66</text>
+<text class="num" x="1088" y="560" text-anchor="middle">66</text>
+<text class="num" x="1114" y="17" text-anchor="middle">68</text>
+<text class="num" x="1114" y="560" text-anchor="middle">68</text>
+<text class="num" x="222" y="17" text-anchor="end">clock</text>
+<text class="head" x="8" y="17">the program</text>
+<text class="lbl" x="222" y="39" text-anchor="end">set pins, 1</text>
+<text class="lbl" x="222" y="57" text-anchor="end">set pindirs, 1</text>
+<text class="lbl" x="222" y="75" text-anchor="end">pull block</text>
+<text class="lbl" x="222" y="93" text-anchor="end">time at least now + 768ticks</text>
+<text class="lbl" x="222" y="111" text-anchor="end">set pins, 0 @t</text>
+<text class="lbl" x="222" y="129" text-anchor="end">set y, 7</text>
+<text class="lbl" x="222" y="147" text-anchor="end">time + x</text>
+<text class="lbl" x="222" y="165" text-anchor="end">out pins, 1 @t</text>
+<text class="lbl" x="222" y="183" text-anchor="end">jmp y--, bit</text>
+<text class="lbl" x="222" y="201" text-anchor="end">time + x</text>
+<text class="lbl" x="222" y="219" text-anchor="end">set pins, 1 @t</text>
+<text class="lbl" x="222" y="237" text-anchor="end">time + x</text>
+<rect class="run" x="231" y="28" width="11" height="14" rx="2"><title>clock 0: set pins, 1
+runs</title></rect>
+<rect class="run" x="244" y="46" width="11" height="14" rx="2"><title>clock 1: set pindirs, 1
+runs</title></rect>
+<rect class="wait" x="257" y="64" width="11" height="14" rx="2"><title>clock 2: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="270" y="64" width="11" height="14" rx="2"><title>clock 3: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="run" x="283" y="64" width="11" height="14" rx="2"><title>clock 4: pull block
+runs</title></rect>
+<rect class="run" x="296" y="82" width="11" height="14" rx="2"><title>clock 5: time at least now + 768ticks
+runs</title></rect>
+<g class="w" data-w="1"><rect x="308" y="99" width="13" height="16" rx="2" fill="#e8590c"/><text class="wn" x="314.5" y="111" text-anchor="middle">1</text><title>clock 6: set pins, 0 @t
+runs, and puts write 1 in the queue</title></g>
+<rect class="run" x="322" y="118" width="11" height="14" rx="2"><title>clock 7: set y, 7
+runs</title></rect>
+<rect class="run" x="335" y="136" width="11" height="14" rx="2"><title>clock 8: time + x
+runs</title></rect>
+<g class="w" data-w="2"><rect x="347" y="153" width="13" height="16" rx="2" fill="#1c7ed6"/><text class="wn" x="353.5" y="165" text-anchor="middle">2</text><title>clock 9: out pins, 1 @t
+runs, and puts write 2 in the queue</title></g>
+<rect class="run" x="361" y="172" width="11" height="14" rx="2"><title>clock 10: jmp y--, bit
+runs</title></rect>
+<rect class="run" x="374" y="136" width="11" height="14" rx="2"><title>clock 11: time + x
+runs</title></rect>
+<g class="w" data-w="3"><rect x="386" y="153" width="13" height="16" rx="2" fill="#2f9e44"/><text class="wn" x="392.5" y="165" text-anchor="middle">3</text><title>clock 12: out pins, 1 @t
+runs, and puts write 3 in the queue</title></g>
+<rect class="run" x="400" y="172" width="11" height="14" rx="2"><title>clock 13: jmp y--, bit
+runs</title></rect>
+<rect class="run" x="413" y="136" width="11" height="14" rx="2"><title>clock 14: time + x
+runs</title></rect>
+<g class="w" data-w="4"><rect x="425" y="153" width="13" height="16" rx="2" fill="#ae3ec9"/><text class="wn" x="431.5" y="165" text-anchor="middle">4</text><title>clock 15: out pins, 1 @t
+runs, and puts write 4 in the queue</title></g>
+<rect class="run" x="439" y="172" width="11" height="14" rx="2"><title>clock 16: jmp y--, bit
+runs</title></rect>
+<rect class="run" x="452" y="136" width="11" height="14" rx="2"><title>clock 17: time + x
+runs</title></rect>
+<g class="w" data-w="5"><rect x="464" y="153" width="13" height="16" rx="2" fill="#f08c00"/><text class="wn" x="470.5" y="165" text-anchor="middle">5</text><title>clock 18: out pins, 1 @t
+runs, and puts write 5 in the queue</title></g>
+<rect class="run" x="478" y="172" width="11" height="14" rx="2"><title>clock 19: jmp y--, bit
+runs</title></rect>
+<rect class="run" x="491" y="136" width="11" height="14" rx="2"><title>clock 20: time + x
+runs</title></rect>
+<g class="w" data-w="6"><rect x="503" y="153" width="13" height="16" rx="2" fill="#0c8599"/><text class="wn" x="509.5" y="165" text-anchor="middle">6</text><title>clock 21: out pins, 1 @t
+runs, and puts write 6 in the queue</title></g>
+<rect class="run" x="517" y="172" width="11" height="14" rx="2"><title>clock 22: jmp y--, bit
+runs</title></rect>
+<rect class="run" x="530" y="136" width="11" height="14" rx="2"><title>clock 23: time + x
+runs</title></rect>
+<g class="w" data-w="7"><rect x="542" y="153" width="13" height="16" rx="2" fill="#d6336c"/><text class="wn" x="548.5" y="165" text-anchor="middle">7</text><title>clock 24: out pins, 1 @t
+runs, and puts write 7 in the queue</title></g>
+<rect class="run" x="556" y="172" width="11" height="14" rx="2"><title>clock 25: jmp y--, bit
+runs</title></rect>
+<rect class="run" x="569" y="136" width="11" height="14" rx="2"><title>clock 26: time + x
+runs</title></rect>
+<g class="w" data-w="8"><rect x="581" y="153" width="13" height="16" rx="2" fill="#5f3dc4"/><text class="wn" x="587.5" y="165" text-anchor="middle">8</text><title>clock 27: out pins, 1 @t
+runs, and puts write 8 in the queue</title></g>
+<rect class="run" x="595" y="172" width="11" height="14" rx="2"><title>clock 28: jmp y--, bit
+runs</title></rect>
+<rect class="run" x="608" y="136" width="11" height="14" rx="2"><title>clock 29: time + x
+runs</title></rect>
+<rect class="wait" x="621" y="154" width="11" height="14" rx="2"><title>clock 30: out pins, 1 @t
+waits: the queue is full</title></rect>
+<rect class="wait" x="634" y="154" width="11" height="14" rx="2"><title>clock 31: out pins, 1 @t
+waits: the queue is full</title></rect>
+<g class="w" data-w="9"><rect x="646" y="153" width="13" height="16" rx="2" fill="#74b816"/><text class="wn" x="652.5" y="165" text-anchor="middle">9</text><title>clock 32: out pins, 1 @t
+runs, and puts write 9 in the queue</title></g>
+<rect class="run" x="660" y="172" width="11" height="14" rx="2"><title>clock 33: jmp y--, bit
+runs</title></rect>
+<rect class="run" x="673" y="190" width="11" height="14" rx="2"><title>clock 34: time + x
+runs</title></rect>
+<rect class="wait" x="686" y="208" width="11" height="14" rx="2"><title>clock 35: set pins, 1 @t
+waits: the queue is full</title></rect>
+<rect class="wait" x="699" y="208" width="11" height="14" rx="2"><title>clock 36: set pins, 1 @t
+waits: the queue is full</title></rect>
+<rect class="wait" x="712" y="208" width="11" height="14" rx="2"><title>clock 37: set pins, 1 @t
+waits: the queue is full</title></rect>
+<rect class="wait" x="725" y="208" width="11" height="14" rx="2"><title>clock 38: set pins, 1 @t
+waits: the queue is full</title></rect>
+<g class="w" data-w="10"><rect x="737" y="207" width="13" height="16" rx="2" fill="#c92a2a"/><text class="wn" x="743.5" y="219" text-anchor="middle">10</text><title>clock 39: set pins, 1 @t
+runs, and puts write 10 in the queue</title></g>
+<rect class="run" x="751" y="226" width="11" height="14" rx="2"><title>clock 40: time + x
+runs</title></rect>
+<rect class="wait" x="764" y="64" width="11" height="14" rx="2"><title>clock 41: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="777" y="64" width="11" height="14" rx="2"><title>clock 42: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="790" y="64" width="11" height="14" rx="2"><title>clock 43: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="803" y="64" width="11" height="14" rx="2"><title>clock 44: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="816" y="64" width="11" height="14" rx="2"><title>clock 45: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="829" y="64" width="11" height="14" rx="2"><title>clock 46: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="842" y="64" width="11" height="14" rx="2"><title>clock 47: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="855" y="64" width="11" height="14" rx="2"><title>clock 48: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="868" y="64" width="11" height="14" rx="2"><title>clock 49: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="881" y="64" width="11" height="14" rx="2"><title>clock 50: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="894" y="64" width="11" height="14" rx="2"><title>clock 51: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="907" y="64" width="11" height="14" rx="2"><title>clock 52: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="920" y="64" width="11" height="14" rx="2"><title>clock 53: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="933" y="64" width="11" height="14" rx="2"><title>clock 54: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="946" y="64" width="11" height="14" rx="2"><title>clock 55: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="959" y="64" width="11" height="14" rx="2"><title>clock 56: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="972" y="64" width="11" height="14" rx="2"><title>clock 57: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="985" y="64" width="11" height="14" rx="2"><title>clock 58: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="998" y="64" width="11" height="14" rx="2"><title>clock 59: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="1011" y="64" width="11" height="14" rx="2"><title>clock 60: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="1024" y="64" width="11" height="14" rx="2"><title>clock 61: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="1037" y="64" width="11" height="14" rx="2"><title>clock 62: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="1050" y="64" width="11" height="14" rx="2"><title>clock 63: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="1063" y="64" width="11" height="14" rx="2"><title>clock 64: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="1076" y="64" width="11" height="14" rx="2"><title>clock 65: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="1089" y="64" width="11" height="14" rx="2"><title>clock 66: pull block
+waits: no byte from the host yet</title></rect>
+<rect class="wait" x="1102" y="64" width="11" height="14" rx="2"><title>clock 67: pull block
+waits: no byte from the host yet</title></rect>
+<text class="note amber" x="299" y="75">← waits for the byte</text>
+<text class="note amber" x="663" y="165">← the queue is full: waits</text>
+<text class="head" x="8" y="263">the queue</text>
+<g class="w" data-w="1">
+<text class="lbl" x="222" y="285" text-anchor="end"><tspan fill="#e8590c" font-weight="700">1</tspan> start bit = 0</text>
+<rect x="322" y="275" width="11" height="12" rx="3" fill="#e8590c" opacity="0.85"/>
+<line x1="334" y1="281.0" x2="334" y2="281.0" stroke="#e8590c" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M334,275 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#e8590c"/>
+<line x1="334" y1="287" x2="334" y2="502" stroke="#e8590c" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 1: start bit = 0
+runs at clock 6, in the queue in clocks 7 to 7
+reaches the pin at 2048 ticks = clock 8 + 0 ticks</title></g>
+<g class="w" data-w="2">
+<text class="lbl" x="222" y="303" text-anchor="end"><tspan fill="#1c7ed6" font-weight="700">2</tspan> bit 0 = 1</text>
+<rect x="361" y="293" width="50" height="12" rx="3" fill="#1c7ed6" opacity="0.85"/>
+<line x1="412" y1="299.0" x2="417.3" y2="299.0" stroke="#1c7ed6" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M417.3,293 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#1c7ed6"/>
+<line x1="417.3" y1="305" x2="417.3" y2="502" stroke="#1c7ed6" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 2: bit 0 = 1
+runs at clock 9, in the queue in clocks 10 to 13
+reaches the pin at 3688 ticks = clock 14 + 104 ticks</title></g>
+<g class="w" data-w="3">
+<text class="lbl" x="222" y="321" text-anchor="end"><tspan fill="#2f9e44" font-weight="700">3</tspan> bit 1 = 0</text>
+<rect x="400" y="311" width="89" height="12" rx="3" fill="#2f9e44" opacity="0.85"/>
+<line x1="490" y1="317.0" x2="500.6" y2="317.0" stroke="#2f9e44" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M500.6,311 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#2f9e44"/>
+<line x1="500.6" y1="323" x2="500.6" y2="502" stroke="#2f9e44" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 3: bit 1 = 0
+runs at clock 12, in the queue in clocks 13 to 19
+reaches the pin at 5328 ticks = clock 20 + 208 ticks</title></g>
+<g class="w" data-w="4">
+<text class="lbl" x="222" y="339" text-anchor="end"><tspan fill="#ae3ec9" font-weight="700">4</tspan> bit 2 = 1</text>
+<rect x="439" y="329" width="141" height="12" rx="3" fill="#ae3ec9" opacity="0.85"/>
+<line x1="581" y1="335.0" x2="583.8" y2="335.0" stroke="#ae3ec9" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M583.8,329 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#ae3ec9"/>
+<line x1="583.8" y1="341" x2="583.8" y2="502" stroke="#ae3ec9" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 4: bit 2 = 1
+runs at clock 15, in the queue in clocks 16 to 26
+reaches the pin at 6968 ticks = clock 27 + 56 ticks</title></g>
+<g class="w" data-w="5">
+<text class="lbl" x="222" y="357" text-anchor="end"><tspan fill="#f08c00" font-weight="700">5</tspan> bit 3 = 0</text>
+<rect x="478" y="347" width="180" height="12" rx="3" fill="#f08c00" opacity="0.85"/>
+<line x1="659" y1="353.0" x2="667.1" y2="353.0" stroke="#f08c00" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M667.1,347 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#f08c00"/>
+<line x1="667.1" y1="359" x2="667.1" y2="502" stroke="#f08c00" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 5: bit 3 = 0
+runs at clock 18, in the queue in clocks 19 to 32
+reaches the pin at 8608 ticks = clock 33 + 160 ticks</title></g>
+<g class="w" data-w="6">
+<text class="lbl" x="222" y="375" text-anchor="end"><tspan fill="#0c8599" font-weight="700">6</tspan> bit 4 = 1</text>
+<rect x="517" y="365" width="232" height="12" rx="3" fill="#0c8599" opacity="0.85"/>
+<line x1="750" y1="371.0" x2="750.4" y2="371.0" stroke="#0c8599" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M750.4,365 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#0c8599"/>
+<line x1="750.4" y1="377" x2="750.4" y2="502" stroke="#0c8599" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 6: bit 4 = 1
+runs at clock 21, in the queue in clocks 22 to 39
+reaches the pin at 10248 ticks = clock 40 + 8 ticks</title></g>
+<g class="w" data-w="7">
+<text class="lbl" x="222" y="393" text-anchor="end"><tspan fill="#d6336c" font-weight="700">7</tspan> bit 5 = 1</text>
+<rect x="556" y="383" width="271" height="12" rx="3" fill="#d6336c" opacity="0.85"/>
+<line x1="828" y1="389.0" x2="833.7" y2="389.0" stroke="#d6336c" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M833.7,383 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#d6336c"/>
+<line x1="833.7" y1="395" x2="833.7" y2="502" stroke="#d6336c" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 7: bit 5 = 1
+runs at clock 24, in the queue in clocks 25 to 45
+reaches the pin at 11888 ticks = clock 46 + 112 ticks</title></g>
+<g class="w" data-w="8">
+<text class="lbl" x="222" y="411" text-anchor="end"><tspan fill="#5f3dc4" font-weight="700">8</tspan> bit 6 = 0</text>
+<rect x="595" y="401" width="310" height="12" rx="3" fill="#5f3dc4" opacity="0.85"/>
+<line x1="906" y1="407.0" x2="917" y2="407.0" stroke="#5f3dc4" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M917,401 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#5f3dc4"/>
+<line x1="917" y1="413" x2="917" y2="502" stroke="#5f3dc4" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 8: bit 6 = 0
+runs at clock 27, in the queue in clocks 28 to 51
+reaches the pin at 13528 ticks = clock 52 + 216 ticks</title></g>
+<g class="w" data-w="9">
+<text class="lbl" x="222" y="429" text-anchor="end"><tspan fill="#74b816" font-weight="700">9</tspan> bit 7 = 0</text>
+<rect x="660" y="419" width="336" height="12" rx="3" fill="#74b816" opacity="0.85"/>
+<line x1="997" y1="425.0" x2="1000.2" y2="425.0" stroke="#74b816" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M1000.2,419 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#74b816"/>
+<line x1="1000.2" y1="431" x2="1000.2" y2="502" stroke="#74b816" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 9: bit 7 = 0
+runs at clock 32, in the queue in clocks 33 to 58
+reaches the pin at 15168 ticks = clock 59 + 64 ticks</title></g>
+<g class="w" data-w="10">
+<text class="lbl" x="222" y="447" text-anchor="end"><tspan fill="#c92a2a" font-weight="700">10</tspan> stop bit = 1</text>
+<rect x="751" y="437" width="323" height="12" rx="3" fill="#c92a2a" opacity="0.85"/>
+<line x1="1075" y1="443.0" x2="1083.5" y2="443.0" stroke="#c92a2a" stroke-width="1.5" stroke-dasharray="2 2"/>
+<path d="M1083.5,437 l4,6.0 l-4,6.0 l-4,-6.0z" fill="#c92a2a"/>
+<line x1="1083.5" y1="449" x2="1083.5" y2="502" stroke="#c92a2a" stroke-width="1" stroke-dasharray="1 3" opacity="0.7"/>
+<title>write 10: stop bit = 1
+runs at clock 39, in the queue in clocks 40 to 64
+reaches the pin at 16808 ticks = clock 65 + 168 ticks</title></g>
+<text class="lbl" x="222" y="471" text-anchor="end">writes in the queue</text>
+<text class="num" x="236.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="249.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="262.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="275.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="288.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="301.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="314.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="327.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="340.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="353.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="366.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="379.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="392.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="405.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="418.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="431.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="444.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="457.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="470.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="483.5" y="471" text-anchor="middle">3</text>
+<text class="num" x="496.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="509.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="522.5" y="471" text-anchor="middle">3</text>
+<text class="num" x="535.5" y="471" text-anchor="middle">3</text>
+<text class="num" x="548.5" y="471" text-anchor="middle">3</text>
+<text class="full" x="561.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="574.5" y="471" text-anchor="middle">4</text>
+<text class="num" x="587.5" y="471" text-anchor="middle">3</text>
+<text class="full" x="600.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="613.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="626.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="639.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="652.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="665.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="678.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="691.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="704.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="717.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="730.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="743.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="756.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="769.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="782.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="795.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="808.5" y="471" text-anchor="middle">4</text>
+<text class="full" x="821.5" y="471" text-anchor="middle">4</text>
+<text class="num" x="834.5" y="471" text-anchor="middle">3</text>
+<text class="num" x="847.5" y="471" text-anchor="middle">3</text>
+<text class="num" x="860.5" y="471" text-anchor="middle">3</text>
+<text class="num" x="873.5" y="471" text-anchor="middle">3</text>
+<text class="num" x="886.5" y="471" text-anchor="middle">3</text>
+<text class="num" x="899.5" y="471" text-anchor="middle">3</text>
+<text class="num" x="912.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="925.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="938.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="951.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="964.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="977.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="990.5" y="471" text-anchor="middle">2</text>
+<text class="num" x="1003.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="1016.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="1029.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="1042.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="1055.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="1068.5" y="471" text-anchor="middle">1</text>
+<text class="num" x="1081.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="1094.5" y="471" text-anchor="middle">0</text>
+<text class="num" x="1107.5" y="471" text-anchor="middle">0</text>
+<text class="head" x="8" y="493">the pin</text>
+<text class="lbl green" x="222" y="525" text-anchor="end">pin 0 (tx)</text>
+<path class="pin" d="M230,536 L256,536 L256,506 L334,506 L334,536 L417.3,536 L417.3,506 L500.6,506 L500.6,536 L583.8,536 L583.8,506 L667.1,506 L667.1,536 L750.4,536 L750.4,506 L917,506 L917,536 L1083.5,536 L1083.5,506 L1114,506"/>
+</svg>
+</div>
+<p class="key"><span style="background:var(--blue)"></span>runs in this clock
+<span style="background:var(--amber);opacity:.45"></span>waits in this clock
+<span style="background:#1c7ed6"></span>a write in the queue ◆ its instant on the pin.
+Point at a write to follow it.</p>
+
+<p>The program runs ahead of the pin: the loop takes 3 clocks a bit, the bit lasts 6.4 (or 434),
+so after 4 bits the queue is full and <code>out</code> waits for a place. From then on a write enters
+the queue when an older one leaves. The only thing that matters is that each write enters at least
+2 clocks before its instant; the last column says by how much each one did.</p>
+
+<table id="writes">
+<tr><th>#</th><th>write</th><th>instruction</th><th>runs at clock</th><th>in the queue, clocks</th>
+<th>instant, ticks</th><th>= clock + ticks</th><th>clocks early</th></tr>
+<tr class="w" data-w="1"><td><b style="color:#e8590c">1</b></td><td>start bit = 0</td><td><code>set pins, 0 @t</code></td><td>6</td><td>7 to 7</td><td>2048</td><td>clock 8 + 0</td><td>2.0</td></tr>
+<tr class="w" data-w="2"><td><b style="color:#1c7ed6">2</b></td><td>bit 0 = 1</td><td><code>out pins, 1 @t</code></td><td>9</td><td>10 to 13</td><td>3688</td><td>clock 14 + 104</td><td>5.4</td></tr>
+<tr class="w" data-w="3"><td><b style="color:#2f9e44">3</b></td><td>bit 1 = 0</td><td><code>out pins, 1 @t</code></td><td>12</td><td>13 to 19</td><td>5328</td><td>clock 20 + 208</td><td>8.8</td></tr>
+<tr class="w" data-w="4"><td><b style="color:#ae3ec9">4</b></td><td>bit 2 = 1</td><td><code>out pins, 1 @t</code></td><td>15</td><td>16 to 26</td><td>6968</td><td>clock 27 + 56</td><td>12.2</td></tr>
+<tr class="w" data-w="5"><td><b style="color:#f08c00">5</b></td><td>bit 3 = 0</td><td><code>out pins, 1 @t</code></td><td>18</td><td>19 to 32</td><td>8608</td><td>clock 33 + 160</td><td>15.6</td></tr>
+<tr class="w" data-w="6"><td><b style="color:#0c8599">6</b></td><td>bit 4 = 1</td><td><code>out pins, 1 @t</code></td><td>21</td><td>22 to 39</td><td>10248</td><td>clock 40 + 8</td><td>19.0</td></tr>
+<tr class="w" data-w="7"><td><b style="color:#d6336c">7</b></td><td>bit 5 = 1</td><td><code>out pins, 1 @t</code></td><td>24</td><td>25 to 45</td><td>11888</td><td>clock 46 + 112</td><td>22.4</td></tr>
+<tr class="w" data-w="8"><td><b style="color:#5f3dc4">8</b></td><td>bit 6 = 0</td><td><code>out pins, 1 @t</code></td><td>27</td><td>28 to 51</td><td>13528</td><td>clock 52 + 216</td><td>25.8</td></tr>
+<tr class="w" data-w="9"><td><b style="color:#74b816">9</b></td><td>bit 7 = 0</td><td><code>out pins, 1 @t</code></td><td>32</td><td>33 to 58</td><td>15168</td><td>clock 59 + 64</td><td>27.2</td></tr>
+<tr class="w" data-w="10"><td><b style="color:#c92a2a">10</b></td><td>stop bit = 1</td><td><code>set pins, 1 @t</code></td><td>39</td><td>40 to 64</td><td>16808</td><td>clock 65 + 168</td><td>26.7</td></tr>
+</table>
+
+<p>Look at the last two columns: the instructions always run on a clock, the instants don't. Each bit
+is 1640 ticks, 6 clocks and 104 ticks, so each edge falls 104 ticks further into its clock than the
+one before (wrapping round at 256). With the real bit, 434 clocks and 8 ticks, it's 8 ticks a bit.</p>
+
+<p>The same view for any program, with its pipeline stages, is on the <a href="uart_tx_pipeline.html">pipeline
+page</a>, made by <code>scripts/timeline.py</code>; write and run your own in the <a href="./">simulator</a>.</p>
+</main>
+<script>
+// Pointing at a write lights it up everywhere: its instruction, its bar, its instant, its row.
+const page = document.querySelector("main");
+for (const el of document.querySelectorAll(".w")) {
+  el.addEventListener("mouseenter", () => {
+    page.classList.add("dim");
+    for (const o of document.querySelectorAll(`.w[data-w="${el.dataset.w}"]`)) o.classList.add("on");
+  });
+  el.addEventListener("mouseleave", () => {
+    page.classList.remove("dim");
+    for (const o of document.querySelectorAll(".w.on")) o.classList.remove("on");
+  });
+}
+document.getElementById("theme").onclick = () => {
+  const light = document.body.classList.toggle("light");
+  localStorage.setItem("ts-theme", light ? "light" : "dark");
+};
+</script>
+</body>
+</html>
