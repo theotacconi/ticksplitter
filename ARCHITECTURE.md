@@ -206,9 +206,9 @@ timed inputs read the pad directly.
 
 A PIO block usually has several state machines. Time isn't free: 32-bit instants, write queues and
 event queues doubled the size of each one, and a second state machine doesn't fit the chip's area
-(a trial layout with two failed placement). So the Tiny Tapeout chip has one. It still runs two protocols at once: the
-PAU keeps one on its own bit clock while the program runs the other, as the UART-to-SPI bridge in
-[programs/bridge/](programs/bridge/) does. The model and the Verilog keep support for two and four
+(a trial layout with two failed placement). So the Tiny Tapeout chip has one. It still runs two
+protocols at once: the PAU keeps one on its own bit clock while the program runs the other, as the
+UART-to-SPI bridge in [programs/bridge/](programs/bridge/) does. The model and the Verilog keep support for two and four
 state machines, sharing the same time.
 
 ## In numbers
