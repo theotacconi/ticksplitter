@@ -196,6 +196,29 @@ AX88179A): the laptop's own Realtek ports, which linked in the afternoon, no lon
 evening. The link came up within 1.7 s of the first pulse and went down within 0.3 s of the
 last, every time. Before the USB and Ethernet demos the video shows each cable, photographed.
 
+## After the video
+
+Two more, measured on 2026-12-02 and 03 with the same board, the Pico on the peripherals wiring
+and a logic analyzer on pio 0 to 7; each a script that prints its numbers and a log.
+
+**Two protocols at once.** The chip has one state machine, but its line layer (the PAU) keeps
+its own bit clock: `programs/bridge/spi_uart.asm` follows the Pico's SPI clock while the PAU sends
+each byte as a UART frame, and `uart_spi.asm` receives UART frames on the PAU while the program
+is an SPI master. `python3 board/bridge.py`: the Pico's SPI controller in, its UART out, at 250 to
+889 kHz and 115200 baud to 3 Mbaud; the Pico's UART in, the SPI read by the analyzer with sigrok's
+decoder. Every byte through, 12 trials of 12 ([captures/bridge.txt](captures/bridge.txt)).
+
+**The input corrected from the host.** The FPGA's carry-chain taps are uneven: read with the
+chip's own conversion, the input's error depends on where in the clock the edge falls, 25 ticks
+peak to peak (3.6 ns). `python3 board/density.py` puts the chip in raw mode, where it reports
+each edge's tap code, and builds a table from how often each code comes up over edges at every
+phase (the Pico's PIO): the code density test. On edges not used to build it, the error went to
+13 to 14 ticks peak to peak and its spread from 1.23 to 0.61 ns. What is left is one code, tap
+74 of every line, 13 to 16 ticks wide: a table cannot split a code
+([captures/density.txt](captures/density.txt), figure
+[docs/figures/density_inl.svg](../docs/figures/density_inl.svg)). It is how the silicon's lines
+will be calibrated too: raw codes and a table on the host, no new hardware.
+
 ## The numbers
 
 | Demo | Measured |
@@ -206,6 +229,8 @@ last, every time. Before the USB and Ethernet demos the video shows each cable, 
 | UART margin | −5.40 % to +3.83 % of the real baud (923077), sampling 0.07 bit late |
 | USB | enumerated by Linux in 0.35 s: 9 control requests, address 11, configuration 1, "Ticksplitter" in `lsusb`; the same on each replug |
 | Ethernet | a PC's 10BASE-T link up within 1.7 s of the first link pulse, down within 0.3 s of the last; three times out of three |
+| Bridges | UART to SPI and SPI to UART on one SM: 12 trials of 12, every byte, up to 3 Mbaud |
+| Code density | input INL 25 to 14 ticks peak to peak, single-shot spread 1.23 to 0.61 ns |
 
 ## Run it yourself
 
