@@ -125,3 +125,20 @@ a: 10815 of 11138 ports proved, 323 undecided
   table rise: INL +0.1 -0.1 -0.2 +0.0 -0.2 +0.2 +0.5 +0.2 -0.0 +0.2 -0.1 -0.2 -0.2 -0.0 -0.4 +0.0; peak to peak 0.9 ticks (68 ps), error sd 0.62 ticks (48 ps), 384 edges
   table fall: INL -0.3 -0.2 -0.4 -0.1 +0.2 -0.2 -0.2 +0.1 -0.1 +0.2 +0.4 +0.3 +0.1 +0.3 +0.2 -0.2; peak to peak 0.8 ticks (59 ps), error sd 0.59 ticks (46 ps), 384 edges
   REF_RISE 67.0 REF_FALL 73.0 taps a half clock
+
+## in test/: make GATES=yes GL_SDF=1 CORNER=<c> COCOTB_TEST_FILTER=<test>, for test_timed_input, test_timed_output, test_selftest
+# fast: 3 runs passed, 0 failed
+  timed_input: scale 0.9754, latency rising -19313.7 ps, falling -19414.7 ps
+  timed_output: scale 1.0198, latency rising -18.0 ps, falling -265.2 ps
+  selftest rise: latency 3700 ps, scale 1.0243, residual within 211 ps (f = 80)
+  selftest fall: latency 3626 ps, scale 1.0290, residual within 200 ps (f = 208)
+# typ: 3 runs passed, 0 failed
+  timed_input: scale 0.9800, latency rising +975.3 ps, falling +822.6 ps
+  timed_output: scale 1.0115, latency rising -39.1 ps, falling -438.1 ps
+  selftest rise: latency 5831 ps, scale 1.0100, residual within 277 ps (f = 180)
+  selftest fall: latency 5653 ps, scale 1.0190, residual within 253 ps (f = 179)
+# slow: 3 runs passed, 0 failed
+  timed_input: scale 1.0226, latency rising +1330.0 ps, falling +1206.9 ps
+  timed_output: scale 1.0099, latency rising -26.7 ps, falling -734.8 ps
+  selftest rise: latency 9319 ps, scale 1.0075, residual within 214 ps (f = 61)
+  selftest fall: latency 9186 ps, scale 1.0062, residual within 279 ps (f = 136)

@@ -251,6 +251,9 @@ fact names where it was measured; the commits are in this repository's history.
   11138 of 11138, RTL vs synthesis 10815 by the sweep, 323 to per-port SAT; code density at gate
   level (`test_code_density`): input INL 1.8-2.9 ticks with the chip's conversion, 0.7-0.9 with
   the host's table, REF 108 / 117 taps a half clock typ (89 ps a tap), 164 / 174 fast, 67 / 73 slow.
+  Timed tests at gate level all pass; self-test worst residual 211 / 277 / 279 ps (fast / typ /
+  slow; 200 / 253 / 214 for the other polarity), scales 1.006-1.029; timed input scale
+  0.975 / 0.980 / 1.023 (the sealed predictions' basis was the earlier layout: 178-260 ps).
 - **A placed edge in picoseconds** (`test/timing/placer_ps.py`, on a gds run's `final/sdf`; 20 s):
   every select's path traced backward through the routed SDF, every instant and G checked, so a
   proof under STA's delays (with placer.sby and placement.sby). gds 46502057922, latency per

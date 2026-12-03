@@ -140,8 +140,9 @@ the delays are: on the hardened netlist.
 - **At gate level with routed delays** (OpenSTA's SDF for each corner, `test/gl_sdf.py`): the
   timed cocotb tests check intervals, fitting one latency per polarity; an input tap is about
   89 ps (the reference line holds 108 rising and 117 falling taps a half clock), a placer's 59 ps
-  (typical, the submitted layout: `test/timing/v1-safe.txt`). The chip's self-test (each fraction placed and measured back): worst
-  residual 178 to 260 ps over the corners. **tested**
+  (typical, the submitted layout: `test/timing/v1-safe.txt`). The chip's self-test (each
+  fraction placed and measured back): worst residual 200 to 279 ps over the corners and
+  polarities. **tested**
 - **A placed edge in picoseconds** (`test/timing/placer_ps.py`): every select's path traced
   through the routed SDF of the submitted layout (gds run 46862234270), every instant checked:
   ±125 / 189 / 197 ps (fast / typical / slow) with nominal delays and the best gain; ±298 ps
@@ -168,7 +169,9 @@ the delays are: on the hardened netlist.
 - **Sealed predictions** (`test/silicon/predictions.json`, sha256 `07f5c000...`, committed
   2026-12-01): taps per clock 130-350, every pin's scale 0.99-1.04, worst residual ≤ 340 ps, each
   with its basis. `test/silicon/compare.py` checks the first chip's measurement against them;
-  nothing in the file changes after it arrives. **silicon only**
+  nothing in the file changes after it arrives. Their basis is the earlier layout's gate level
+  (self-test 178 to 260 ps); on the submitted layout the same tests give 200 to 279 ps and scales
+  1.006 to 1.029, inside both bounds. **silicon only**
 
 ## Flexibility, shown blind
 
