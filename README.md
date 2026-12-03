@@ -66,35 +66,28 @@ So the program works on the clock, but what it *programs* is finer than the cloc
 ```asm
 .unit 1                  ; durations count in units of 2 ticks
 .x 55556                 ; x = one bit: 111112 ticks = 434 clocks + 8 ticks
-.set_pins 0 1            ; set writes pin 0
-.out_pins 0              ; out writes pin 0
-.timed_out 0             ; pin 0 gets a delay line: its edges land on their tick
+.set_pins 0 1            ; the instruction 'set' writes to pin 0, 1 bit wide
+.out_pins 0              ; the instruction 'out' writes to pin 0
+.timed_out 0             ; pin 0 gets a delay line
 
-                                    ; clocks it takes
-    set pins, 1                     ; 1    the line idles high
-    set pindirs, 1                  ; 1    pin 0 is an output
+    set pins, 1                     ; the line idles high
+    set pindirs, 1                  ; pin 0 is an output (dir = 1)
 .wrap_target
-    pull block                      ; 1, or WAITS until the host sends a byte
-    time at least now + 768ticks    ; 1    T = 3 clocks from now (or later, if T already is)
-    set pins, 0 @t                  ; 1    start bit: queued, the pin falls at T
-    set y, 7                        ; 1    8 data bits
+    pull block                      ; pulls a byte from FIFO to OSR or WAITS until the host sends a byte
+    time at least now + 768ticks    ; T = 3 clocks from now (or later, if T already is)
+    set pins, 0 @t                  ; start bit: queued, the pin falls at T
+    set y, 7                        ; counter for 8 data bits
 bit:
-    time + x                        ; 1    T moves one bit on
-    out pins, 1 @t                  ; 1, or WAITS while the queue is full: next bit, at T
-    jmp y--, bit                    ; 1
-    time + x                        ; 1
-    set pins, 1 @t                  ; 1, or WAITS while the queue is full: stop bit, at T
-    time + x                        ; 1    the next byte may start here
-.wrap                               ; 0    back to pull block, for free
+    time + x                        ; T moves one bit on
+    out pins, 1 @t                  ; schedules next bit by pushing to queue or WAITS while the queue is full: next bit, at T
+    jmp y--, bit                    ; decrements y and jumps to cycle
+    
+    time + x                        
+    set pins, 1 @t                  ; schedules stop bit
+    
+    time + x                        ; move T for the next byte
+.wrap                               ; back to pull block, for free
 ```
-
-Follow one byte:
-
-1. `pull block` waits for the host. When a byte comes, it runs.
-2. `time at least now + 768ticks` puts `T` 3 clocks ahead of `now`. Why 3? The next instruction runs one clock later, and a queued change needs to be there at least 2 clocks before its instant: the hardware takes it out of the queue in the clock before, to pick the right tap of the delay line.
-3. `set pins, 0 @t` runs and the start bit enters the queue. The pin falls 2 clocks later, at `T`.
-4. The loop: `time + x`, `out pins, 1 @t`, `jmp`. Three clocks to queue a bit that lasts 434. The program runs far ahead of the pin: after 4 bits the queue is full, and `out` waits until the oldest change leaves. The program isn't slow, it's early.
-5. The stop bit, and a last `time + x` marks where the next byte can begin. If the host has already sent one, `T` is still ahead of `now`, `time at least` keeps it, and the next start bit follows with no gap.
 
 [How a program runs](https://theotacconi.github.io/ticksplitter/uart_tx_run.html) shows exactly this on the model, with the real bit: every instruction in its clock, which ones wait and for how long, and the 4 places of the queue, each change numbered from the clock it enters to the tick it reaches the pin. Each change sits in the queue for about four bits.
 
@@ -179,7 +172,7 @@ An experiment goes the other way: [sim/learn/learn.py](sim/learn/learn.py) takes
 The documents written for people are this page, [ARCHITECTURE.md](ARCHITECTURE.md), [MANUAL.md](MANUAL.md) and [WRITEUP.md](WRITEUP.md); the rest of the repository is code, tests and the notes the agents work from. Questions and suggestions are welcome as issues.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the chip works, block by block, with no chip design background needed.
-- [MANUAL.md](MANUAL.md): how to write programs, with three examples step by step; [docs/reference.md](docs/reference.md) has every instruction and its encoding.
+- [MANUAL.md](MANUAL.md): how to write programs: a reference card, the syntax, the configuration directives, loops and time, and three examples step by step; [docs/reference.md](docs/reference.md) has every instruction and its encoding.
 - [sim/model/ISA.md](sim/model/ISA.md) and [sim/model/HOST.md](sim/model/HOST.md): the exact specification of the instruction set and the host interface.
 - [WRITEUP.md](WRITEUP.md): how we built it and, mostly, how we checked it.
 - [docs/info.md](docs/info.md): the datasheet.
