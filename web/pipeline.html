@@ -48,12 +48,12 @@ async function main() {
     run.src = await (await get(new URL(run.program, base))).text();
     run.name = run.program.split("/").pop();
   }
-  status.textContent = `Running ${run.name} for ${run.clocks} clocks…`;
+  status.textContent = `Running ${run.name}…`;
   await new Promise((r) => setTimeout(r, 20));
   py.globals.set("RUN", py.toPy(run));
-  const html = py.runPython(`sim_web.pipeline(RUN["src"], list(RUN["words"]), RUN["clocks"],
-                                               [tuple(e) for e in RUN.get("edges") or []],
-                                               name=RUN.get("name") or "program.asm", back="index.html")`);
+  const html = py.runPython(`sim_web.trace(RUN["src"], list(RUN["words"]), RUN.get("clocks"),
+                                            [tuple(e) for e in RUN.get("edges") or []],
+                                            name=RUN.get("name") or "program.asm", view="pipeline")["html"]`);
   document.open(); document.write(html); document.close();
 }
 

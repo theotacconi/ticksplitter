@@ -8,14 +8,14 @@
   /* The palette of scripts/timeline.py's page (and docs/figures): keep the two in step. */
   :root {
     --bg: #121316; --panel: #161b22; --border: #282a30; --text: #e0e0e0; --muted: #64748b;
-    --yellow: #facc15; --blue: #38bdf8; --green: #22c55e; --amber: #f59e0b; --purple: #a78bfa;
-    --pink: #ec4899; --teal: #14b8a6; --red: #ef4444; --btn: #1e222b; --btn-hover: #262b36;
+    --blue: #38bdf8; --green: #22c55e; --amber: #f59e0b; --red: #ef4444;
+    --btn: #1e222b; --btn-hover: #262b36;
     --mono: 'SF Mono', Menlo, Monaco, Consolas, 'Courier New', monospace;
   }
   body.light {
     --bg: #ffffff; --panel: #f6f8fa; --border: #d0d7de; --text: #1f2328; --muted: #57606a;
-    --yellow: #9a6700; --blue: #0969da; --green: #1a7f37; --amber: #bc4c00; --purple: #8250df;
-    --pink: #bf3989; --teal: #0f766e; --red: #cf222e; --btn: #f6f8fa; --btn-hover: #eaeef2;
+    --blue: #0969da; --green: #1a7f37; --amber: #bc4c00; --red: #cf222e;
+    --btn: #f6f8fa; --btn-hover: #eaeef2;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 12.5px/1.45 var(--mono); }
@@ -35,37 +35,46 @@
   button.primary { color: var(--green); border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.12); }
   select { max-width: 280px; }
   input#file { display: none; }
-  main { padding: 14px 16px 40px; display: grid; gap: 12px; }
+  main { padding: 14px 16px 40px; display: grid; gap: 14px; }
   .note { color: var(--muted); margin: 0; }
+  code { color: var(--text); }
   textarea { width: 100%; background: var(--bg); resize: vertical; white-space: pre; tab-size: 4;
              line-height: 1.5; padding: 8px 10px; }
-  #src { height: 46vh; min-height: 200px; }
-  .inputs { display: grid; grid-template-columns: 1.2fr 110px 1.6fr; gap: 10px; }
-  @media (max-width: 800px) { .inputs { grid-template-columns: 1fr; } }
-  label { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
-  .inputs input { width: 100%; background: var(--bg); }
-  #edges { height: 58px; }
+  #src { min-height: 160px; max-height: 70vh; }
+  h2 { margin: 0 0 8px; font-size: 13px; }
+  h2 span { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .inputs { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  .field { flex: 1 1 320px; }
+  .field.small { flex: 0 0 130px; }
+  .field input { width: 100%; background: var(--bg); }
+  .help { color: var(--muted); font-size: 11px; margin: 4px 0 0; }
+  label { display: block; margin-bottom: 4px; }
+  #edges { height: 84px; }
+  .more { margin: 8px 0 0; display: flex; gap: 16px; font-size: 11.5px; }
+  .more:empty { display: none; }
   .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .actions button { padding: 6px 16px; font-weight: 600; }
   .status { color: var(--muted); }
   .err { color: var(--red); }
-  #plot { width: 100%; display: block; border: 1px solid var(--border); border-radius: 6px;
-          background: var(--bg); touch-action: none; cursor: grab; }
-  .bar { display: flex; gap: 8px; align-items: center; color: var(--muted); flex-wrap: wrap; }
-  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  .late { color: var(--amber); }
+  #tl { width: 100%; height: max(460px, 72vh); border: 1px solid var(--border); border-radius: 6px;
+        display: block; background: var(--bg); }
+  .cols { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 14px; }
   @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+  .cols label { color: var(--muted); font-size: 11px; }
   .scroll { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 3px 10px; border-bottom: 1px solid var(--border); }
   th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--panel); }
   td:first-child, th:first-child { text-align: left; }
+  td.in { color: var(--muted); }
 </style>
 </head>
 <body>
 <header>
   <h1>Ticksplitter</h1>
   <select id="ex" title="An example with its inputs, or any program of the repository"></select>
-  <label class="btn" for="file" style="margin:0;color:var(--text);font-size:12px">Open file…</label>
+  <label class="btn" for="file" style="margin:0">Open file…</label>
   <input id="file" type="file" accept=".asm,.s,.txt">
   <div class="spacer"></div>
   <a href="https://github.com/theotacconi/ticksplitter/blob/main/MANUAL.md">Manual</a>
@@ -77,28 +86,48 @@
 <main>
   <p class="note" id="note"></p>
   <textarea id="src" spellcheck="false" aria-label="Program"></textarea>
-  <div class="inputs">
-    <div><label for="words">Host words to the TX FIFO (hex)</label><input id="words"></div>
-    <div><label for="clocks">Clocks</label><input id="clocks" type="number" min="1" max="200000"></div>
-    <div><label for="edges">Edges on input pins: instant (ticks), pin, level; one per line</label>
-         <textarea id="edges" spellcheck="false"></textarea></div>
-  </div>
+
+  <section>
+    <h2>Inputs<span>what goes into the chip; only what this program reads is shown</span></h2>
+    <div class="inputs">
+      <div class="field" id="f-words">
+        <label for="words">From the host: words to the TX FIFO</label>
+        <input id="words" placeholder="0x55 0x0f" spellcheck="false">
+        <p class="help">16-bit words the host writes; the program takes them with <code>pull</code>
+          and shifts them out with <code>out</code>. For uart_tx, the bytes it sends.</p>
+      </div>
+      <div class="field" id="f-edges">
+        <label for="edges">On input pins: edges arriving from outside</label>
+        <textarea id="edges" spellcheck="false" placeholder="5157 5 1&#10;5257 4 1"></textarea>
+        <p class="help">One per line: the instant in ticks (256 a clock), the pin, the level it goes to.
+          For a receiver, the signal it listens to.</p>
+      </div>
+      <div class="field small">
+        <label for="clocks">Clocks</label>
+        <input id="clocks" placeholder="auto" inputmode="numeric">
+        <p class="help">Empty: until the program is done.</p>
+      </div>
+    </div>
+    <p class="more" id="more"></p>
+  </section>
+
   <div class="actions">
     <button id="run" class="primary" disabled title="Ctrl+Enter">Loading the model…</button>
     <button id="pipe" disabled title="The same run, clock by clock, in a new tab">Pipeline ↗</button>
     <span class="status" id="status"></span>
   </div>
 
-  <svg id="plot" height="120" role="img" aria-label="The pins' levels over time"></svg>
-  <div class="bar">
-    <button id="fit">Fit</button><button id="zin">Zoom +</button><button id="zout">Zoom −</button>
-    <span id="win"></span><span>· drag to pan, scroll to zoom; zoomed in, the tick grid appears</span>
-  </div>
-  <div class="cols">
-    <div><label>Pin changes, at their instants</label><div class="scroll"><table id="edgetab"></table></div></div>
-    <div><label>RX FIFO (to the host)</label><div class="scroll"><table id="rxtab"></table></div>
-         <label style="margin-top:10px">Errors</label><div id="errs" class="status"></div></div>
-  </div>
+  <section id="outputs" hidden>
+    <h2>Outputs<span>what comes out: the pins, at their tick, and the words for the host</span></h2>
+    <iframe id="tl" title="Timeline"></iframe>
+    <div class="cols">
+      <div><label>Pin changes, at their instants (in: played on an input pin)</label>
+           <div class="scroll"><table id="edgetab"></table></div></div>
+      <div><label>RX FIFO: words the program pushed to the host</label>
+           <div class="scroll"><table id="rxtab"></table></div>
+           <label style="margin-top:10px">Errors</label><div id="errs" class="status"></div></div>
+    </div>
+  </section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
@@ -113,21 +142,44 @@ const get = (url) => fetch(url, { cache: "no-cache" }).then((r) => {
   return r;
 });
 const SAVED = "ticksplitter.program";    // the editor's state, kept between visits and read by pipeline.html
-const PIN_COLORS = ["--green", "--blue", "--amber", "--purple", "--pink", "--teal", "--yellow", "--red"];
 const $ = (id) => document.getElementById(id);
-let py, examples, name = "program.asm", result = null, view = [0, 1];
-
-function css(v) { return getComputedStyle(document.body).getPropertyValue(v).trim(); }
+let py, examples, name = "program.asm", shown = { words: false, edges: false };
 
 // The theme: one key for every page of the site and timeline.py's (ts-theme).
 function setTheme(light) {
   document.body.classList.toggle("light", light);
   $("theme").textContent = light ? "☾ Dark" : "☀ Light";
   localStorage.setItem("ts-theme", light ? "light" : "dark");
-  if (result) draw();
+  const w = $("tl").contentWindow;
+  if (w && w.tsTheme) w.tsTheme(light);
 }
 setTheme((localStorage.getItem("ts-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light");
 $("theme").onclick = () => setTheme(!document.body.classList.contains("light"));
+
+// Which inputs the program reads, from its text: the TX FIFO (pull, out) and input pins
+// (in pins, wait event, jmp event / pin, the timed inputs and the PAU).
+const TAKES_WORDS = /^\s*(pull|out)\b|^\s*\.pull_thresh\b/m;
+const READS_PINS = /^\s*(in\s+pins|wait\s+event|jmp\s+!?(event|pin))\b|^\s*\.(in_pins|tick_a|tick_b|pau)\b/m;
+function showInputs() {
+  const src = $("src").value;
+  const words = shown.words || TAKES_WORDS.test(src) || $("words").value.trim() !== "";
+  const edges = shown.edges || READS_PINS.test(src) || $("edges").value.trim() !== "";
+  $("f-words").hidden = !words;
+  $("f-edges").hidden = !edges;
+  const more = [];
+  if (!words) more.push(`<a href="#" data-add="words">+ words from the host</a>`);
+  if (!edges) more.push(`<a href="#" data-add="edges">+ edges on input pins</a>`);
+  if (!words && !edges) more.unshift(`<span class="status">This program reads no input.</span>`);
+  $("more").innerHTML = more.join("");
+}
+$("more").onclick = (e) => {
+  const k = e.target.dataset && e.target.dataset.add;
+  if (k) { e.preventDefault(); shown[k] = true; showInputs(); $(k).focus(); }
+};
+// The editor is as tall as the program (up to 70% of the window, then it scrolls)
+function fit() { const t = $("src"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
+let typing = 0;
+$("src").addEventListener("input", () => { fit(); clearTimeout(typing); typing = setTimeout(showInputs, 300); });
 
 async function boot() {
   $("status").textContent = "Loading Python (Pyodide)…";
@@ -151,8 +203,8 @@ async function boot() {
   $("ex").onchange = () => load($("ex").value);
   $("file").onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    $("src").value = await f.text(); name = f.name; $("ex").selectedIndex = -1;
-    $("note").textContent = `${f.name}: give it the host's words and the edges it needs, then Run.`;
+    name = f.name; fill(await f.text(), [], null, []); $("ex").selectedIndex = -1;
+    $("note").textContent = `${f.name}: give it its inputs, then Run.`;
     e.target.value = "";
   };
   const saved = JSON.parse(localStorage.getItem(SAVED) || "null");
@@ -167,8 +219,9 @@ async function boot() {
 }
 
 function state() {
+  const c = $("clocks").value.trim();
   return { name, src: $("src").value, words: parseWords($("words").value),
-           clocks: Math.min(200000, Math.max(1, parseInt($("clocks").value) || 1000)),
+           clocks: c ? Math.min(50000, Math.max(1, parseInt(c) || 1)) : null,
            edges: parseEdges($("edges").value) };
 }
 
@@ -179,9 +232,11 @@ function save() {
 
 function fill(src, words, clocks, edges) {
   $("src").value = src;
-  $("words").value = words.map((w) => "0x" + w.toString(16)).join(" ");
-  $("clocks").value = clocks;
-  $("edges").value = (edges || []).map((e) => e.join(", ")).join("\n");
+  $("words").value = (words || []).map((w) => "0x" + w.toString(16)).join(" ");
+  $("clocks").value = clocks || "";
+  $("edges").value = (edges || []).map((e) => e.join(" ")).join("\n");
+  shown = { words: false, edges: false };
+  showInputs(); fit();
 }
 
 function restore(s) {
@@ -191,8 +246,8 @@ function restore(s) {
 }
 
 async function load(choice) {
-  const ex = examples[choice] || { program: choice, words: [], clocks: 2000, edges: [],
-    note: `${choice}: its header says what it expects; give it the host's words and the edges, then Run.` };
+  const ex = examples[choice] || { program: choice, words: [], edges: [],
+    note: `${choice}: its header says what it expects; give it its inputs, then Run.` };
   const src = await (await get(new URL(ex.program, new URL("./", location.href)))).text();
   name = ex.program.split("/").pop(); fill(src, ex.words, ex.clocks, ex.edges);
   $("ex").value = choice;
@@ -208,9 +263,10 @@ function parseWords(s) {
 }
 
 function parseEdges(s) {
-  return s.split("\n").map((l) => l.split("#")[0].trim()).filter(Boolean).map((l) => {
+  return s.split(/[\n;]/).map((l) => l.split("#")[0].trim()).filter(Boolean).map((l) => {
     const v = l.split(/[\s,]+/).map(Number);
-    if (v.length !== 3 || v.some(Number.isNaN)) throw new Error(`an edge is: instant, pin, level: ${l}`);
+    if (v.length !== 3 || v.some(Number.isNaN) || v[1] < 0 || v[1] > 15 || (v[2] !== 0 && v[2] !== 1))
+      throw new Error(`an edge is: instant (ticks), pin (0-15), level (0 or 1): ${l}`);
     return v;
   });
 }
@@ -223,10 +279,13 @@ async function run() {
     save();
     py.globals.set("ARGS", py.toPy(args));
     const t0 = performance.now();
-    result = JSON.parse(py.runPython(`json.dumps(sim_web.run(ARGS["src"], list(ARGS["words"]), ARGS["clocks"], [tuple(e) for e in ARGS["edges"]]))`));
-    view = [0, result.clocks];
-    $("status").textContent = `${result.clocks} clocks in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
-    draw(); tables();
+    const out = JSON.parse(py.runPython(`json.dumps(sim_web.trace(ARGS["src"], list(ARGS["words"]), ARGS["clocks"],
+        [tuple(e) for e in ARGS["edges"]], name=ARGS["name"], view="timeline"))`));
+    const late = out.late ? ` · <span class="late">${out.late} late</span>` : " · 0 late";
+    $("status").innerHTML = `${out.clocks} clocks${late} · ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+    $("outputs").hidden = false;
+    $("tl").srcdoc = out.html;
+    tables(out, args.edges);
   } catch (e) {
     $("status").className = "status err";
     $("status").textContent = String(e.message || e).split("\n").filter(Boolean).slice(-1)[0];
@@ -238,94 +297,24 @@ function fmtClocks(ticks) {
   return ticks % 256 ? (ticks / 256).toFixed(8).replace(/0+$/, "") : String(ticks / 256);
 }
 
-const LEFT = 64, RIGHT = 12;
-function draw() {
-  const svg = $("plot");
-  const pins = Object.keys(result.pins).map(Number).sort((a, b) => a - b);
-  const W = svg.clientWidth, rowH = 46, top = 10, bottom = 26;
-  const H = top + Math.max(1, pins.length) * rowH + bottom;
-  svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const [c0, c1] = view, span = c1 - c0, plotW = W - LEFT - RIGHT;
-  const x = (ticks) => LEFT + (ticks / 256 - c0) / span * plotW;
-  const grid = css("--border"), muted = css("--muted");
-  let s = "";
-  const pxPerClock = plotW / span;
-  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000]
-                 .find((k) => k * pxPerClock >= 70) || 100000;
-  if (pxPerClock / 256 * 16 >= 4) {               // the tick grid, once 16 ticks are 4 px
-    const tstep = pxPerClock / 256 >= 3 ? 1 : 16;
-    for (let t = Math.ceil(c0 * 256 / tstep) * tstep; t <= c1 * 256; t += tstep)
-      s += `<line x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${H - bottom}" stroke="${grid}" stroke-opacity=".45"/>`;
-  }
-  for (let c = Math.ceil(c0 / step) * step; c <= c1; c += step) {
-    s += `<line x1="${x(c * 256)}" x2="${x(c * 256)}" y1="${top}" y2="${H - bottom}" stroke="${grid}"/>`;
-    s += `<text x="${x(c * 256)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="${muted}">${c}</text>`;
-  }
-  s += `<text x="8" y="${H - 8}" font-size="10" fill="${muted}">clk</text>`;
-  s += `<clipPath id="clip"><rect x="${LEFT}" y="0" width="${plotW}" height="${H}"/></clipPath>`;
-  pins.forEach((p, i) => {
-    const y0 = top + i * rowH + 8, y1 = y0 + rowH - 18, color = css(PIN_COLORS[i % PIN_COLORS.length]);
-    s += `<text x="8" y="${(y0 + y1) / 2 + 4}" font-size="11" fill="${color}">PIN ${p}</text>`;
-    const ev = result.pins[p];
-    const lv = ev.length && ev[0][0] > 0 ? 1 - ev[0][1] : (ev.length ? ev[0][1] : 0);
-    let d = `M${x(0)},${lv ? y0 : y1}`;
-    for (const [t, l] of ev) {
-      d += `H${x(t)}V${l ? y0 : y1}`;
-      if (t / 256 >= c0 && t / 256 <= c1 && pxPerClock > 40)
-        s += `<circle cx="${x(t)}" cy="${l ? y0 : y1}" r="2.5" fill="${css("--yellow")}"/>`;
-    }
-    d += `H${x(result.clocks * 256)}`;
-    s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" clip-path="url(#clip)"/>`;
-  });
-  svg.innerHTML = s;
-  $("win").textContent = `clocks ${fmtClocks(Math.round(c0 * 256))} to ${fmtClocks(Math.round(c1 * 256))}`;
-}
-
-function tables() {
+function tables(out, played) {
+  const inputs = new Set(played.map((e) => e[1]));
   let rows = "<tr><th>pin</th><th>level</th><th>instant (ticks)</th><th>(clocks)</th><th>since the last (clocks)</th></tr>";
   const all = [];
-  for (const [p, ev] of Object.entries(result.pins)) ev.forEach(([t, l], k) => all.push([t, +p, l, k ? t - ev[k - 1][0] : null]));
+  for (const [p, ev] of Object.entries(out.pins)) ev.forEach(([t, l], k) => all.push([t, +p, l, k ? t - ev[k - 1][0] : null]));
   all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (const [t, p, l, d] of all.slice(0, 2000))
-    rows += `<tr><td>${p}</td><td>${l}</td><td>${t}</td><td>${fmtClocks(t)}</td><td>${d === null ? "" : fmtClocks(d)}</td></tr>`;
+  for (const [t, p, l, d] of all.slice(0, 2000)) {
+    const cls = inputs.has(p) ? ' class="in"' : "";
+    rows += `<tr><td${cls}>${p}${inputs.has(p) ? " in" : ""}</td><td${cls}>${l}</td><td${cls}>${t}</td>`
+          + `<td${cls}>${fmtClocks(t)}</td><td${cls}>${d === null ? "" : fmtClocks(d)}</td></tr>`;
+  }
   $("edgetab").innerHTML = rows;
-  $("rxtab").innerHTML = "<tr><th>#</th><th>word</th></tr>" +
-    result.received.map((w, i) => `<tr><td>${i}</td><td>${w}</td></tr>`).join("");
-  $("errs").className = result.errors.length ? "status err" : "status";
-  $("errs").textContent = result.errors.length ? result.errors.join("; ") : "none";
+  $("rxtab").innerHTML = out.received.length
+    ? "<tr><th>#</th><th>word</th></tr>" + out.received.map((w, i) => `<tr><td>${i}</td><td>${w}</td></tr>`).join("")
+    : `<tr><td class="in">none</td></tr>`;
+  $("errs").className = out.errors.length ? "status err" : "status";
+  $("errs").textContent = out.errors.length ? out.errors.join("; ") : "none";
 }
-
-// Zoom and pan, drawn once a frame however fast the events come
-let frame = 0;
-function redraw() { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); }
-function zoom(f, at) {
-  const [c0, c1] = view, a = at ?? (c0 + c1) / 2;
-  let n0 = a - (a - c0) * f, n1 = a + (c1 - a) * f;
-  if (n1 - n0 < 0.05) return;
-  view = [Math.max(0, n0), Math.min(result.clocks, n1)]; redraw();
-}
-$("fit").onclick = () => { if (result) { view = [0, result.clocks]; redraw(); } };
-$("zin").onclick = () => result && zoom(0.5);
-$("zout").onclick = () => result && zoom(2);
-$("plot").addEventListener("wheel", (e) => {
-  if (!result) return; e.preventDefault();
-  const r = e.currentTarget.getBoundingClientRect(), plotW = r.width - LEFT - RIGHT;
-  zoom(e.deltaY > 0 ? 1.25 : 0.8, view[0] + (e.clientX - r.left - LEFT) / plotW * (view[1] - view[0]));
-}, { passive: false });
-let drag = null;
-$("plot").addEventListener("pointerdown", (e) => {
-  drag = [e.clientX, view.slice(), e.currentTarget.getBoundingClientRect().width - LEFT - RIGHT];
-  e.currentTarget.setPointerCapture(e.pointerId);
-});
-$("plot").addEventListener("pointermove", (e) => {
-  if (!drag || !result) return;
-  const span = drag[1][1] - drag[1][0];
-  let d = -(e.clientX - drag[0]) / drag[2] * span;
-  d = Math.max(-drag[1][0], Math.min(result.clocks - drag[1][1], d));
-  view = [drag[1][0] + d, drag[1][1] + d]; redraw();
-});
-$("plot").addEventListener("pointerup", () => { drag = null; });
-window.addEventListener("resize", () => result && redraw());
 
 // The editor: Tab indents, Ctrl+Enter runs
 $("src").addEventListener("keydown", (e) => {

@@ -41,9 +41,13 @@ class Timeline(unittest.TestCase):
 
     def test_browser_page_is_the_same_run(self):
         ex = sim_web.example("skew")
-        html = sim_web.pipeline(ex["source"], ex["words"], ex["clocks"], ex["edges"], name="skew.asm")
-        self.assertIn('"rxWords":[33123,361]', html)
-        self.assertIn("skew.asm", html)
+        for view in ("timeline", "pipeline"):
+            out = sim_web.trace(ex["source"], ex["words"], None, ex["edges"], name="skew.asm", view=view)
+            self.assertIn('"rxWords":[33123,361]', out["html"])
+            self.assertIn(f'"view":"{view}"', out["html"])
+        self.assertEqual(out["received"], ["0x8163", "0x0169"])
+        self.assertEqual(out["pins"]["5"], [(5157, 1), (15560, 0)])
+        self.assertEqual((out["late"], out["errors"]), (0, []))
 
 
 if __name__ == "__main__":

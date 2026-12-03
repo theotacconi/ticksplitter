@@ -201,6 +201,7 @@ class TraceData:
     unit: int
     x_init: int
     y_init: int
+    errors: list[str] = field(default_factory=list)   # the bench's: unread RX words, a late write, ...
 
 
 def parse_words(spec: str | None) -> list[int]:
@@ -595,6 +596,7 @@ def capture_trace(
         unit=cfg.get("unit", 0),
         x_init=x_init,
         y_init=y_init,
+        errors=bench.errors(),
     )
 
 
@@ -1342,7 +1344,7 @@ body.light #tooltip { background: #ffffff; box-shadow: 0 8px 24px rgba(140,149,1
 
 <!-- Timeline View -->
 <section id="view-tl" class="view">
-  <div class="controls">
+  <div class="controls" id="controls">
     <button id="btn-start" title="First clock">⏮</button>
     <button id="btn-back" title="Step back 1 clock (←)">◀</button>
     <button id="btn-play" title="Play / Pause (Space)">▶ Play</button>
@@ -1751,7 +1753,7 @@ pipeTable.addEventListener("click", e => {
     const c = Number(th.dataset.clk);
     selectedClk = c;
     setClock(c);
-    switchTab("tl");
+    if (D.view === "pipeline") renderPipeline(); else switchTab("tl");
     return;
   }
   const tr = e.target.closest("tr[data-row]");
@@ -2310,7 +2312,19 @@ function switchTab(tab) {
 
 document.getElementById("tab-pipe").onclick = () => switchTab("pipe");
 document.getElementById("tab-tl").onclick = () => switchTab("tl");
-if (location.hash === "#timeline") switchTab("tl");
+// One view only: "timeline" (embedded in the web editor, which shows the program's name and
+// facts itself) or "pipeline" (the web's Pipeline page); "both" keeps the two tabs.
+if (D.view === "timeline") {
+  switchTab("tl");
+  const ctl = document.getElementById("controls");
+  ctl.append(document.getElementById("tl-actions"), document.getElementById("btn-export"));
+  document.querySelector("header").style.display = "none";
+} else if (D.view === "pipeline") {
+  document.querySelector(".tabs").style.display = "none";
+  document.querySelector(".pipe-legend .hint").textContent = "hover for ticks · click a clock or a row to mark it";
+} else if (location.hash === "#timeline") switchTab("tl");
+// The page that embeds this one sets its theme.
+window.tsTheme = light => { lightTheme = light; applyTheme(); renderPipeline(); drawTimeline(); };
 document.getElementById("btn-export").onclick = () => activeTab === "pipe" ? exportPipelineSvg() : exportTimelineSvg();
 
 document.getElementById("btn-start").onclick = () => setClock(0);
@@ -2354,12 +2368,15 @@ setClock(0);
 """
 
 
-def render_html(trace: TraceData, title: str | None = None, back: str | None = None) -> str:
+def render_html(trace: TraceData, title: str | None = None, back: str | None = None,
+                view: str = "both") -> str:
     """Render a self-contained interactive HTML debugger (Pipeline + Timeline + Export SVG).
-    back: a link to show as "← Editor" (the web editor), or None."""
+    back: a link to show as "← Editor" (the web editor), or None.
+    view: "both" (two tabs), "timeline" (no header: the web editor embeds it) or "pipeline"."""
     payload = {
         "name": title or trace.source_path,
         "back": back,
+        "view": view,
         "clockHz": trace.clock_hz,
         "txWords": trace.tx_words,
         "rxWords": trace.rx_words,
