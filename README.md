@@ -99,7 +99,7 @@ Here the loop needs 3 clocks a bit, and a bit lasts 434: plenty of room. A write
 
 Times are just numbers you add. A bit is 434 clocks and 8 ticks, so each edge falls 8 ticks further into its clock than the one before: the instructions stay on the clock, the edges slide through it, and a byte never drifts.
 
-To see any program clock by clock, with every stage, open [the pipeline page](https://theotacconi.github.io/ticksplitter/uart_tx_pipeline.html) or make your own with [scripts/timeline.py](scripts/timeline.py):
+To see any program run, from the whole run down to the ticks of a single clock, open [the viewer](https://theotacconi.github.io/ticksplitter/uart_tx_pipeline.html) or make your own with [scripts/timeline.py](scripts/timeline.py):
 
 ```
 python3 scripts/timeline.py programs/uart/uart_tx.asm --tx 0b11010111 --html uart_tx.html
@@ -111,7 +111,7 @@ A receiver needs its input: `--edges "instant pin level; ..."` plays edges on it
 
 ### In the browser
 
-[theotacconi.github.io/ticksplitter](https://theotacconi.github.io/ticksplitter/) runs the same model in your browser, nothing to install. Write a program or open a file, give it its inputs (the host's words, the edges on its input pins), press **Run**, and step through it on the timeline. **Pipeline** shows the same run clock by clock, like the figure above.
+[theotacconi.github.io/ticksplitter](https://theotacconi.github.io/ticksplitter/) runs the same model in your browser, nothing to install. Write a program or open a file, give it its inputs (the host's words, the edges on its input pins), and press **Run**: the run opens in its own tab, with the program on the left, every clock each instruction runs or waits on its row, and the queue and the pins below. Zoom in (Ctrl + wheel, or pinch) from the edges of the whole run down to the ticks of one clock; run again and the tab follows.
 
 ### In Python, no hardware
 

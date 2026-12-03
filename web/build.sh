@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The browser site (web/index.html: write a program, see its pins; web/pipeline.html: the same run
-# clock by clock, scripts/timeline.py's page; both run the model in Pyodide) into DIR (default
-# _site), the repository's layout kept: the pages fetch the model, the bench, timeline.py and the
-# programs from beside them.
+# The browser site into DIR (default _site): web/index.html, the editor (no Python), and
+# web/pipeline.html, the zoomable run, which runs the model in Pyodide. The repository's layout is
+# kept: the viewer fetches the model, the bench, timeline.py, runchart.py and the programs from
+# beside it; index.html reads examples.json and programs.json.
 #   web/build.sh [DIR] && python3 -m http.server -d DIR      # then http://localhost:8000
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,3 +15,4 @@ cp test/shared/bench.py "$out/test/shared/"
 cp scripts/timeline.py scripts/runchart.py "$out/scripts/"
 for f in programs/*/*.asm; do mkdir -p "$out/$(dirname "$f")"; cp "$f" "$out/$f"; done
 ls programs/*/*.asm | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))' > "$out/programs.json"
+python3 -c 'import json, sys; sys.path.insert(0, "web"); import sim_web; print(json.dumps(sim_web.EXAMPLES))' > "$out/examples.json"

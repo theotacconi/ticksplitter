@@ -1,5 +1,6 @@
-"""test_timeline.py - scripts/timeline.py and the browser's pipeline page (web/sim_web.py) agree with
-the model: a transmitter's edges at their instants, a receiver's words from played edges.
+"""test_timeline.py - scripts/timeline.py, the viewer's data (scripts/runchart.py) and the browser's
+run (web/sim_web.py) agree with the model: a transmitter's edges at their instants, a receiver's
+words from played edges.
 
     python3 test/model/test_timeline.py
 """
@@ -11,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "web")]
+import runchart  # noqa: E402
 import sim_web  # noqa: E402
 import timeline  # noqa: E402
 
@@ -39,17 +41,21 @@ class Timeline(unittest.TestCase):
         self.assertEqual(tr.rx_words, [0x8163, 0x169])            # 100 ticks rising, 106 falling
         self.assertEqual(tr.pin_edges[5], [(5157, 1), (15560, 0)])
 
-    def test_browser_page_is_the_same_run(self):
+    def test_browser_run_and_viewer_page(self):
         ex = sim_web.example("skew")
-        for view in ("timeline", "pipeline"):
-            out = sim_web.trace(ex["source"], ex["words"], None, ex["edges"], name="skew.asm", view=view)
-            self.assertIn('"rxWords":[33123,361]', out["html"])
-            self.assertIn(f'"view":"{view}"', out["html"])
+        out = sim_web.trace(ex["source"], ex["words"], None, ex["edges"], name="skew.asm")
         self.assertEqual(out["received"], ["0x8163", "0x0169"])
-        chart = sim_web.trace(ex["source"], ex["words"], None, ex["edges"], name="skew.asm")["chart"]
-        self.assertTrue(chart["svg"].startswith("<svg") and chart["cols"] and not chart["truncated"])
         self.assertEqual(out["pins"]["5"], [(5157, 1), (15560, 0)])
         self.assertEqual((out["late"], out["errors"]), (0, []))
+        d = out["data"]
+        self.assertEqual(d["rx"], ["0x8163", "0x0169"])
+        self.assertEqual(len(d["T"]), d["clocks"])
+        self.assertEqual([p["pin"] for p in d["pins"] if p["input"]], [4, 5])
+        tr = timeline.capture_trace(ROOT / "programs/uart/uart_tx.asm", [0x35], cycles=4000)
+        page = timeline.render_html(tr)
+        self.assertIn('<script id="ts-data" type="application/json">', page)
+        self.assertEqual(page.count("<canvas"), 3)
+        self.assertEqual(len(runchart.data(tr)["writes"]), 10)          # start, 8 bits, stop
 
 
 if __name__ == "__main__":

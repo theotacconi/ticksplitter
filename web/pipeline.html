@@ -3,65 +3,543 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ticksplitter pipeline</title>
+<title>Ticksplitter · the run</title>
 <style>
-  /* The palette of index.html and scripts/timeline.py's page (after theotacconi.pages.dev) */
-  body { margin: 0; background: #141210; color: #9a9388; display: grid; place-items: center;
-         min-height: 100vh; font: 12.5px/1.5 'SF Mono', Menlo, Monaco, Consolas, monospace; }
-  body.light { background: #ffffff; color: #57606a; }
-  p { max-width: 70ch; }
-  .err { color: #ef4444; white-space: pre-wrap; }
+  /* The palette of index.html (after theotacconi.pages.dev). */
+  :root {
+    --bg: #141210; --surface: #1a1714; --code: #0e0c0a; --border: #2e2821; --text: #e6e1d6;
+    --muted: #9a9388; --link: #ffb000; --blue: #38bdf8; --green: #22c55e; --amber: #f59e0b;
+    --red: #ef4444; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --left: 300px; --row: 20px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+               -webkit-font-smoothing: antialiased;
+               font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+  body { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+  a { color: var(--link); text-decoration: none; }
+  @media (hover: hover) { a:hover { text-decoration: underline; } }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 14px;
+           border-bottom: 1px solid var(--border); }
+  header b { font-weight: 600; }
+  .muted { color: var(--muted); }
+  .late { color: var(--amber); } .err { color: var(--red); }
+  .grow { flex: 1; }
+  button, label.chk { font: 13px var(--mono); color: var(--text); background: var(--surface);
+                      border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  @media (hover: hover) { button:hover, label.chk:hover { border-color: var(--muted); } }
+  button:active { transform: translateY(1px); }
+  label.chk input { accent-color: var(--link); margin: 0 6px 0 0; vertical-align: -1px; }
+  #zoom { font: 12px var(--mono); color: var(--muted); min-width: 9em; text-align: center; }
+  #readout { padding: 5px 14px; font: 13px var(--mono); color: var(--muted); border-bottom: 1px solid var(--border);
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 30px; }
+  #readout b { color: var(--text); font-weight: 600; }
+  #readout .run { color: var(--blue); } #readout .wait { color: var(--amber); }
+  #view { display: grid; grid-template-columns: var(--left) minmax(0, 1fr);
+          grid-template-rows: 34px auto auto; align-content: start; min-height: 0; }
+  .corner { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+            font: 11px var(--mono); color: var(--muted); padding: 8px 12px; letter-spacing: .06em; }
+  canvas { display: block; touch-action: none; }
+  #axis { border-bottom: 1px solid var(--border); width: 100%; height: 34px; cursor: grab; }
+  #prog { grid-column: 1 / 3; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+          display: grid; grid-template-columns: var(--left) minmax(0, 1fr); }
+  #code { border-right: 1px solid var(--border); font: 12.5px var(--mono); padding: 0; }
+  #code div { height: var(--row); line-height: var(--row); padding: 0 12px; white-space: pre; overflow: hidden;
+              text-overflow: ellipsis; }
+  #code div.on { background: rgba(255, 176, 0, .1); }
+  #code .lab { color: var(--muted); }
+  #code .pc { color: #5c554b; display: inline-block; width: 2.6em; }
+  #topwrap { position: relative; min-width: 0; }
+  #top { position: sticky; top: 0; width: 100%; cursor: crosshair; }
+  #blabels { border-right: 1px solid var(--border); border-top: 1px solid var(--border); font: 12px var(--mono);
+             color: var(--muted); position: relative; }
+  #blabels div { position: absolute; right: 12px; white-space: nowrap; }
+  #bottom { border-top: 1px solid var(--border); width: 100%; cursor: crosshair; }
+  #msg { grid-column: 1 / 3; padding: 30px; color: var(--muted); white-space: pre-wrap; font: 13px var(--mono); }
+  @media (max-width: 700px) { :root { --left: 150px; } .hint { display: none; } }
 </style>
 </head>
 <body>
-<!-- The program index.html last ran (its saved state), or ?example=<name>, through
-     scripts/timeline.py in Pyodide; the page it renders replaces this one. -->
-<p id="status">Loading Python (Pyodide)…</p>
-<script>if ((localStorage.getItem("ts-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light") document.body.classList.add("light");</script>
-<script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+<header>
+  <a id="back" href="index.html">← Editor</a>
+  <span><b id="name">…</b> <span id="stats" class="muted"></span></span>
+  <span id="host" class="muted"></span>
+  <span class="grow"></span>
+  <span class="hint muted" style="font-size:12px">Ctrl+wheel or pinch: zoom · drag: pan · ← →: cursor</span>
+  <label class="chk" title="Fold the stretches where nothing changes (F)"><input type="checkbox" id="fold" checked>fold quiet clocks</label>
+  <button id="zout" title="Zoom out (−)">−</button><span id="zoom"></span><button id="zin" title="Zoom in (+)">+</button>
+  <button id="fit" title="The whole run (0)">fit</button>
+</header>
+<div id="readout">Loading…</div>
+<div id="view">
+  <div class="corner">PROGRAM</div>
+  <canvas id="axis"></canvas>
+  <div id="prog">
+    <div id="code"></div>
+    <div id="topwrap"><canvas id="top"></canvas></div>
+  </div>
+  <div id="blabels"></div>
+  <canvas id="bottom"></canvas>
+</div>
 <script>
+// The run of a program, zoomable: the program on the left, one row per instruction, each clock it
+// runs (blue) or waits (amber) on its row; below, the timed-write queue in its 4 places and the
+// pins. Data: embedded (scripts/runchart.py page(), what timeline.py --html writes), or the
+// program index.html saved, run here on the model in Pyodide and run again whenever it saves.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const C = { bg: css("--bg"), code: css("--code"), border: css("--border"), text: css("--text"), muted: css("--muted"),
+            link: css("--link"), blue: css("--blue"), green: css("--green"), amber: css("--amber"), red: css("--red") };
+const COLOURS = ["#e8590c", "#1c7ed6", "#2f9e44", "#ae3ec9", "#f08c00", "#0c8599", "#d6336c", "#5f3dc4", "#74b816", "#c92a2a"];
+const WAITS = { PULL: "waits for a word from the host", PUSH: "waits: the RX FIFO is full",
+  QUEUE: "waits: the timed-write queue is full", RETRY: "waits for its instant", WAIT_EVENT: "waits for an input edge",
+  WAIT_COND: "waits for its condition", IRQ: "waits for the IRQ flag to clear" };
+const ROW = 20, PIN_H = 30, PIN_GAP = 24, FOLD_U = 3, MONO = "12px " + css("--mono");
+const dpr = () => window.devicePixelRatio || 1;
+
+let D = null;                 // the run
+let rows = [], rowOf = {};    // pcs in program order
+let segs = [], totalU = 1;    // clock -> x: folded stretches are FOLD_U units wide, a clock 1
+let uL = 0, scale = 10;       // the view: units at the left edge, px per unit
+let cur = -1, frame = 0, lanes = 4;
+const cv = { axis: $("axis"), top: $("top"), bottom: $("bottom") };
+const ctx = {};
+
+// ---- the clock axis, folded or not
+function buildSegs() {
+  segs = []; let u = 0, c = 0;
+  for (const [a, b] of $("fold").checked ? D.folds : []) {
+    if (a > c) { segs.push({ c0: c, c1: a, u0: u, w: a - c, f: false }); u += a - c; }
+    segs.push({ c0: a, c1: b + 1, u0: u, w: FOLD_U, f: true }); u += FOLD_U; c = b + 1;
+  }
+  if (c < D.end) { segs.push({ c0: c, c1: D.end, u0: u, w: D.end - c, f: false }); u += D.end - c; }
+  totalU = u;
+}
+function segAt(key, v) {      // the last segment whose `key` is <= v
+  let lo = 0, hi = segs.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (segs[m][key] <= v) lo = m; else hi = m - 1; }
+  return segs[lo];
+}
+function uOf(c) { const s = segAt("c0", c); return s.u0 + (Math.min(Math.max(c, s.c0), s.c1) - s.c0) * s.w / (s.c1 - s.c0); }
+function cOf(u) { const s = segAt("u0", u); return s.c0 + (Math.min(Math.max(u, s.u0), s.u0 + s.w) - s.u0) * (s.c1 - s.c0) / s.w; }
+const X = (c) => (uOf(c) - uL) * scale;
+const W = () => cv.top.clientWidth || cv.bottom.clientWidth;
+const lastLE = (arr, v, key) => {            // index of the last element with key(el) <= v, or -1
+  let lo = 0, hi = arr.length - 1, r = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (key(arr[m]) <= v) { r = m; lo = m + 1; } else hi = m - 1; }
+  return r;
+};
+
+// ---- setup when a run arrives
+function show(d) {
+  const keep = D && D.name === d.name ? { c: cOf(uL + W() / 2 / scale), scale } : null;
+  D = d;
+  $("name").textContent = d.name;
+  document.title = `${d.name} · Ticksplitter`;
+  $("stats").innerHTML = `${d.clocks} clocks · ${d.late ? `<span class="late">${d.late} late</span>` : "0 late"}`;
+  $("host").innerHTML = (d.rx.length ? `to the host: ${d.rx.slice(0, 8).join(" ")}${d.rx.length > 8 ? " …" : ""}` : "")
+    + (d.errors.length ? ` <span class="err">${esc(d.errors.join("; "))}</span>` : "");
+  if (d.back) $("back").href = d.back;
+  // the program: every instruction, a row each
+  rows = []; rowOf = {};
+  const code = [];
+  for (const [pc, label, text] of d.lines) {
+    rowOf[pc] = rows.length; rows.push(pc);
+    code.push(`<div data-pc="${pc}"><span class="pc">${pc}</span>${label ? `<span class="lab">${esc(label.replace(/:$/, ""))}: </span>` : ""}${esc(text)}</div>`);
+  }
+  $("code").innerHTML = code.join("");
+  $("topwrap").style.height = rows.length * ROW + "px";
+  // below: the queue's places (if any write is timed), its length, the pins
+  lanes = d.writes.length ? 4 : 0;
+  const lab = [];
+  for (let k = 0; k < lanes; k++) lab.push([k * ROW, `queue place ${k + 1}`]);
+  if (lanes) lab.push([4 * ROW, "writes in the queue"]);
+  d.pins.forEach((p, i) => lab.push([pinY(i) + PIN_H / 2 - ROW / 2 + 2, p.name + (p.input ? " in" : "")]));
+  $("blabels").innerHTML = lab.map(([y, t]) => `<div style="top:${y}px;line-height:${ROW}px">${esc(t)}</div>`).join("");
+  const bh = pinY(d.pins.length) + 4;
+  cv.bottom.style.height = bh + "px"; $("blabels").style.height = bh + "px";
+  buildSegs(); cur = -1; resize();
+  if (keep) { scale = keep.scale; uL = uOf(keep.c) - W() / 2 / scale; } else fit();
+  setCursor(-1); draw();
+}
+const pinTop = () => (lanes ? 5 * ROW + 16 : 10);
+const pinY = (i) => pinTop() + i * (PIN_H + PIN_GAP);
+
+function resize() {
+  // the program takes the height the queue and the pins leave, and no more than its rows
+  const avail = Math.max(3 * ROW, $("view").clientHeight - 34 - cv.bottom.clientHeight);
+  const top = Math.min(avail, rows.length * ROW);
+  $("prog").style.height = top + "px";
+  cv.top.style.height = top + "px";
+  for (const [k, c] of Object.entries(cv)) {
+    const w = c.clientWidth, h = c.clientHeight;
+    c.width = Math.max(1, Math.round(w * dpr())); c.height = Math.max(1, Math.round(h * dpr()));
+    ctx[k] = c.getContext("2d", { alpha: false });
+    ctx[k].setTransform(dpr(), 0, 0, dpr(), 0, 0);
+  }
+  draw();
+}
+
+// ---- the view: zoom around a point, pan, fit
+const MAXS = 4096;                                    // px a clock at the closest: a tick is 16 px
+function minS() { return Math.min(1, (W() / totalU) * 0.5); }
+function clampView() {
+  scale = Math.max(minS(), Math.min(MAXS, scale));
+  const span = W() / scale;
+  uL = Math.max(-span * 0.1, Math.min(totalU - span * 0.9, uL));
+  if (span >= totalU * 1.2) uL = (totalU - span) / 2;
+}
+function zoomAt(px, f) { const u = uL + px / scale; scale *= f; clampView(); uL = u - px / scale; clampView(); draw(); }
+function fit() { scale = (W() - 20) / totalU; uL = -10 / scale; draw(); }
+function draw() {
+  if (!D) return;
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(); });
+}
+
+function zoomText() {
+  return scale >= 1 ? `1 clock = ${scale >= 100 ? Math.round(scale) : scale.toFixed(scale >= 10 ? 0 : 1)} px`
+                    : `1 px = ${(1 / scale) >= 100 ? Math.round(1 / scale) : (1 / scale).toFixed(1)} clocks`;
+}
+
+// ---- painting
+let hatch = null;
+function hatchFor(c) {
+  if (hatch) return hatch;
+  const t = document.createElement("canvas"); t.width = t.height = 8;
+  const g = t.getContext("2d"); g.strokeStyle = C.border; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, 8); g.lineTo(8, 0); g.moveTo(-2, 2); g.lineTo(2, -2); g.moveTo(6, 10); g.lineTo(10, 6); g.stroke();
+  return (hatch = c.createPattern(t, "repeat"));
+}
+function visible() { return [cOf(Math.max(0, uL)), cOf(Math.min(totalU, uL + W() / scale))]; }
+
+function background(g, h, cL, cR) {               // shaded clocks when they are wide, hatched folds
+  g.fillStyle = C.code; g.fillRect(0, 0, W(), h);
+  if (scale >= 6) {
+    g.fillStyle = "rgba(255, 210, 140, .035)";
+    for (const s of segs) {
+      if (s.f || s.c1 < cL || s.c0 > cR) continue;
+      for (let c = Math.max(s.c0, Math.floor(cL)); c < Math.min(s.c1, cR + 1); c++)
+        if (c % 2 === 0) g.fillRect(X(c), 0, scale, h);
+    }
+  }
+  g.fillStyle = hatchFor(g);
+  for (const s of segs) if (s.f && s.c1 >= cL && s.c0 <= cR) g.fillRect(X(s.c0) + 2, 0, s.w * scale - 4, h);
+  if (cur >= 0) {
+    const s = segAt("c0", cur), x0 = X(s.f ? s.c0 : cur), x1 = X(s.f ? s.c1 : cur + 1);
+    g.fillStyle = "rgba(255, 176, 0, .16)"; g.fillRect(x0, 0, Math.max(1.5, x1 - x0), h);
+  }
+}
+
+function paint() {
+  const [cL, cR] = visible();
+  $("zoom").textContent = zoomText();
+  paintAxis(cL, cR); paintTop(cL, cR); paintBottom(cL, cR);
+}
+
+function paintAxis(cL, cR) {
+  const g = ctx.axis, w = W(), h = 34;
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  g.font = "11px " + css("--mono"); g.textBaseline = "middle";
+  let step = 1;
+  for (const s of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) { step = s; if (s * scale >= 64) break; }
+  let end = -1e9;                                  // labels never overlap: the right end of the last one
+  const label = (txt, x, colour) => {
+    const w = g.measureText(txt).width;
+    if (x < end + 8) return false;
+    g.fillStyle = colour; g.fillText(txt, x, 11); end = x + w; return true;
+  };
+  g.textAlign = "left";
+  for (const s of segs) {
+    if (s.c1 < cL || s.c0 > cR) continue;
+    if (s.f) {
+      const txt = `⋯${s.c1 - s.c0}`, x = X(s.c0) + s.w * scale / 2 - g.measureText(txt).width / 2;
+      label(txt, x, C.muted);
+      continue;
+    }
+    const first = Math.max(s.c0, Math.floor(cL));
+    for (let c = Math.ceil(Math.max(s.c0, cL - step) / step) * step; c < Math.min(s.c1, cR + 1); c += step) {
+      const x = X(c);
+      g.fillStyle = C.border; g.fillRect(x, 18, 1, h - 18);
+      label(String(c), x + 3, C.text);
+    }
+    if (first % step && s.c0 === first && scale * step >= 64) label(String(first), X(first) + 3, C.muted);
+    // close up, the ticks inside each clock
+    if (scale >= 96) {
+      let ts = 128; for (const t of [128, 64, 32, 16, 8, 4, 2, 1]) if (t / 256 * scale >= 7) ts = t;
+      let ls = 256; for (const t of [128, 64, 32, 16, 8]) if (t / 256 * scale >= 46 && t >= ts) ls = t;
+      g.fillStyle = C.muted; g.textAlign = "center";
+      for (let c = Math.max(s.c0, Math.floor(cL)); c < Math.min(s.c1, cR + 1); c++) {
+        for (let t = ts; t < 256; t += ts) {
+          const x = X(c + t / 256);
+          g.fillRect(x, t % ls === 0 ? 24 : 29, 1, h);
+          if (t % ls === 0 && ls < 256) g.fillText(`+${t}`, x, 19 + 0);
+        }
+      }
+    }
+  }
+}
+
+function cell(g, x0, x1, y, h) {                 // a clock cell: a gap between cells when they are wide
+  const w = x1 - x0;
+  if (w >= 5) g.fillRect(x0 + 1, y, w - 2, h); else g.fillRect(x0, y, Math.max(w, 1), h);
+}
+
+function paintTop(cL, cR) {
+  const g = ctx.top, h = cv.top.clientHeight, sy = $("prog").scrollTop;
+  background(g, h, cL, cR);
+  const r0 = Math.floor(sy / ROW), r1 = Math.min(rows.length, Math.ceil((sy + h) / ROW));
+  if (cur >= 0) {
+    const pc = pcAt(cur);
+    if (pc !== null && rowOf[pc] !== undefined) {
+      g.fillStyle = "rgba(255, 176, 0, .07)"; g.fillRect(0, rowOf[pc] * ROW - sy, W(), ROW);
+    }
+  }
+  const ex = D.ex;
+  let i = Math.max(0, lastLE(ex, cL, (e) => e[1]));
+  const waitStyle = "rgba(245, 158, 11, .42)";
+  g.font = "bold 10px " + css("--mono"); g.textAlign = "center"; g.textBaseline = "middle";
+  for (; i < ex.length && ex[i][1] <= cR + 1; i++) {
+    const [pc, c0, c1, , wi] = ex[i], r = rowOf[pc];
+    if (r === undefined || r < r0 || r >= r1) continue;
+    const y = r * ROW - sy + 3, end = c1 < 0 ? D.end : c1;
+    if (end > c0) { g.fillStyle = waitStyle; cell(g, X(c0), X(end), y, ROW - 6); }
+    if (c1 < 0) continue;
+    const x0 = X(c1), x1 = X(c1 + 1);
+    if (wi >= 0) {
+      g.fillStyle = COLOURS[wi % COLOURS.length]; cell(g, x0, x1, y - 1, ROW - 4);
+      if (x1 - x0 >= 14) { g.fillStyle = "#fff"; g.fillText(String(wi + 1), (x0 + x1) / 2, y + ROW / 2 - 3); }
+    } else { g.fillStyle = C.blue; cell(g, x0, x1, y, ROW - 6); }
+  }
+}
+
+function paintBottom(cL, cR) {
+  const g = ctx.bottom, h = cv.bottom.clientHeight, w = W();
+  background(g, h, cL, cR);
+  g.textBaseline = "middle";
+  const pinRow = {}; D.pins.forEach((p, i) => (pinRow[p.pin] = i));
+  const tickX = {};
+  // the timed writes: a bar in its place of the queue, then a diamond at its instant
+  D.writes.forEach(([pc, ce, t, pin, a, b, lane], n) => {
+    const ti = t / 256;
+    if ((b < a ? ce : b) + 1 < cL && ti < cL) return;
+    if (ce > cR) return;
+    const col = COLOURS[n % COLOURS.length], y = lane * ROW;
+    let x1 = X(ce + 1);
+    if (b >= a) {
+      const x0 = X(a); x1 = X(b + 1);
+      g.fillStyle = col; g.globalAlpha = .85;
+      g.beginPath(); g.roundRect(x0 + 1.5, y + 4, Math.max(2, x1 - x0 - 3), ROW - 8, 3); g.fill(); g.globalAlpha = 1;
+      if (x1 - x0 > 26) {
+        g.fillStyle = "#fff"; g.font = "bold 10px " + css("--mono"); g.textAlign = "left";
+        g.fillText(String(n + 1), Math.min(Math.max(x0 + 5, 4), x1 - 20), y + ROW / 2);
+      }
+    }
+    const xt = X(ti);
+    g.strokeStyle = col; g.lineWidth = 1.5; g.setLineDash([2, 2]);
+    g.beginPath(); g.moveTo(x1, y + ROW / 2); g.lineTo(xt, y + ROW / 2); g.stroke(); g.setLineDash([]);
+    g.fillStyle = col; g.beginPath();
+    g.moveTo(xt, y + 4); g.lineTo(xt + 4, y + ROW / 2); g.lineTo(xt, y + ROW - 4); g.lineTo(xt - 4, y + ROW / 2); g.fill();
+    if (pin >= 0 && pinRow[pin] !== undefined) {
+      const py = pinY(pinRow[pin]);
+      g.globalAlpha = .55; g.lineWidth = 1; g.setLineDash([1, 3]);
+      g.beginPath(); g.moveTo(xt, y + ROW - 4); g.lineTo(xt, py); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+      if (xt > -20 && xt < w + 20 && xt - (tickX[pin] ?? -1e9) > 30) {
+        g.font = "bold 10px " + css("--mono"); g.textAlign = "center"; g.fillStyle = col;
+        g.fillText(`+${t % 256}`, xt, py + PIN_H + 10); tickX[pin] = xt;
+      }
+    }
+  });
+  // how many writes wait, clock by clock: numbers when the clocks are wide, a step line when not
+  if (lanes) {
+    const y = 4 * ROW, q = D.queue;
+    let i = Math.max(0, lastLE(q, cL, (e) => e[0]));
+    if (scale >= 14) {
+      g.font = "10px " + css("--mono"); g.textAlign = "center";
+      for (const s of segs) {
+        if (s.c1 < cL || s.c0 > cR) continue;
+        const cs = s.f ? [s.c0] : [];
+        if (!s.f) for (let c = Math.max(s.c0, Math.floor(cL)); c < Math.min(s.c1, cR + 1); c++) cs.push(c);
+        for (const c of cs) {
+          const k = lastLE(q, c, (e) => e[0]), v = k < 0 ? 0 : q[k][1];
+          g.fillStyle = v === 4 ? C.red : C.muted;
+          g.fillText(String(v), s.f ? X(s.c0) + s.w * scale / 2 : X(c + 0.5), y + ROW / 2);
+        }
+      }
+    } else {
+      g.strokeStyle = C.muted; g.lineWidth = 1.2; g.beginPath();
+      const yv = (v) => y + ROW - 3 - v * (ROW - 6) / 4;
+      let v = q[i] ? q[i][1] : 0; g.moveTo(0, yv(v));
+      for (; i < q.length && q[i][0] <= cR + 1; i++) { const x = X(q[i][0]); g.lineTo(x, yv(v)); v = q[i][1]; g.lineTo(x, yv(v)); }
+      g.lineTo(w, yv(v)); g.stroke();
+    }
+  }
+  // the pins, every edge at its tick; samples as dots
+  D.pins.forEach((p, i) => {
+    const y0 = pinY(i), hi = y0 + 3, lo = y0 + PIN_H, ed = p.edges;
+    let k = lastLE(ed, cL * 256, (e) => e[0]);
+    let lvl = k < 0 ? p.init : ed[k][1];
+    g.strokeStyle = p.input ? C.muted : C.green; g.lineWidth = 2; g.lineJoin = "round";
+    g.beginPath(); g.moveTo(0, lvl ? hi : lo);
+    for (k = k + 1; k < ed.length && ed[k][0] <= (cR + 1) * 256; k++) {
+      const x = X(ed[k][0] / 256);
+      g.lineTo(x, lvl ? hi : lo); lvl = ed[k][1]; g.lineTo(x, lvl ? hi : lo);
+      if (p.input && x - (tickX[p.pin] ?? -1e9) > 30) {
+        g.font = "10px " + css("--mono"); g.textAlign = "center"; g.fillStyle = C.muted;
+        g.fillText(`+${ed[k][0] % 256}`, x, lo + 10); tickX[p.pin] = x;
+      }
+    }
+    g.lineTo(Math.min(w, X(D.end)), lvl ? hi : lo); g.stroke();
+  });
+  g.fillStyle = C.text;
+  for (const [t, pin] of D.samples) {
+    const i = D.pins.findIndex((p) => p.pin === pin);
+    if (i < 0 || t / 256 < cL - 1 || t / 256 > cR + 1) continue;
+    g.beginPath(); g.arc(X(t / 256), pinY(i) + PIN_H / 2 + 1.5, 2.6, 0, 7); g.fill();
+  }
+}
+
+// ---- the cursor and what it reads
+function pcAt(c) {                      // the instruction running or waiting in clock c
+  const k = lastLE(D.ex, c, (e) => e[1]);
+  return k < 0 ? null : D.ex[k][0];
+}
+function setCursor(c) {
+  if (!D) return;
+  cur = c;
+  for (const el of $("code").querySelectorAll(".on")) el.classList.remove("on");
+  if (c < 0) { $("readout").innerHTML = "Point at a clock to read it. Zoom in to see a single clock and its ticks."; draw(); return; }
+  const s = segAt("c0", c);
+  const k = lastLE(D.ex, c, (e) => e[1]), e = k >= 0 ? D.ex[k] : null;
+  const pc = e ? e[0] : null;
+  const row = pc !== null && $("code").querySelector(`[data-pc="${pc}"]`);
+  if (row) row.classList.add("on");
+  const line = D.lines.find((l) => l[0] === pc);
+  const waits = e && (e[2] < 0 || c < e[2]);
+  const what = line ? `<b>${esc(line[2])}</b> ` + (waits ? `<span class="wait">${esc(WAITS[D.stalls[e[3]]] || "waits")}</span>` : `<span class="run">runs</span>`) : "";
+  const T = D.T[c], q = D.queue[Math.max(0, lastLE(D.queue, c, (x) => x[0]))][1];
+  const when = s.f ? `<b>clocks ${s.c0}–${s.c1 - 1}</b> (${s.c1 - s.c0}, nothing changes)` : `<b>clock ${c}</b>`;
+  const t = T === null || T === undefined ? "" : ` · T = clock ${Math.floor(T / 256)} + ${T % 256}`;
+  const E = D.E[c] ? ` · E = clock ${Math.floor(D.E[c] / 256)} + ${D.E[c] % 256}` : "";
+  $("readout").innerHTML = `${when} · ${what}${t}${E} · X ${D.X[c] ?? "–"} · Y ${D.Y[c] ?? "–"} · queue ${q}/4`;
+  draw();
+}
+
+// ---- input: wheel, drag, pinch, keys
+let drag = null;
+const pts = new Map();
+function xIn(ev) { return ev.clientX - cv.top.getBoundingClientRect().left; }
+function clockAt(x) { return Math.floor(cOf(uL + x / scale)); }
+for (const c of Object.values(cv)) {
+  c.addEventListener("wheel", (ev) => {
+    if (!D) return;
+    if (ev.ctrlKey || ev.metaKey) { ev.preventDefault(); zoomAt(xIn(ev), Math.exp(-ev.deltaY * (ev.deltaMode ? 0.05 : 0.0025))); }
+    else if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) || ev.shiftKey || c !== cv.top) {
+      ev.preventDefault(); uL += (ev.shiftKey ? ev.deltaY : ev.deltaX || ev.deltaY) / scale; clampView(); draw();
+    }
+  }, { passive: false });
+  c.addEventListener("pointerdown", (ev) => {
+    pts.set(ev.pointerId, ev.clientX); c.setPointerCapture(ev.pointerId);
+    drag = { x: ev.clientX, uL, moved: false, d: pts.size === 2 ? Math.abs([...pts.values()][0] - [...pts.values()][1]) : 0, s: scale };
+  });
+  c.addEventListener("pointermove", (ev) => {
+    if (!D) return;
+    if (pts.has(ev.pointerId)) {
+      pts.set(ev.pointerId, ev.clientX);
+      if (pts.size === 2 && drag.d) {                  // pinch
+        const v = [...pts.values()], d = Math.abs(v[0] - v[1]);
+        zoomAt((v[0] + v[1]) / 2 - cv.top.getBoundingClientRect().left, (drag.s * d / drag.d) / scale); return;
+      }
+      if (Math.abs(ev.clientX - drag.x) > 3) drag.moved = true;
+      if (drag.moved) { uL = drag.uL - (ev.clientX - drag.x) / scale; clampView(); draw(); return; }
+    }
+    setCursor(clockAt(xIn(ev)));
+  });
+  const up = (ev) => { pts.delete(ev.pointerId); if (!pts.size) drag = null; };
+  c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+}
+$("prog").addEventListener("scroll", draw, { passive: true });
+$("zin").onclick = () => zoomAt(W() / 2, 2);
+$("zout").onclick = () => zoomAt(W() / 2, 0.5);
+$("fit").onclick = fit;
+$("fold").onchange = () => {
+  const c = cOf(uL + W() / 2 / scale); buildSegs(); clampView(); uL = uOf(c) - W() / 2 / scale; clampView(); draw();
+};
+window.addEventListener("keydown", (ev) => {
+  if (!D || ev.target.tagName === "INPUT") return;
+  if (ev.key === "+" || ev.key === "=") zoomAt(W() / 2, 2);
+  else if (ev.key === "-") zoomAt(W() / 2, 0.5);
+  else if (ev.key === "0") fit();
+  else if (ev.key === "f") { $("fold").checked = !$("fold").checked; $("fold").onchange(); }
+  else if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+    ev.preventDefault();
+    let c = cur < 0 ? Math.floor(cOf(uL + W() / 2 / scale)) : cur;
+    const s = segAt("c0", c);
+    c = ev.key === "ArrowLeft" ? (s.f ? s.c0 - 1 : c - 1) : (s.f ? s.c1 : c + 1);
+    c = Math.max(0, Math.min(D.end - 1, c));
+    setCursor(c);
+    const x = X(c);
+    if (x < 40 || x > W() - 40) { uL = uOf(c) - W() / 2 / scale; clampView(); }
+    draw();
+  } else return;
+  ev.preventDefault();
+});
+new ResizeObserver(() => D && resize()).observe($("view"));
+
+// ---- where the run comes from
+const SAVED = "ticksplitter.program";
 const FILES = ["sim/model/asm.py", "sim/model/chip.py", "sim/model/emu.py", "sim/model/host.py",
                "test/shared/bench.py", "scripts/timeline.py", "scripts/runchart.py", "web/sim_web.py"];
-const ROOT = "/home/pyodide/ts/";
-// Pages lets browsers keep files 10 minutes: ask the server every time, so a page never runs
-// with the Python of an older deploy (a 304 when nothing changed).
-const get = (url) => fetch(url, { cache: "no-cache" }).then((r) => {
+const get = (url) => fetch(url, { cache: "no-cache" }).then((r) => {   // never the Python of an older deploy
   if (!r.ok) throw new Error(`${url.pathname}: HTTP ${r.status}`);
   return r;
 });
-const status = document.getElementById("status");
-
-async function main() {
-  const py = await loadPyodide();
-  const base = new URL("./", location.href);
-  for (const f of FILES) {
-    const text = await (await get(new URL(f, base))).text();
-    py.FS.mkdirTree(ROOT + f.slice(0, f.lastIndexOf("/")));
-    py.FS.writeFile(ROOT + f, text);
-  }
-  py.runPython(`import sys; sys.path.insert(0, "${ROOT}web"); import sim_web, json`);
-  const want = new URLSearchParams(location.search).get("example");
-  let run = want ? null : JSON.parse(localStorage.getItem("ticksplitter.program") || "null");
-  if (!run) {
-    const examples = JSON.parse(py.runPython("json.dumps(sim_web.EXAMPLES)"));
-    run = examples[want] || examples.uart_tx;
-    run.src = await (await get(new URL(run.program, base))).text();
-    run.name = run.program.split("/").pop();
-  }
-  status.textContent = `Running ${run.name}…`;
-  await new Promise((r) => setTimeout(r, 20));
-  py.globals.set("RUN", py.toPy(run));
-  const html = py.runPython(`sim_web.trace(RUN["src"], list(RUN["words"]), RUN.get("clocks"),
-                                            [tuple(e) for e in RUN.get("edges") or []],
-                                            name=RUN.get("name") or "program.asm", view="pipeline")["html"]`);
-  document.open(); document.write(html); document.close();
+function fail(e) {
+  $("readout").innerHTML = `<span class="err">${esc(String(e.message || e).split("\n").filter(Boolean).slice(-2).join(" "))}</span>`
+    + ` · fix it in the <a href="index.html">editor</a> and press Run again`;
 }
 
-main().catch((e) => {
-  status.className = "err";
-  status.textContent = "Could not run the program:\n" + String(e.message || e).split("\n").filter(Boolean).slice(-3).join("\n")
-    + "\n\nIf the error is in the program, fix it in the editor (index.html) and press Pipeline again.";
-});
+async function live() {
+  $("readout").textContent = "Loading Python (Pyodide)…";
+  const base = new URL("./", location.href);
+  const texts = Promise.all(FILES.map((f) => get(new URL(f, base)).then((r) => r.text())));
+  await new Promise((ok, no) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"; s.onload = ok; s.onerror = no;
+    document.head.appendChild(s);
+  });
+  const py = await loadPyodide();
+  (await texts).forEach((text, i) => {
+    const f = FILES[i], root = "/home/pyodide/ts/";
+    py.FS.mkdirTree(root + f.slice(0, f.lastIndexOf("/"))); py.FS.writeFile(root + f, text);
+  });
+  py.runPython(`import sys; sys.path.insert(0, "/home/pyodide/ts/web"); import sim_web, json`);
+  const run = async () => {
+    const want = new URLSearchParams(location.search).get("example");
+    let r = want ? null : JSON.parse(localStorage.getItem(SAVED) || "null");
+    if (!r) {
+      const examples = JSON.parse(py.runPython("json.dumps(sim_web.EXAMPLES)"));
+      r = examples[want] || examples.uart_tx;
+      r.src = await (await get(new URL(r.program, base))).text();
+      r.name = r.program.split("/").pop();
+    }
+    $("readout").textContent = `Running ${r.name}…`;
+    await new Promise((ok) => setTimeout(ok, 0));
+    try {
+      py.globals.set("RUN", py.toPy(r));
+      show(JSON.parse(py.runPython(`json.dumps(sim_web.trace(RUN["src"], list(RUN["words"]), RUN.get("clocks"),
+          [tuple(e) for e in RUN.get("edges") or []], name=RUN.get("name") or "program.asm")["data"])`)));
+    } catch (e) { fail(e); }
+  };
+  await run();
+  // the editor saved a new program (Run): run it here, keeping the zoom
+  window.addEventListener("storage", (ev) => { if (ev.key === SAVED) run(); });
+}
+
+const embedded = document.getElementById("ts-data");
+if (embedded) show(JSON.parse(embedded.textContent));
+else live().catch(fail);
 </script>
 </body>
 </html>
