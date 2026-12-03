@@ -146,9 +146,8 @@ bit:
   lands on the first clock edge at or after its instant: never early, at most a clock late.
 
 [How a program runs](https://theotacconi.github.io/ticksplitter/uart_tx_run.html) shows it sending a
-byte clock by clock, with the bit cut to 6.4 clocks so that a byte fits: which instruction runs in
-each clock and which waits, and every queued write from the clock it enters the queue to the tick
-it reaches the pin.
+byte on the model: which instruction runs in each clock and which waits, and for how long, and
+every queued write from the clock it enters the queue to the tick it reaches the pin.
 
 ## Receiving: a UART receiver
 

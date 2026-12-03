@@ -96,7 +96,7 @@ Follow one byte:
 4. The loop: `time + x`, `out pins, 1 @t`, `jmp`. Three clocks to queue a bit that lasts 434. The program runs far ahead of the pin: after 4 bits the queue is full, and `out` waits until the oldest change leaves. The program isn't slow, it's early.
 5. The stop bit, and a last `time + x` marks where the next byte can begin. If the host has already sent one, `T` is still ahead of `now`, `time at least` keeps it, and the next start bit follows with no gap.
 
-[How a program runs](https://theotacconi.github.io/ticksplitter/uart_tx_run.html) shows exactly this, clock by clock: every instruction in its clock, which ones wait and why, and every queued change numbered, from the clock it enters the queue to the tick it reaches the pin.
+[How a program runs](https://theotacconi.github.io/ticksplitter/uart_tx_run.html) shows exactly this on the model, with the real bit: every instruction in its clock, which ones wait and for how long, and the 4 places of the queue, each change numbered from the clock it enters to the tick it reaches the pin. Each change sits in the queue for about four bits.
 
 ### Thinking in time
 
