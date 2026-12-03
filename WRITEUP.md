@@ -42,12 +42,12 @@ against a judge that did not write the design; *on the board* when the FPGA buil
 
 | Claim | Level | Its judge | Run |
 |---|---|---|---|
-| The RTL does what the model does, every clock | tested | the model, itself checked against the documents; 56 of 58 non-equivalent planted bugs caught | [test](https://github.com/theotacconi/ticksplitter/actions/runs/46726576722), [fresh seeds nightly](https://github.com/theotacconi/ticksplitter/actions/workflows/fresh.yaml) |
+| The RTL does what the model does, every clock | tested | the model, itself checked against the documents; 56 of 58 non-equivalent planted bugs caught | [test](https://github.com/theotacconi/ticksplitter/actions/runs/46862234323), [fresh seeds nightly](https://github.com/theotacconi/ticksplitter/actions/workflows/fresh.yaml) |
 | 24 protocols run as programs on one state machine | tested | 164 tests against devices written from the protocols' specifications; sigrok's decoders for 17 | [model](https://github.com/theotacconi/ticksplitter/actions/workflows/model.yaml) |
-| A program cannot touch a pin outside its mask; FIFOs lose nothing; every input edge gives one event in its half clock; a timed write leaves in its clock or says late | proved | SymbiYosys, k-induction; each proof rejects its planted bugs | [test](https://github.com/theotacconi/ticksplitter/actions/runs/46726576722) (formal job) |
+| A program cannot touch a pin outside its mask; FIFOs lose nothing; every input edge gives one event in its half clock; a timed write leaves in its clock or says late | proved | SymbiYosys, k-induction; each proof rejects its planted bugs | [test](https://github.com/theotacconi/ticksplitter/actions/runs/46862234323) (formal job) |
 | A placed edge lands within ±188 ps of its instant (typical corner, routed delays, after calibration) | proved under STA's delays; tested at gate level and over 1000 Monte Carlo chips | OpenSTA's routed SDF; the fit knows nothing of the design | `reproduce.sh --gds` |
 | The routed netlist is the synthesized one; the synthesized one is the RTL | proved (routed: every port; RTL: see How it was verified) | Yosys and ABC; a planted bug each side must fail | `test/lec/lec.sh` |
-| It builds | tested | Tiny Tapeout's own flow, precheck and gate-level test: setup +1.06 ns slow, hold +0.095 ns fast | [gds](https://github.com/theotacconi/ticksplitter/actions/workflows/gds.yaml) |
+| It builds | tested | Tiny Tapeout's own flow at tag `v1-safe`, precheck and gate-level test: setup slack +1.261 ns slow, hold +0.070 ns fast | [gds](https://github.com/theotacconi/ticksplitter/actions/runs/46862234270) |
 | It enumerates as a USB device; a PC's Ethernet port links up on its pulses | tested on the board | Linux's USB stack; a Realtek NIC | [video](https://youtu.be/clk2Zd6cd1s) |
 | The lines' real taps, the clock's jitter, the pads' skew | silicon only | sealed predictions, hashed before the chip exists | `test/silicon/` |
 
@@ -106,7 +106,7 @@ checked in turn.**
 - **How many bugs are left.** Two teams, a fresh Claude session and Gemini, hunted apart in
   copies of the repository with one brief; a bug both found is a recapture. Round 1: 10 and 16
   bugs, 6 in common, so about 26 in all (95 %: 21-42) by Chapman's estimate, a floor, not a
-  count. None of the 20 was in the RTL: 13 in the programs (11 a promise at the edge of a range
+  count. Of the 20 found, none was in the RTL: 13 in the programs (11 a promise at the edge of a range
   the tests stopped short of), 7 in the tools and tests; each fixed
   ([docs/capture/](docs/capture/README.md), [docs/bugs.md](docs/bugs.md)). **tested**
 - **Netlists against each other** (`test/lec/lec.sh`): each netlist cut at its state, the miter
