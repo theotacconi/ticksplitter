@@ -18,6 +18,8 @@ see it.
                             into X, wait until t), timed SET @t / @t+ edges on the pins
     test_timed_input        sub-clock edges on a uio pin after reference calibration settles,
                             checked against the true instant within 2 taps
+    test_code_density       raw mode: each edge's tap code, a host table from their density against
+                            the chip's conversion, judged on edges at known phases
     test_timed_output       sub-clock edges on a timed uo_out pin (OUT_TIMED), measured in ps
                             relative to the clock edge and checked against T within 2 taps
     test_selftest           programs/selftest on uio[4] looped back to itself: an edge at every
@@ -500,6 +502,97 @@ loop:
 TIMED_OD_PROG = TIMED_OUT_PROG.replace(".set_pins 10 1\n.timed_out 10\n",
                                        ".set_pins 3 1\n.timed_out 3\n.open_drain 3\n"
                                        ).replace("    set pins, 0\n", "    set pins, 0\n    set pindirs, 1\n", 1)
+
+
+RAW_IN_PROG = """
+.unit 0
+.tick_a 4
+.shift_in left
+.push_thresh 16
+.fifo_split 1
+.wrap_target
+    wait event a
+    time x                  ; raw mode, T = 0: X = the code {bank, k}
+    in x, 16 auto
+.wrap
+"""
+
+
+@cocotb.test(skip=NO_TAPS)
+async def test_code_density(dut):
+    """The timed input's linearity corrected from the host by code density (board/density.py on
+    the routed netlist): in raw mode (TICK_CFG[0]) the chip reports each edge's code {bank, k};
+    edges alternately rising and falling, each level's two halves at phases spread evenly
+    through the clock (a golden-ratio sequence each). Half of them build a table from code to time per level (each code's share
+    of the codes seen is its share of the clock); the other half are judged against their true
+    instants, converted as the chip does (raw_offset with REF_RISE, REF_FALL) and with the table.
+    Logged: INL peak to peak and the error's spread, both ways. The table must not be worse.
+    DENSITY_EDGES edges (default 1536: an hour a corner at gate level)."""
+    from host import raw_offset
+    n_edges = int(os.environ.get("DENSITY_EDGES", "1536"))
+    board = Board(dut)
+    await board.start()
+    board.set_uio_pin(4, 0)
+    await board.write(0, TICK_CFG, (await board.read(0, TICK_CFG))[0] | 1)
+    await board.load(0, RAW_IN_PROG)
+    await ClockCycles(dut.clk, 2 * 256 + 40)                        # two reference windows
+    await board.write(0, CTRL, 0b01)
+    golden = (5 ** 0.5 - 1) / 2
+    edges, level = [], 0                                            # (level, true ticks, code)
+    for start in range(0, n_edges, 240):                            # the RX FIFO holds 248
+        batch = []
+        for j in range(start, min(n_edges, start + 240)):
+            group, m = j % 4, j // 4                                # level, half; each its own sequence
+            phase_fs = round(((m + 0.5) * golden + group / 4) % 1 * CLK_FS) or 1
+            await RisingEdge(dut.clk)
+            await Timer(phase_fs, unit="fs")
+            level ^= 1
+            board.set_uio_pin(4, level)
+            batch.append((level, phase_fs * 256 / CLK_FS))
+            await ClockCycles(dut.clk, 6)
+        await ClockCycles(dut.clk, 6)
+        codes = []
+        while len(codes) < len(batch):                              # RX_POP pops up to 64
+            k = min(64, len(batch) - len(codes))
+            codes += (await board.spi(header(OP_RX_POP, 0, k & 63), [0] * k))[1:]
+        edges += [(lv, t, c & 0x1FF) for (lv, t), c in zip(batch, codes)]
+    ref = dict(zip((1, 0), await board.read(0, REF_RISE, 2)))
+    assert (await board.read(0, STATUS))[0] >> 7 & 1 == 0, "no event overrun"
+    train, test = [e for j, e in enumerate(edges) if j % 4 < 2], [e for j, e in enumerate(edges) if j % 4 >= 2]
+    table = {}
+    for lv in (0, 1):
+        counts = {b: [0] * 256 for b in (0, 1)}
+        for l, _, c in train:
+            if l == lv:
+                counts[c >> 8][c & 0xFF] += 1
+        n = {b: sum(counts[b]) for b in (0, 1)}
+        w1 = 256 * n[1] / (n[0] + n[1])
+        for b, first, width in ((1, 0.0, w1), (0, w1 - 128, 256 - w1)):
+            below, table[lv, b] = 0, []
+            for k in range(256):
+                table[lv, b].append(first + width * (below + counts[b][k] / 2) / n[b])
+                below += counts[b][k]
+    result = {}
+    for name, offset in (("chip", lambda lv, c: raw_offset(c, ref[lv])),
+                         ("table", lambda lv, c: table[lv, c >> 8][c & 0xFF])):
+        for lv in (1, 0):
+            err = [((128 * (c >> 8) - offset(l, c)) - t + 128) % 256 - 128 for l, t, c in test if l == lv]
+            mean = sum(err) / len(err)
+            err = [((e - mean + 128) % 256) - 128 for e in err]
+            bins = [[] for _ in range(16)]
+            for (l, t, c), e in zip([x for x in test if x[0] == lv], err):
+                bins[int(t) % 256 // 16].append(e)
+            inl = [sum(v) / len(v) for v in bins if v]
+            sd = (sum(e * e for e in err) / len(err)) ** 0.5
+            result[name, lv] = (max(inl) - min(inl), sd)
+            cocotb.log.info(f"code_density {name:5} {'rise' if lv else 'fall'}: INL "
+                            + " ".join(f"{x:+.1f}" for x in inl)
+                            + f"; peak to peak {max(inl) - min(inl):.1f} ticks "
+                            f"({(max(inl) - min(inl)) * TICK_PS:.0f} ps), error sd {sd:.2f} ticks "
+                            f"({sd * TICK_PS:.0f} ps), {len(err)} edges")
+    cocotb.log.info(f"code_density REF_RISE {ref[1] / 256:.1f} REF_FALL {ref[0] / 256:.1f} taps a half clock")
+    for lv in (0, 1):
+        assert result["table", lv][1] <= result["chip", lv][1] * 1.05, result
 
 
 @cocotb.test(skip=NO_TAPS)

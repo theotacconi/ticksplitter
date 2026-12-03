@@ -51,7 +51,7 @@ against a judge that did not write the design; *on the board* when the FPGA buil
 | A protocol handed to a fresh agent with only the manual and the simulator: 7 of 8 pass tests they never saw | tested | 8 protocols drawn by a public beacon; hidden tests sealed by hash before any solver | [flex/heldout/round1/](flex/heldout/round1/results.md) |
 | 24 protocols run as programs on one state machine | tested | 171 tests against devices written from the protocols' specifications; sigrok's decoders for 17 | [model](https://github.com/theotacconi/ticksplitter/actions/workflows/model.yaml) |
 | A program cannot touch a pin outside its mask; FIFOs lose nothing; every input edge gives one event in its half clock; a timed write leaves in its clock or says late | proved | SymbiYosys, k-induction; each proof rejects its planted bugs | [test](https://github.com/theotacconi/ticksplitter/actions/runs/46862234323) (formal job) |
-| A placed edge lands within ±188 ps of its instant (typical corner, routed delays, after calibration) | proved under STA's delays; tested at gate level and over 1000 Monte Carlo chips | OpenSTA's routed SDF; the fit knows nothing of the design | `reproduce.sh --gds` |
+| A placed edge lands within ±189 ps of its instant (typical corner, routed delays of the submitted layout, best gain; ±298 ps with the gain off by the reference line's worst bias) | proved under STA's delays; tested at gate level and over 1000 Monte Carlo chips | OpenSTA's routed SDF; the fit knows nothing of the design | `reproduce.sh --gds` |
 | The routed netlist is the synthesized one; the synthesized one is the RTL | proved (routed: every port; RTL: see How it was verified) | Yosys and ABC; a planted bug each side must fail | `test/lec/lec.sh` |
 | It builds | tested | Tiny Tapeout's own flow at tag `v1-safe`, precheck and gate-level test: setup slack +1.261 ns slow, hold +0.070 ns fast | [gds](https://github.com/theotacconi/ticksplitter/actions/runs/46862234270) |
 | It enumerates as a USB device; a PC's Ethernet port links up on its pulses | tested on the board | Linux's USB stack; a PC's Ethernet ports (a Realtek NIC in the log, an ASIX adapter in the video) | [logs](board/captures/), [video](https://youtu.be/clk2Zd6cd1s) |
@@ -138,18 +138,32 @@ The delay lines are the one part whose behaviour *is* their delays, so they are 
 the delays are: on the hardened netlist.
 
 - **At gate level with routed delays** (OpenSTA's SDF for each corner, `test/gl_sdf.py`): the
-  timed cocotb tests check intervals, fitting one latency per polarity; an input tap is 87 ps, a
-  placer's 58 ps (typical). The chip's self-test (each fraction placed and measured back): worst
+  timed cocotb tests check intervals, fitting one latency per polarity; an input tap is about
+  89 ps (the reference line holds 108 rising and 117 falling taps a half clock), a placer's 59 ps
+  (typical, the submitted layout: `test/timing/v1-safe.txt`). The chip's self-test (each fraction placed and measured back): worst
   residual 178 to 260 ps over the corners. **tested**
 - **A placed edge in picoseconds** (`test/timing/placer_ps.py`): every select's path traced
-  through the routed SDF, every instant checked: ±188 ps typical with nominal delays, ±407 ps
-  with every arc anywhere in STA's range. **proved under STA's delays**
+  through the routed SDF of the submitted layout (gds run 46862234270), every instant checked:
+  ±125 / 189 / 197 ps (fast / typical / slow) with nominal delays and the best gain; ±298 ps
+  typical with the gain off by the reference line's worst bias (1.1 %); ±402 ps with every arc
+  anywhere in STA's range. **proved under STA's delays**
+- **The input corrected from the host** (`test_code_density`, gate level on the submitted
+  layout; `board/density.py` on the FPGA): in raw mode the chip hands over each edge's tap code,
+  and a table built from how often each code comes up replaces the chip's conversion. At gate
+  level, on edges not used to build it, the INL went from 1.8 to 2.9 ticks peak to peak (138 to
+  229 ps; the input lines' gain against the reference line) to 0.7 to 0.9 (56 to 68 ps), and the
+  single-shot spread from 68 to 88 ps to 30 to 48 ps, in every corner. On the FPGA's uneven carry
+  chains, 25 to 14 ticks (3.6 to 2.1 ns) and 1.23 to 0.61 ns, the rest one tap no table can split
+  ([figure](docs/figures/density_inl.svg)). No new hardware: the silicon's lines get the same.
+  **tested**
 - **Mismatch** (`test/timing/monte_carlo.py`, 1000 chips, each cell arc scaled by N(1, 5 %)):
-  after calibration an edge within ±158 / 269 / 298 ps (median / 99th percentile / worst chip).
-  Most of the error is the layout's: with no mismatch, ±207. **tested** (the 5 % is an assumption)
+  after calibration (one gain from the chip's mean slope, a latency per output and polarity) an
+  edge within ±157 / 255 / 298 ps (median / 99th percentile / worst chip; typical corner, the
+  submitted layout). Most of the error is the layout's: with no mismatch the four outputs and
+  polarities are already 169 to 199 ps. **tested** (the 5 % is an assumption)
 - **Metastability** (`test/timing/latch_tau.py`, ngspice on the PDK's transistor models): the
   latches' tau is 13.8 ps typical, 31 ps slow; mean time between failures of the whole chip
-  1e104 years typical, **0.13 years in the slow corner**, and the encoder outvotes a wrong latch
+  1e104 years typical, **0.13 years in the slow corner** (the submitted layout's 1.67 ns budget), and the encoder outvotes a wrong latch
   (`tick_enc.sby`). **tested** / **proved**
 - **Sealed predictions** (`test/silicon/predictions.json`, sha256 `07f5c000...`, committed
   2026-12-01): taps per clock 130-350, every pin's scale 0.99-1.04, worst residual ≤ 340 ps, each
@@ -194,9 +208,11 @@ experiment, not a claim.
 
 - **One state machine.** Several SMs, their IRQs and shared pins are modelled and tested in RTL,
   not on this chip.
-- **Resolution is a tick; accuracy is a tap or two** for placed edges, and up to a few percent
-  of the travel for measured ones: the input lines have no gain trim and read 0.95 to 1.01 of an
-  edge's travel in the routed layout. **argued** from gate level; **silicon only** for the value.
+- **Resolution is a tick; accuracy is a few taps** for placed edges (±189 ps typical, about 3
+  placer taps, more on a real chip's mismatch: above), and up to a few percent of the travel for
+  measured ones: the input lines have no gain trim, and with the chip's own conversion read an
+  edge up to 2.9 ticks off at gate level, by where it falls in the clock; a host table takes that
+  to under a tick (above). **tested** at gate level; **silicon only** for the value.
 - **The clock's jitter and duty cycle are in every tick.** The demo board's clock comes from the
   RP2350; its jitter is not known here. A 51 % duty cycle moves edges measured in one half by
   about 2.6 ticks. **silicon only**

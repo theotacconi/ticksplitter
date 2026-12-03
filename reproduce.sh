@@ -10,7 +10,8 @@
 #   ./reproduce.sh STEP ...         only those steps (--gds DIR first if any needs it)
 #
 # Measured on a 12-thread laptop on 2026-12-02: about 3 h without --gds, 3.8 h more with it
-# (gate level is 3.5 h of it: the three corners with routed delays, one after the other).
+# (gate level is 3.5 h of it: the three corners with routed delays, one after the other), plus
+# about an hour a corner since test_code_density (2026-12-03).
 #
 # Not here: the hardening itself (the gds workflow, Tiny Tapeout's action: 3 to 6 hours on
 # GitHub) and the board (board/README.md: it needs the bench's hardware).
@@ -44,7 +45,7 @@ STEPS=(
 "capture|1 s|-|python3 docs/capture/estimate.py"
 "predictions|1 s|-|grep -q \$(sha256sum test/silicon/predictions.json | cut -c1-16) agents/KNOWLEDGE.md && echo sealed hash matches"
 "signoff|1 s|gds|python3 scripts/tt_signoff.py \$gds/runs/wokwi"
-"gate_level|3.5 h|gds|python3 test/gl_sdf.py \$gds/runs/wokwi/final \$root/.pdk_lib/pdk && for c in fast typ slow; do (cd test && make -B GATES=yes GL_SDF=1 CORNER=\$c PDK_ROOT=\$root/.pdk_lib/pdk >/dev/null && python3 -m cocotb_tools.check_results results.xml) || exit 1; done"
+"gate_level|6.5 h|gds|python3 test/gl_sdf.py \$gds/runs/wokwi/final \$root/.pdk_lib/pdk && for c in fast typ slow; do (cd test && make -B GATES=yes GL_SDF=1 CORNER=\$c PDK_ROOT=\$root/.pdk_lib/pdk >/dev/null && python3 -m cocotb_tools.check_results results.xml) || exit 1; done"
 "lec|4 min|gds|test/lec/lec.sh \$gds/runs/wokwi/06-yosys-synthesis/*.nl.v \$gds/runs/wokwi/final/nl/*.nl.v"
 "placer_ps|15 s|gds|python3 test/timing/placer_ps.py \$gds/runs/wokwi/final/sdf"
 "monte_carlo|3 min|gds|for c in nom_fast_1p32V_m40C nom_typ_1p20V_25C nom_slow_1p08V_125C; do python3 test/timing/monte_carlo.py \$(ls \$gds/runs/wokwi/final/sdf/\$c/*.sdf | head -1) 1000 || exit 1; done"

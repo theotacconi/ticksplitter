@@ -1,0 +1,127 @@
+# The post-layout checks on the submitted layout: tag v1-safe (15a8e36), gds run 46862234270,
+# its GDS_logs artifact unzipped in DIR (gh run download 46862234270 -n GDS_logs -D DIR).
+# Run on 2026-12-03 in the container (scripts/dev.sh), outputs as printed.
+
+## python3 scripts/tt_signoff.py DIR/runs/wokwi
+  detailed-route DRC                      0  ok
+  Magic DRC                       (not run)
+  KLayout DRC                     (not run)
+  LVS errors                              0  ok
+  LVS unmatched pins                      0  ok
+  antenna violating nets                  0  ok
+  antenna violating pins                  0  ok
+  max cap violations                      0  ok
+  design__max_slew_violation__count__corner:nom_fast_1p32V_m40C          0     ok
+  design__max_slew_violation__count__corner:nom_slow_1p08V_125C          0     ok
+  design__max_slew_violation__count__corner:nom_typ_1p20V_25C           0     ok
+  timing__setup__ws__corner:nom_fast_1p32V_m40C                     4.827 ns  ok
+  timing__setup__ws__corner:nom_slow_1p08V_125C                     1.261 ns  ok
+  timing__setup__ws__corner:nom_typ_1p20V_25C                       4.113 ns  ok
+  timing__hold__ws__corner:nom_fast_1p32V_m40C                      0.070 ns  ok
+  timing__hold__ws__corner:nom_slow_1p08V_125C                      0.730 ns  ok
+  timing__hold__ws__corner:nom_typ_1p20V_25C                        0.358 ns  ok
+  std cells (excl. fill)       46999
+  std cell area (um^2)         595675
+  core area (um^2)             1208170
+  core utilisation             0.517115
+  hold buffers                 13
+  total power (W)              0.016219433397054672
+  wirelength (um)              2481107
+SIGN-OFF PASSED
+
+## python3 test/timing/placer_ps.py DIR/runs/wokwi/final/sdf
+nom_fast_1p32V_m40C: the line 20.43 ns
+  nominal    best G 4043: +- 125 ps;  G 3999..4087: +- 220 ps (channel 1)
+  [min, max] best G 4020: +- 375 ps;  G 3976..4064: +- 470 ps (channel 1)
+nom_slow_1p08V_125C: the line 48.25 ns
+  nominal    best G 1728: +- 197 ps;  G 1709..1747: +- 310 ps (channel 0)
+  [min, max] best G 1727: +- 416 ps;  G 1708..1746: +- 509 ps (channel 0)
+nom_typ_1p20V_25C: the line 30.20 ns
+  nominal    best G 2733: +- 189 ps;  G 2703..2763: +- 298 ps (channel 1)
+  [min, max] best G 2736: +- 402 ps;  G 2706..2766: +- 483 ps (channel 1)
+
+## python3 test/timing/monte_carlo.py DIR/runs/wokwi/final/sdf/nom_fast_1p32V_m40C/*.sdf 1000
+tt_um_theotacconi_ticksplitter__nom_fast_1p32V_m40C.sdf: 1000 chips; a placer tap 39.8 ps nominal
+  percentiles over the chips:          50%     90%     99%   worst
+  sigma 5%
+    out gain (%)                     0.2     0.4     0.6     1.1
+    out INL (ps)                    74.3    90.8   104.2   123.5
+    out DNL (ps)                    57.2    84.8   107.3   125.7
+    in gain (%)                      0.2     0.6     0.9     1.4
+    in INL (ps)                     58.1    72.8    86.0   106.5
+    in DNL (ps)                     18.8    24.0    28.7    35.0
+    out edge error (ps)            110.7   144.1   167.7   209.1
+
+## python3 test/timing/monte_carlo.py DIR/runs/wokwi/final/sdf/nom_typ_1p20V_25C/*.sdf 1000
+tt_um_theotacconi_ticksplitter__nom_typ_1p20V_25C.sdf: 1000 chips; a placer tap 58.8 ps nominal
+  percentiles over the chips:          50%     90%     99%   worst
+  sigma 5%
+    out gain (%)                     0.2     0.4     0.7     1.0
+    out INL (ps)                   111.4   137.5   161.9   186.3
+    out DNL (ps)                    83.8   123.8   158.4   208.8
+    in gain (%)                      0.2     0.6     1.0     1.4
+    in INL (ps)                     95.1   119.7   142.3   168.2
+    in DNL (ps)                     28.6    37.0    43.7    52.7
+    out edge error (ps)            156.9   220.0   254.9   298.2
+
+## python3 test/timing/monte_carlo.py DIR/runs/wokwi/final/sdf/nom_slow_1p08V_125C/*.sdf 1000
+tt_um_theotacconi_ticksplitter__nom_slow_1p08V_125C.sdf: 1000 chips; a placer tap 93.9 ps nominal
+  percentiles over the chips:          50%     90%     99%   worst
+  sigma 5%
+    out gain (%)                     0.2     0.4     0.6     1.0
+    out INL (ps)                   178.0   218.2   251.2   285.5
+    out DNL (ps)                   132.2   193.2   258.8   306.8
+    in gain (%)                      0.3     0.6     0.9     1.3
+    in INL (ps)                    156.2   193.6   228.3   265.5
+    in DNL (ps)                     46.5    59.1    70.0    84.9
+    out edge error (ps)            202.5   262.3   299.7   349.7
+
+## python3 test/timing/monte_carlo.py DIR/runs/wokwi/final/sdf/nom_typ_1p20V_25C/*.sdf 200 0 0.03 0.05 0.09   (edge error rows only)
+tt_um_theotacconi_ticksplitter__nom_typ_1p20V_25C.sdf: 200 chips; a placer tap 58.8 ps nominal
+  sigma 0%
+    out edge error (ps)            168.8   198.6   198.6   198.6
+  sigma 3%
+    out edge error (ps)            150.3   208.9   234.9   250.0
+  sigma 5%
+    out edge error (ps)            158.7   220.3   257.7   284.4
+  sigma 9%
+    out edge error (ps)            181.6   252.7   305.4   353.0
+
+## python3 test/timing/latch_tau.py DIR/runs/wokwi/62-openroad-stapostpnr
+typ dlhrq: tau 13.8 ps, t(delta) = -64 ps + tau ln(1 / delta), DT0 -91.8 ps
+typ dllrq: tau 14.9 ps, t(delta) = -69 ps + tau ln(1 / delta), DT0 -72.5 ps
+typ: budget 4.40 ns, MTBF 1e103.8 years
+slow dlhrq: tau 31.0 ps, t(delta) = -247 ps + tau ln(1 / delta), DT0 -142.8 ps
+slow dllrq: tau 33.0 ps, t(delta) = -268 ps + tau ln(1 / delta), DT0 -111.6 ps
+slow: budget 1.67 ns, MTBF 1e-0.9 years
+fast dlhrq: tau 5.6 ps, t(delta) = 19 ps + tau ln(1 / delta), DT0 -62.2 ps
+fast dllrq: tau 6.0 ps, t(delta) = 27 ps + tau ln(1 / delta), DT0 -47.1 ps
+fast: budget 5.97 ns, MTBF 1e402.0 years
+
+## test/lec/lec.sh DIR/runs/wokwi/06-yosys-synthesis/*.nl.v DIR/runs/wokwi/final/nl/*.nl.v   (summary)
+b did not assert
+bm asserted output 2047
+a did not assert
+am asserted output 6034
+b: 11138 of 11138 ports proved, 0 undecided
+a: 10815 of 11138 ports proved, 323 undecided
+
+## test/gl_sdf.py on DIR/runs/wokwi/final, then in test/: make -B GATES=yes GL_SDF=1 CORNER=<c> COCOTB_TEST_FILTER=test_code_density DENSITY_EDGES=1536
+# fast
+  chip  rise: INL +1.7 +1.0 +0.1 -0.3 -0.7 -1.0 -0.9 +0.5 +1.4 +0.8 +0.1 -0.4 -0.8 -1.1 -0.9 +0.4; peak to peak 2.8 ticks (217 ps), error sd 1.10 ticks (86 ps), 384 edges
+  chip  fall: INL +1.7 +0.9 +0.3 -0.3 -0.6 -1.0 -1.0 +0.2 +1.7 +0.9 +0.2 -0.3 -0.7 -1.0 -1.2 +0.1; peak to peak 2.9 ticks (226 ps), error sd 1.13 ticks (88 ps), 384 edges
+  table rise: INL +0.1 +0.1 -0.1 +0.1 -0.1 +0.1 +0.3 +0.2 +0.1 +0.4 -0.0 -0.2 -0.1 -0.3 -0.4 -0.1; peak to peak 0.7 ticks (56 ps), error sd 0.39 ticks (30 ps), 384 edges
+  table fall: INL -0.2 -0.2 -0.4 -0.2 +0.1 -0.1 -0.0 +0.2 -0.2 +0.1 +0.2 +0.3 +0.2 +0.4 -0.0 -0.2; peak to peak 0.8 ticks (61 ps), error sd 0.40 ticks (31 ps), 384 edges
+  REF_RISE 164.0 REF_FALL 174.0 taps a half clock
+# typ
+  chip  rise: INL +1.5 +0.6 -0.0 -0.3 -0.7 -0.7 -0.7 +1.4 +1.2 +0.4 -0.1 -0.6 -1.0 -1.0 -1.1 +1.2; peak to peak 2.6 ticks (201 ps), error sd 1.12 ticks (88 ps), 384 edges
+  chip  fall: INL +1.6 +0.8 +0.2 -0.2 -0.7 -0.5 -0.9 +0.9 +1.3 +0.8 -0.1 -0.6 -0.9 -1.1 -1.3 +0.8; peak to peak 2.9 ticks (229 ps), error sd 1.13 ticks (88 ps), 384 edges
+  table rise: INL +0.1 +0.1 -0.0 +0.2 -0.2 +0.1 +0.4 +0.3 +0.1 +0.3 +0.1 -0.3 -0.4 -0.2 -0.3 -0.1; peak to peak 0.8 ticks (59 ps), error sd 0.46 ticks (36 ps), 384 edges
+  table fall: INL -0.1 -0.3 -0.3 +0.1 +0.2 +0.2 -0.0 +0.1 -0.2 +0.3 +0.1 +0.1 +0.3 +0.2 -0.3 -0.4; peak to peak 0.7 ticks (57 ps), error sd 0.43 ticks (34 ps), 384 edges
+  REF_RISE 108.0 REF_FALL 117.0 taps a half clock
+# slow
+  chip  rise: INL +0.6 +0.1 +0.1 -0.0 -0.1 -0.1 +0.1 +0.8 +0.1 -0.3 -0.3 -0.6 -0.5 -0.5 -0.5 +1.2; peak to peak 1.8 ticks (138 ps), error sd 0.87 ticks (68 ps), 384 edges
+  chip  fall: INL +1.2 +0.4 +0.2 -0.1 -0.4 -0.7 -0.7 +1.2 +0.8 -0.0 -0.2 -0.5 -0.8 -1.1 -0.9 +1.7; peak to peak 2.7 ticks (214 ps), error sd 1.08 ticks (84 ps), 384 edges
+  table rise: INL +0.1 -0.1 -0.2 +0.0 -0.2 +0.2 +0.5 +0.2 -0.0 +0.2 -0.1 -0.2 -0.2 -0.0 -0.4 +0.0; peak to peak 0.9 ticks (68 ps), error sd 0.62 ticks (48 ps), 384 edges
+  table fall: INL -0.3 -0.2 -0.4 -0.1 +0.2 -0.2 -0.2 +0.1 -0.1 +0.2 +0.4 +0.3 +0.1 +0.3 +0.2 -0.2; peak to peak 0.8 ticks (59 ps), error sd 0.59 ticks (46 ps), 384 edges
+  REF_RISE 67.0 REF_FALL 73.0 taps a half clock
