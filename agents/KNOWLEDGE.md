@@ -242,6 +242,15 @@ fact names where it was measured; the commits are in this repository's history.
   `d` with the old `sel` in the same step on Icarus 12 (22 edges for 8), not on TT's Icarus 13.
   A 1 fs inertial delay at its `q` makes the order irrelevant; on silicon `d` comes later,
   through the pin's 16:1 mux. Run cocotb on a stock Icarus too (a container: Ubuntu 24.04's is 12).
+- **The submitted layout's numbers** (tag `v1-safe`, gds run 46862234270; 2026-12-03,
+  `test/timing/v1-safe.txt`, every command and output): the entries below with gds 46502057922
+  were of an earlier layout of the same `src/`. On v1-safe: placer +-125 / 189 / 197 ps nominal,
+  best G (fast / typ / slow), +-298 typ within 1.1 % of G, +-402 typ every arc in [min, max];
+  Monte Carlo (5 %, typ) 157 / 255 / 298 ps, sigma 0 already 169-199 (the four outputs and
+  polarities); MTBF budget 1.67 ns slow, 1e-0.9 years (0.13), typ 1e103.8; LEC routed vs synthesis
+  11138 of 11138, RTL vs synthesis 10815 by the sweep, 323 to per-port SAT; code density at gate
+  level (`test_code_density`): input INL 1.8-2.9 ticks with the chip's conversion, 0.7-0.9 with
+  the host's table, REF 108 / 117 taps a half clock typ (89 ps a tap), 164 / 174 fast, 67 / 73 slow.
 - **A placed edge in picoseconds** (`test/timing/placer_ps.py`, on a gds run's `final/sdf`; 20 s):
   every select's path traced backward through the routed SDF, every instant and G checked, so a
   proof under STA's delays (with placer.sby and placement.sby). gds 46502057922, latency per
