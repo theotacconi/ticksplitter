@@ -24,6 +24,10 @@ What that gives, with what it costs:
 - **Measurement.** Two timed inputs give the delay between two edges. On the FPGA build a 3.89 m
   cable read 21.11 ns, steady within 0.02 ns while a hair dryer slowed the lines 8.6 %; a
   Raspberry Pi Pico answered an edge in 34.9 ns, 20.3 ns with its input synchronizer bypassed.
+- **Shown where.** Measuring is shown on hardware: the FPGA build's input lines are its carry
+  chains. Placing an edge between clocks is shown at gate level with the routed delays only: the
+  FPGA build's outputs land on its clock (its pads have no line to place them with), so the
+  first hardware evidence of placement will be the chip's.
 - **A protocol is still a program.** 24 protocols and a logic analyzer, 6 to 161 instructions
   each, on the chip's one state machine.
 - **The cost.** None of these protocols needs an edge between clocks to *work*: a clock-grid PIO
