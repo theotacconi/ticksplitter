@@ -159,12 +159,11 @@ fact names where it was measured; the commits are in this repository's history.
   pyyaml in a venv, and `klayout` on `PATH` a wrapper running the LibreLane container's. Gate
   level: the submission's netlist as `test/gate_level_netlist.v`, `make GATES=yes` in the dev
   container with `PDK_ROOT` holding the stdcell, io and SRAM Verilog models.
-- **If the gds job nears GitHub's 6-hour limit** (it takes about 3 h 15 min): harden locally,
-  commit the GDS, LEF, netlist and the flow's `pdk.json` in `custom_gds/`, and run the
-  `custom_gds` workflow by hand: Tiny Tapeout's custom_gds packaging, then the same precheck and
-  gl_test. Tested on gds run 46502057922's files: run 46681147603, gds, precheck and gl_test
-  green (the first try failed in gl_test: custom_gds writes only the PDK's name in pdk.json, and
-  TT's gl_test installs the version it names).
+- **If the gds job nears GitHub's 6-hour limit** (it takes about 3 h 15 min): harden locally and
+  package with Tiny Tapeout's custom_gds action. A `custom_gds` workflow did it and passed
+  precheck and gl_test on 2026-12-01 (after one fix: custom_gds writes only the PDK's name in
+  pdk.json, and TT's gl_test installs the version it names, so copy the flow's pdk.json over
+  it); removed on 2026-12-03 as unneeded, it is in git history up to 265b5ad.
 - v3 on 8x4: about 416k um^2 of cells, 37 % of the core; with 4 TDC channels and 2 placers
   (G3c below) 549k, 54.8 %, still 0 DRC / LVS / antenna.
 

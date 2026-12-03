@@ -1,4 +1,5 @@
-# GitHub Pages: the browser simulator (web/, the model in Pyodide) at the site's root, and the
+# GitHub Pages: the browser simulator (web/, the model in Pyodide) at the site's root, the UART
+# transmitter's pipeline (docs/uart_tx_pipeline.html, scripts/timeline.py), and the
 # 3D GDS viewer of the last gds run with gds and precheck green, under gds/ (what tt-gds-action's viewer job deploys,
 # which would replace the whole site).
 name: pages
@@ -8,6 +9,7 @@ on:
     branches: [main]
     paths:
       - 'web/**'
+      - 'docs/uart_tx_pipeline.html'
       - 'sim/model/**'
       - 'test/shared/bench.py'
       - 'programs/**'
@@ -36,7 +38,9 @@ jobs:
         uses: actions/checkout@v6
 
       - name: The simulator
-        run: web/build.sh _site
+        run: |
+          web/build.sh _site
+          cp docs/uart_tx_pipeline.html _site/
 
       - name: The GDS viewer of the last gds run whose gds and precheck jobs passed
         env:

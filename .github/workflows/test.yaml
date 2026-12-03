@@ -1,20 +1,65 @@
-# cocotb tests (test/test.py) on the RTL, the tick channel (test/tick/), the RTL against the
-# model in lockstep (test/lockstep/), and the formal proofs (test/formal/): minutes, on every
-# push that can change their result. The cocotb tests also run on the hardened netlist in gds.yaml (gl_test
-# job).
+# Every check that needs no hardened layout, on every push that can change its result:
+#   freeze    src/ and info.yaml as at tag v1-safe, the submitted silicon
+#   model     the Python model, the reference devices and every protocol program (sigrok judges)
+#   test      cocotb on the RTL (test/test.py) and the tick channel (test/tick/)
+#   lockstep  the RTL against the model, clock by clock (test/lockstep/)
+#   formal    the proofs and their planted bugs (test/formal/)
+# The cocotb tests also run on the hardened netlist in gds.yaml (gl_test job); fresh.yaml reruns
+# the model and lockstep with new seeds every night.
 name: test
 
 on:
   push:
     paths:
       - 'src/**'
+      - 'info.yaml'
       - 'test/**'
-      - 'sim/model/**'
+      - 'sim/**'
       - 'programs/**'
+      - 'board/**'
+      - 'Containerfile'
       - '.github/workflows/test.yaml'
   workflow_dispatch:
 
 jobs:
+  freeze:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: git fetch --depth=1 origin tag v1-safe
+      - run: git diff --exit-code v1-safe -- src/ info.yaml
+
+  model:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install sigrok-cli
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y sigrok-cli
+          sigrok-cli --version | head -1
+
+      - name: Model tests
+        run: |
+          for t in test/model/test_*.py; do python3 "$t"; done
+          (cd test/shared && python3 test_devices.py)
+          python3 test/learn/test_learn.py
+          python3 test/learn/test_captures.py
+          python3 board/test_board.py
+          python3 board/rp2350/test_rp2350.py
+
+      - name: Protocol programs and their table
+        run: |
+          python3 programs/report.py
+          git diff --exit-code programs/README.md   # the committed table must match the tests
+
   test:
     runs-on: ubuntu-24.04
     steps:
