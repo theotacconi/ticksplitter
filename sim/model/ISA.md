@@ -2,7 +2,7 @@
 
 The exact specification: the model (`chip.py`, `emu.py`) follows it and the RTL matches the model
 clock for clock. It changes only by the user's decision, in one commit with `HOST.md`, the model
-and the tests. For a guide to writing programs, with every encoding, see `MANUAL.md`.
+and the tests. For a guide to writing programs see `MANUAL.md`; every instruction and its encoding, `docs/reference.md`.
 
 ## Principles
 

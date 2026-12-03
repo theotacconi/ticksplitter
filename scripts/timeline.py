@@ -11,7 +11,7 @@ stalls, late flags, input samples), and exports:
 
 Examples:
     python3 scripts/timeline.py programs/uart/uart_tx.asm --tx 0x55 \\
-        --svg docs/figures/readme_uart_tx.svg --html /tmp/uart_tx.html
+        --svg uart_tx.svg --html uart_tx.html
 
     python3 scripts/timeline.py programs/ws2812/ws2812.asm --tx 0xAA,0x55 \\
         --html /tmp/ws2812.html

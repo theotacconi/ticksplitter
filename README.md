@@ -56,57 +56,72 @@ Two pieces of syntax work with `T`:
 - **`time ...`** updates register `T` (for example, `time + x` adds `x` ticks to `T`).
 - **`@t`** on a pin instruction (`set pins, ... @t`, `out pins, ... @t`) means *"don't change the pin now, queue this change to happen when `now` reaches `T`"*.
 
-The program runs ahead of real time, pushing scheduled edges into a 4-entry hardware queue (if the queue is full, the next `@t` instruction automatically stalls until a slot frees up).
+Here is a complete UART transmitter: 115200 baud, 8 data bits and a stop bit, from a 50 MHz clock.
 
-Each `@t` instruction goes through a three-stage pipeline, one clock each, so it must be issued **at least 2 clocks (512 ticks) before `T`** so the delay line has time to arm and fire the edge at its exact tick.
+```asm
+.unit 1                  ; durations count in units of 2 ticks
+.x 55556                 ; x = one bit: 111112 ticks, that is 434.03 clocks
+.set_pins 0 1            ; set writes pin 0
+.out_pins 0              ; out writes pin 0
+.timed_out 0             ; pin 0 gets a delay line: its edges land on their tick
 
-- **EX**: the instruction runs and puts `(pin, value, T)` in the queue.
-- **ARM**: in the clock before `T`, the queue hands the write to the timed output, which turns the ticks after the clock edge into a delay-line tap.
-- **OUT**: the rising clock edge launches the new level into the delay line; the pin changes that many ticks later.
-
-Here is a complete 115200 baud UART transmitter (8 data bits, 1 stop bit) at 50 MHz. The directives at the top configure the state machine before it starts, including initializing `x` to one bit time (`55556` units of 2 ticks = **111112 ticks**, or 434.03125 clocks, within 8 ppm of 115200 baud):
-
-| Clock | Instruction | Description |
-|---|---|---|
-| — | `.program uart_tx` | Program name |
-| — | `.unit 1` | Duration unit = 2¹ = 2 ticks |
-| — | `.x 55556` | Initialize `x` = 111112 ticks (1 bit at 115200 baud) |
-| — | `.set_pins 0 1` | `set pins` drives pin 0 (1 pin wide) |
-| — | `.out_pins 0` | `out pins` starts at pin 0 |
-| — | `.timed_out 0` | Attach a delay line (timed output) to pin 0 |
-| 0 | `set pins, 1` | Line idles high (happens after 2 clocks, at **clock 2, tick 0**) |
-| 1 | `set pindirs, 1` | Pin 0 is an output |
-| — | `.wrap_target` | Start of main loop |
-| 2–4 | `pull block` | Wait for a byte from the host (into OSR) |
-| 5 | `time at least now + 768ticks` | `T = max(T, now + 3 clocks)` → **clock 8, tick 0** |
-| 6 | `set pins, 0 @t` | Schedule start bit (`0`) at `T` → happens after 2 clocks, at **clock 8, tick 0** |
-| 7 | `set y, 7` | 8 data bits to send (`y` counts 7..0) |
-| — | `bit:` | Data-bit loop label |
-| 8 | `time + x` | Advance `T` by 1 bit time → **clock 442, tick 8** (start bit `0` fires at clock 8, tick 0) |
-| 9 | `out pins, 1 @t` | Schedule data bit 0 at `T` → happens at **clock 442, tick 8** |
-| 10 | `jmp y--, bit` | Loop over all 8 bits (bits 1–7 fire at clocks 876+16, 1310+24, …, 3480+64 ticks; stalls when the 4-entry queue is full) |
-| 1745 | `time + x` | After the loop, advance `T` to the stop bit → **clock 3914, tick 72** |
-| 1746–2177 | `set pins, 1 @t` | Wait for a free queue slot, then schedule stop bit (`1`) at `T` → happens at **clock 3914, tick 72** |
-| 2178 | `time + x` | Advance `T` to where the next byte can start → **clock 4348, tick 80** |
-| — | `.wrap` | Jump back to `pull block` |
-
-Sending one byte `0b11010111` (remember that sending starts from LSB first, so right to left) draws this timeline:
-
-![Timeline of uart_tx.asm sending 0b11010111 (0xD7): cursor T markers every 111112 ticks and pin 0 waveform (start 0, data 11101011 LSB-first, stop 1)](docs/figures/readme_uart_tx.svg)
-
-To see every instruction executing clock by clock (1 clock = 256 ticks) alongside its `EX → queue → ARM → OUT` pipeline stages and the exact data bits leaving the pin, open [the pipeline page](https://theotacconi.github.io/ticksplitter/uart_tx_pipeline.html) in your browser ([docs/uart_tx_pipeline.html](docs/uart_tx_pipeline.html) in the repository), or generate the interactive HTML (pipeline + timeline + SVG export) for any `.asm` program with [scripts/timeline.py](scripts/timeline.py):
-
-```
-python3 scripts/timeline.py programs/uart/uart_tx.asm --tx 0b11010111 --html docs/uart_tx_pipeline.html --svg uart_tx.svg
+    set pins, 1                     ; the line idles high
+    set pindirs, 1                  ; pin 0 is an output
+.wrap_target
+    pull block                      ; wait for a byte from the host
+    time at least now + 768ticks    ; T = 3 clocks from now (kept if bytes come back to back)
+    set pins, 0 @t                  ; start bit, at T
+    set y, 7                        ; 8 data bits
+bit:
+    time + x                        ; T moves one bit on
+    out pins, 1 @t                  ; the next bit, at T
+    jmp y--, bit
+    time + x
+    set pins, 1 @t                  ; stop bit
+    time + x                        ; the next byte may start here
+.wrap
 ```
 
-A receiver needs its input: `--edges "instant pin level; ..."` plays edges on its pins, instants in ticks (`--edges @file` reads them one per line), and the page shows the words it hands to the host.
+Nothing in it counts clocks: the program moves `T` one bit at a time and hangs a pin change on each position.
+
+### How it runs
+
+Every instruction takes one clock. Here is the program sending one byte, clock by clock. To fit a whole byte in the picture we cut the bit to 6.4 clocks; the real one is 434.03, but the story is the same.
+
+![uart_tx.asm sending a byte, clock by clock: which instruction runs in each clock, the timed writes waiting in the queue, and the pin changing at their ticks](docs/figures/program_run.svg)
+
+From left to right:
+
+1. `pull block` waits until the host sends a byte.
+2. `time at least now + 768ticks` puts `T` 3 clocks ahead.
+3. `set pins, 0 @t` runs at clock 6, but the pin doesn't move yet: the write goes into a 4-entry **queue** together with its instant, and at clock 8 the pin goes low.
+4. The loop starts: `time + x`, `out pins, 1 @t`, `jmp`. Three clocks for a bit that lasts 6.4 (or 434), so the program runs ahead of the pin and every bit waits in the queue for its moment.
+5. After four writes the queue is full and `out` waits for the oldest one to leave. The program isn't slow, it's early.
+6. Now look at the pin: its edges don't sit on the clock grid. The second one is at 3688 ticks, clock 14 plus 104 ticks. Every bit is exactly 1640 ticks long, wherever it falls in the clock.
+
+A queued write takes three steps, one clock each: **EX**, the instruction runs and the write enters the queue; **ARM**, in the clock before its instant the hardware takes it out and picks the delay line's tap; **OUT**, the clock edge launches the new level into the delay line and the pin changes that many ticks later.
+
+### Thinking in time
+
+So, writing a program, you don't ask "how many clocks does this loop take?". You ask one thing: **is every `@t` write issued at least 2 clocks before its instant?** If it is, the edge lands on its tick, however many instructions ran in between.
+
+Here the loop needs 3 clocks a bit, and a bit lasts 434: plenty of room. A write that comes too late still happens, at the next clock edge, and raises a `late` flag that the program and the host can read. The tests of every program fail if it goes up.
+
+Times are just numbers you add. A bit is 111112 ticks, 434 clocks and 8 ticks, so each edge falls 8 ticks further into its clock than the one before, and a byte never drifts.
+
+To see any program like this, every instruction and every stage, open [the pipeline page](https://theotacconi.github.io/ticksplitter/uart_tx_pipeline.html) or make your own with [scripts/timeline.py](scripts/timeline.py):
+
+```
+python3 scripts/timeline.py programs/uart/uart_tx.asm --tx 0b11010111 --html uart_tx.html
+```
+
+A receiver needs its input: `--edges "instant pin level; ..."` plays edges on its pins (instants in ticks), and the page shows the words it hands to the host.
 
 ## Try it
 
 ### In the browser
 
-[theotacconi.github.io/ticksplitter](https://theotacconi.github.io/ticksplitter/) runs the same model in your browser, nothing to install: write a program or open a file, give it the host's words and the edges on its input pins, and see every pin change at its tick. **Pipeline** opens the same run clock by clock, the page `timeline.py` makes.
+[theotacconi.github.io/ticksplitter](https://theotacconi.github.io/ticksplitter/) runs the same model in your browser, nothing to install. Write a program or open a file, give it its inputs (the host's words, the edges on its input pins), press **Run**, and step through it on the timeline. **Pipeline** shows the same run clock by clock, like the figure above.
 
 ### In Python, no hardware
 
@@ -167,9 +182,9 @@ An experiment goes the other way: [sim/learn/learn.py](sim/learn/learn.py) takes
 The documents written for people are this page, [ARCHITECTURE.md](ARCHITECTURE.md), [MANUAL.md](MANUAL.md) and [WRITEUP.md](WRITEUP.md); the rest of the repository is code, tests and the notes the agents work from. Questions and suggestions are welcome as issues.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the chip works, block by block, with no chip design background needed.
-- [MANUAL.md](MANUAL.md): the programmer's manual: writing programs by hand, every instruction and its encoding.
+- [MANUAL.md](MANUAL.md): how to write programs, with three examples step by step; [docs/reference.md](docs/reference.md) has every instruction and its encoding.
 - [sim/model/ISA.md](sim/model/ISA.md) and [sim/model/HOST.md](sim/model/HOST.md): the exact specification of the instruction set and the host interface.
-- [WRITEUP.md](WRITEUP.md): how it was designed and, mostly, how it was checked.
+- [WRITEUP.md](WRITEUP.md): how we built it and, mostly, how we checked it.
 - [docs/info.md](docs/info.md): the datasheet.
 - [board/DEMO.md](board/DEMO.md): the demos on the FPGA.
 

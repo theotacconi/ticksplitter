@@ -1,10 +1,9 @@
-"""Builds the animated figures of the human docs, docs/figures/*.svg: timing diagrams and delay
-lines in the style of the author's blog (dark panel, monospace labels, one colour per signal).
+"""Builds figures of the human docs, docs/figures/*.svg: timing diagrams and delay lines in the
+style of the author's blog (dark panel, monospace labels, one colour per signal).
 
-Every figure is plain SVG that animates by itself (SMIL, no script), so GitHub shows it moving in
-a README. A figure is a static layer plus frames; each frame is shown in turn, and a renderer with
-no animation shows the poster frame. The numbers come from the chip: a 50 MHz clock (20 ns), ticks
-of 1/256 of it, the timing of a buffer in the typical corner.
+Every figure is a still image. A figure is a static layer plus frames, of which only the poster
+frame is drawn (the frames are how a figure picks its moment). The numbers come from the chip: a
+50 MHz clock (20 ns), ticks of 1/256 of it, the timing of a buffer in the typical corner.
 
     python3 docs/figures.py
 """
@@ -70,26 +69,8 @@ class Figure:
                f'<title id="t">{escape(self.title)}</title><desc id="d">{escape(self.desc)}</desc>',
                rect(0.5, 0.5, self.w - 1, self.h - 1, BG, BORDER, rx=8)]
         out += self.static
-        total = sum(self.durations)
-        t = 0.0
-        n = len(self.frames)
-        for i, (parts, d) in enumerate(zip(self.frames, self.durations)):
-            a, b = t / total, (t + d) / total
-            t += d
-            if n == 1:
-                out += parts
-                continue
-            if i == 0:
-                values, times = "1;0", f"0;{b:.5f}"
-            elif i == n - 1:
-                values, times = "0;1", f"0;{a:.5f}"
-            else:
-                values, times = "0;1;0", f"0;{a:.5f};{b:.5f}"
-            out.append(f'<g opacity="{1 if i == self.poster else 0}">'
-                       f'<animate attributeName="opacity" values="{values}" keyTimes="{times}" '
-                       f'calcMode="discrete" dur="{total:.3f}s" repeatCount="indefinite"/>')
-            out += parts
-            out.append("</g>")
+        if self.frames:
+            out += self.frames[self.poster]
         out.append("</svg>")
         return "\n".join(out) + "\n"
 
@@ -472,7 +453,99 @@ def judges() -> None:
     fig.save("judges.svg")
 
 
+def program_run() -> None:
+    """uart_tx.asm running, clock by clock, with a bit cut to 6.4 clocks: which instruction runs
+    in each clock, the timed writes waiting in the queue, and the pin changing at their ticks."""
+    import sys
+    root = Path(__file__).resolve().parents[1]
+    sys.path[:0] = [str(root / "scripts")]
+    import timeline
+    src = (root / "programs/uart/uart_tx.asm").read_text().replace(".x 55556", ".x 820")
+    clocks = 68
+    tr = timeline.capture_trace("uart_tx.asm", [0x35], cycles=clocks + 2, source=src)
+
+    listing = ["set pins, 1", "set pindirs, 1", "pull block", "time at least now + 768ticks",
+               "set pins, 0 @t", "set y, 7", "time + x", "out pins, 1 @t", "jmp y--, bit",
+               "time + x", "set pins, 1 @t", "time + x"]
+    row_h, top, left, right = 17, 34, 250, 16
+    q_top = top + len(listing) * row_h + 16
+    lane_h = 9
+    pin_top = q_top + 4 * lane_h + 22
+    pin_h = 30
+    width, height = 900, pin_top + pin_h + 44
+    cw = (width - left - right) / clocks
+    x = lambda clk: left + clk * cw                       # clk may be fractional: ticks / 256
+    fig = Figure(width, height, "uart_tx.asm running, clock by clock",
+                 "Each row is an instruction; a blue square is a clock it runs in, an amber one a "
+                 "clock it waits. Each timed write waits in the 4-entry queue (purple) until its "
+                 "instant, then the pin changes there, between two clock edges. The bit is cut to "
+                 "6.4 clocks so a byte fits.")
+    st = fig.static
+    for c in range(0, clocks + 1):
+        st.append(line(x(c), top - 6, x(c), pin_top + pin_h + 4, RAIL, 1))
+        if c % 4 == 0:
+            st.append(text(x(c), height - 22, str(c), MUTED, 10, "middle"))
+    st.append(text(left - 10, height - 22, "clock", MUTED, 10, "end"))
+    for k, ins in enumerate(listing):
+        y = top + k * row_h
+        st.append(text(20, y + 12, "bit:" if k == 6 else "", MUTED, 11))
+        st.append(text(60, y + 12, ins, TEXT, 11))
+    for r in tr.exec_rows:
+        y = top + r.pc * row_h + 3
+        end = r.clk_exec if r.clk_exec is not None else clocks
+        for c in range(r.clk_start, min(end, clocks)):
+            st.append(rect(x(c) + 1, y, cw - 2, row_h - 6, AMBER, rx=1.5, opacity=0.55))
+        if r.clk_exec is not None and r.clk_exec < clocks:
+            st.append(rect(x(r.clk_exec) + 1, y, cw - 2, row_h - 6, BLUE, rx=1.5))
+    # the queue: each timed write from the clock after it ran to its instant, in the first free lane
+    st.append(text(left - 10, q_top + 2 * lane_h + 3, "queue", PURPLE, 11, "end", 700))
+    st.append(text(left - 10, q_top + 2 * lane_h + 15, "4 entries", MUTED, 9.5, "end"))
+    free = [0.0] * 4
+    level, edges = 0, []
+    for r in tr.exec_rows:
+        if r.write_kind != "timed" or r.clk_exec is None:
+            continue
+        t = r.t_target / 256
+        lane = next(k for k in range(4) if free[k] <= r.clk_exec + 1)
+        free[lane] = math.floor(t) - 1               # it leaves the queue the clock before (ARM)
+        y = q_top + lane * lane_h + lane_h / 2
+        x0, x1 = x(r.clk_exec + 1), x(min(t, clocks))
+        st.append(line(x0 + 2, y, x1 - 2, y, PURPLE, 3, opacity=0.75))
+        if t <= clocks:
+            st.append(f'<circle cx="{f(x1)}" cy="{f(y)}" r="2.4" fill="{PURPLE}"/>')
+            st.append(line(x1, y, x1, pin_top + 2, PURPLE, 1, "2 2", 0.6))
+    # the pin, its edges at their ticks
+    hi, lo = pin_top + 4, pin_top + pin_h
+    st.append(text(left - 10, (hi + lo) / 2 + 4, "pin 0 (tx)", GREEN, 11, "end", 700))
+    pts, lvl = [(x(0), lo)], 0
+    for t, v in tr.pin_edges[0]:
+        c = t / 256
+        if c > clocks:
+            break
+        pts += [(x(c), hi if lvl else lo), (x(c), hi if v else lo)]
+        lvl = v
+    pts.append((x(clocks), hi if lvl else lo))
+    d = " ".join(f"{'M' if k == 0 else 'L'}{f(px)},{f(py)}" for k, (px, py) in enumerate(pts))
+    st.append(f'<path d="{d}" fill="none" stroke="{GREEN}" stroke-width="2" stroke-linejoin="round"/>')
+    # what to look at
+    st.append(text(x(5) + 6, top + 2 * row_h + 12, "← waits for a byte from the host", AMBER, 10))
+    first = next(r for r in tr.exec_rows if r.write_kind == "timed" and r.clk_exec and r.clk_exec > 2)
+    st.append(text(x(first.clk_exec) + 12, top + 4 * row_h + 12,
+                   f"runs at clock {first.clk_exec}: the start bit goes to the pin at T = clock "
+                   f"{first.t_target // 256}", MUTED, 10))
+    last7 = max(r.clk_exec for r in tr.exec_rows if r.pc == 7 and r.clk_exec is not None)
+    st.append(text(x(last7 + 1) + 6, top + 7 * row_h + 12, "← the queue is full: it waits", AMBER, 10))
+    second = tr.pin_edges[0][2][0]
+    st.append(text(x(second / 256) + 4, hi - 6,
+                   f"{second} ticks = clock {second // 256} + {second % 256} ticks", GREEN, 10))
+    st.append(text(left, height - 6, "■ runs", BLUE, 10))
+    st.append(text(left + 70, height - 6, "■ waits", AMBER, 10))
+    st.append(text(left + 150, height - 6, "━ in the queue until its instant", PURPLE, 10))
+    fig.save("program_run.svg")
+
+
 if __name__ == "__main__":
+    program_run()
     clock_grid()
     cursor_program()
     timestamps_rx()
