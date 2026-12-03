@@ -248,7 +248,8 @@ fact names where it was measured; the commits are in this repository's history.
   best G (fast / typ / slow), +-298 typ within 1.1 % of G, +-402 typ every arc in [min, max];
   Monte Carlo (5 %, typ) 157 / 255 / 298 ps, sigma 0 already 169-199 (the four outputs and
   polarities); MTBF budget 1.67 ns slow, 1e-0.9 years (0.13), typ 1e103.8; LEC routed vs synthesis
-  11138 of 11138, RTL vs synthesis 10815 by the sweep, 323 to per-port SAT; code density at gate
+  11138 of 11138, RTL vs synthesis 10815 by the sweep and 304 of the 323 left by per-port SAT
+  (an hour each): 11119 proved, 19 undecided, 0 refuted; code density at gate
   level (`test_code_density`): input INL 1.8-2.9 ticks with the chip's conversion, 0.7-0.9 with
   the host's table, REF 108 / 117 taps a half clock typ (89 ps a tap), 164 / 174 fast, 67 / 73 slow.
   Timed tests at gate level all pass; self-test worst residual 211 / 277 / 279 ps (fast / typ /
@@ -323,10 +324,11 @@ fact names where it was measured; the commits are in this repository's history.
   of 11138 ports undecided, all time arithmetic. Given alone to ABC's SAT solver (each port's
   cone, `dsat -C 0`, `LEC_PORT_SECONDS`), 247 close in 2 minutes and 49 more within an hour:
   11111 of 11138 proved, 0 refuted, 27 undecided after an hour each (2026-12-02, gds
-  46502057922): the low bits of the event times `ea_t`/`eb_t` (codes times the reference's
+  46502057922; on v1-safe's gds 46862234270, 2026-12-03: 304 of the 323, 11119 proved, 19
+  undecided, 0 refuted): the low bits of the event times `ea_t`/`eb_t` (codes times the reference's
   scale) and the placers' fine select `sel[3:0]` (fraction times gain), cones of 206 and 410
   inputs. The sweep's 2000-conflict limit was the obstacle, not the miter. `iprove`, `&cec`
-  and `dprove` on the whole miter had not closed `sel[0]` in 30 minutes. Next idea for the 27:
+  and `dprove` on the whole miter had not closed `sel[0]` in 30 minutes. Next idea for the 19:
   cut both sides at the products' operands (registered on both) and prove the products apart. Traps that made
   earlier miters vacuous (proved with a constant 0): `-ignore_gold_x`, `expose -input` on
   undriven cut wires, `$anyseq` cuts, a mutant xor that was `x ^ 1'h0`. Run a mutant first.

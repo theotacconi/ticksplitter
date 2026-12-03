@@ -122,10 +122,11 @@ checked in turn.**
   `edges2.asm`, `swd.asm`, `test_skew.py`), each fixed; its second team has not run yet, so round
   2 has no estimate. **tested**
 - **Netlists against each other** (`test/lec/lec.sh`): each netlist cut at its state, the miter
-  swept by ABC. The routed netlist equals the synthesized one on all 11138 cut ports; the RTL
-  equals the synthesized netlist on 11111 of them, the 27 left undecided, not refuted: the
-  low bits of products (event times, the placers' fine select), each given an hour of SAT.
-  A planted bug on each side must fail. **proved**, 27 ports open
+  swept by ABC, on the submitted layout's netlists. The routed netlist equals the synthesized
+  one on all 11138 cut ports; the RTL equals the synthesized netlist on 11119 of them, the 19
+  left undecided, not refuted: among the 323 the sweep leaves (the low bits of products: event
+  times, the placers' fine select), each given an hour of SAT. A planted bug on each side must
+  fail. **proved**, 19 ports open
 
 What found the bugs that mattered: the fuzz on one seed (a masked write escaping its mask), the
 lockstep once it loaded PAU programs, gate level with routed delays (three placer and reference

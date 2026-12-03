@@ -142,3 +142,12 @@ a: 10815 of 11138 ports proved, 323 undecided
   timed_output: scale 1.0099, latency rising -26.7 ps, falling -734.8 ps
   selftest rise: latency 9319 ps, scale 1.0075, residual within 214 ps (f = 61)
   selftest fall: latency 9186 ps, scale 1.0062, residual within 279 ps (f = 136)
+
+## LEC_PORT_SECONDS=3600 LEC_JOBS=4 test/lec/lec.sh (same netlists; summary)
+b did not assert
+bm asserted output 2047
+a did not assert
+am asserted output 6034
+b: 11138 of 11138 ports proved, 0 undecided
+a: 10815 of 11138 ports proved, 323 undecided
+a, one port at a time (3600 s): 304 proved, 0 differ, 19 undecided
