@@ -91,6 +91,8 @@ A timed input watches one pin and turns every edge into an event: the edge's ins
 
 A timed input sees at most one edge per half clock: a pulse shorter than half a clock (10 ns at 50 MHz) is invisible to it.
 
+The chip converts a delay line's reading to ticks assuming its taps are equal. Real taps are not, so an instant can be off by a few taps depending on where in the clock the edge fell. With `TICK_CFG[0] = 1` (raw mode, a host register) `E` holds the line's raw code `{bank, k}` instead, and the host can do the conversion with a table of its own: `board/density.py` builds one from how often each code comes up over edges at every phase (the code density test) and applies it.
+
 ## 3. Writing a program
 
 ### Source
