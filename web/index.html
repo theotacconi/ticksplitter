@@ -3,9 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- the mark of docs/logo/logo.py, by the browser's theme -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 200%22%3E%3Cstyle%3E.i%7Bfill:%23e6e1d6%7D.a%7Bstroke:%23ffb000%7D%40media (prefers-color-scheme: light)%7B.i%7Bfill:%23141210%7D.a%7Bstroke:%23b87800%7D%7D%3C/style%3E%3Crect class=%22i%22 x=%2244%22 y=%2230%22 width=%2220%22 height=%22140%22/%3E%3Crect class=%22i%22 x=%22136%22 y=%2230%22 width=%2220%22 height=%22140%22/%3E%3Cpath class=%22a%22 d=%22M14 132 H106 V68 H186%22 fill=%22none%22 stroke-width=%2216%22/%3E%3C/svg%3E">
-<title>Ticksplitter</title>
+<title>Ticksplitter · write and debug programs for a chip with 78 ps timing</title>
+<meta name="description" content="Write a program for Ticksplitter, an open-source chip whose output edges land on 78 ps ticks, and run it on the chip's model in your browser: every instruction in its clock, every edge at its tick.">
+<link rel="canonical" href="https://theotacconi.github.io/ticksplitter/">
+<meta name="theme-color" content="#141210">
+<meta name="color-scheme" content="dark">
+<!-- the mark of docs/logo/logo.py: the tab follows the browser's theme -->
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="assets/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ticksplitter">
+<meta property="og:title" content="Ticksplitter · every edge at its tick">
+<meta property="og:description" content="Write a program for Ticksplitter, an open-source chip whose output edges land on 78 ps ticks, and run it on the chip's model in your browser: every instruction in its clock, every edge at its tick.">
+<meta property="og:url" content="https://theotacconi.github.io/ticksplitter/">
+<meta property="og:image" content="https://theotacconi.github.io/ticksplitter/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Ticksplitter logo: a signal crossing two clock edges, its edge falling between them">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Ticksplitter",
+  "url": "https://theotacconi.github.io/ticksplitter/", "description": "Write a program for Ticksplitter, an open-source chip whose output edges land on 78 ps ticks, and run it on the chip's model in your browser: every instruction in its clock, every edge at its tick.",
+  "applicationCategory": "DeveloperApplication", "operatingSystem": "Any, in a web browser",
+  "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+  "sameAs": ["https://github.com/theotacconi/ticksplitter"], "license": "https://opensource.org/licenses/MIT"}
+</script>
 <style>
   /* The palette of theotacconi.pages.dev: warm dark, amber links; pipeline.html uses it too. */
   :root {
@@ -22,12 +46,23 @@
   a { color: var(--link); text-decoration: none; }
   @media (hover: hover) { a:hover { text-decoration: underline; } }
   code, textarea, input, select, .mono { font-family: var(--mono); font-size: 13px; }
-  header, main { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
-  header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding-top: 22px; padding-bottom: 6px; }
-  header h1 { margin: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
-  header .mark { flex: none; }
-  header .tag { color: var(--muted); font-size: 14px; flex: 1; min-width: 200px; }
-  header nav { display: flex; gap: 16px; font-size: 14px; }
+  header, .lead, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+           padding-top: 22px; position: relative; }
+  .brand { display: block; line-height: 0; }
+  .brand img { display: block; height: 32px; width: auto; }
+  header nav { display: flex; gap: 18px; font-size: 14px; }
+  /* the logo's ruler of ticks across the page, its one amber tick under the mark's edge */
+  .ruler { flex-basis: 100%; height: 12px; margin-top: 12px; position: relative;
+           background: linear-gradient(var(--border), var(--border)) bottom / 100% 1px no-repeat,
+                       repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 16px) bottom / 100% 5px no-repeat; }
+  .ruler::after { content: ""; position: absolute; left: 15.5px; bottom: 0; width: 3px; height: 12px; background: var(--link); }
+  .lead { padding-top: 26px; padding-bottom: 22px; }
+  .lead h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
+  .lead p { margin: 0; color: var(--muted); max-width: 72ch; }
+  footer { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); font-size: 13px;
+           padding-top: 18px; padding-bottom: 40px; border-top: 1px solid var(--border); }
+  footer img { margin-top: 2px; flex: none; }
   main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 60px; }
   section { min-width: 0; display: grid; gap: 10px; }
   .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -57,19 +92,27 @@
   .status { color: var(--muted); font-size: 14px; }
   .err { color: var(--red); }
   .late { color: var(--amber); }
-  @media (max-width: 760px) { header .tag { display: none; } }
+  @media (max-width: 760px) { .lead h1 { font-size: 21px; } header nav { gap: 14px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <h1><svg class="mark" viewBox="0 0 200 200" width="30" height="30" aria-hidden="true"><rect x="44" y="30" width="20" height="140" fill="var(--text)"/><rect x="136" y="30" width="20" height="140" fill="var(--text)"/><path d="M14 132 H106 V68 H186" fill="none" stroke="var(--link)" stroke-width="16"/></svg>Ticksplitter</h1>
-  <span class="tag">write a program, run it on the chip's model, see every edge at its tick</span>
+  <a class="brand" href="./"><img src="assets/lockup.svg" alt="Ticksplitter" width="190" height="32"></a>
   <nav>
     <a href="https://github.com/theotacconi/ticksplitter/blob/main/MANUAL.md">Manual</a>
+    <a href="https://github.com/theotacconi/ticksplitter#readme">About the chip</a>
     <a href="https://github.com/theotacconi/ticksplitter">GitHub</a>
   </nav>
+  <div class="ruler" aria-hidden="true"></div>
 </header>
+
+<section class="lead">
+  <h1>Write a program, run it on the chip, see every edge at its tick.</h1>
+  <p>Ticksplitter is an open-source chip that speaks serial protocols with sub-nanosecond timing: each
+    output edge carries the instant it must happen at, in ticks of 1/256 of a clock (78 ps at 50 MHz).
+    This page runs the chip's model in your browser, nothing to install.</p>
+</section>
 
 <main>
   <div class="bar">
@@ -99,7 +142,14 @@
   <p class="more" id="more"></p>
   <div class="status" id="status">Run opens the run in its own tab, zoomable from the whole program down to one
     clock; run again and that tab follows.</div>
+  <noscript><p class="err">The editor and the debugger need JavaScript.</p></noscript>
 </main>
+
+<footer>
+  <img src="assets/favicon.svg" alt="" width="18" height="18">
+  <span>Ticksplitter: an open-source chip on IHP 130 nm, through <a href="https://tinytapeout.com">Tiny Tapeout</a>.
+    MIT licensed; the design, the model and every program are on <a href="https://github.com/theotacconi/ticksplitter">GitHub</a>.</span>
+</footer>
 
 <script>
 // The editor. No Python here: Run saves the program and its inputs (ticksplitter.program) and opens

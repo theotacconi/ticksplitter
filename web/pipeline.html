@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- the mark of docs/logo/logo.py, by the browser's theme -->
+<!-- the mark of docs/logo/logo.py, by the browser's theme; inline, so a page timeline.py writes has it too -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 200%22%3E%3Cstyle%3E.i%7Bfill:%23e6e1d6%7D.a%7Bstroke:%23ffb000%7D%40media (prefers-color-scheme: light)%7B.i%7Bfill:%23141210%7D.a%7Bstroke:%23b87800%7D%7D%3C/style%3E%3Crect class=%22i%22 x=%2244%22 y=%2230%22 width=%2220%22 height=%22140%22/%3E%3Crect class=%22i%22 x=%22136%22 y=%2230%22 width=%2220%22 height=%22140%22/%3E%3Cpath class=%22a%22 d=%22M14 132 H106 V68 H186%22 fill=%22none%22 stroke-width=%2216%22/%3E%3C/svg%3E">
-<title>Ticksplitter · the run</title>
+<title>The run · Ticksplitter</title>
+<meta name="description" content="A program's run on the Ticksplitter chip's model: the code on the left, every clock each instruction runs or waits, the timed-write queue and the pins, zoomable down to the ticks of one clock.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#141210">
 <style>
   /* The palette of index.html (after theotacconi.pages.dev). */
   :root {
@@ -21,6 +24,7 @@
                font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
   body { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); }
   a { color: var(--link); text-decoration: none; }
+  #back { display: inline-flex; align-items: center; gap: 8px; }
   @media (hover: hover) { a:hover { text-decoration: underline; } }
   header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 14px;
            border-bottom: 1px solid var(--border); }
@@ -68,7 +72,7 @@
 </head>
 <body>
 <header>
-  <a id="back" href="index.html">← Editor</a>
+  <a id="back" href="index.html" title="Back to the editor"><svg viewBox="0 0 200 200" width="22" height="22" aria-hidden="true"><rect x="44" y="30" width="20" height="140" fill="var(--text)"/><rect x="136" y="30" width="20" height="140" fill="var(--text)"/><path d="M14 132 H106 V68 H186" fill="none" stroke="var(--link)" stroke-width="16"/></svg>← Editor</a>
   <span><b id="name">…</b> <span id="stats" class="muted"></span></span>
   <span id="host" class="muted"></span>
   <span class="grow"></span>
