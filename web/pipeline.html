@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- the mark of docs/logo/logo.py, by the browser's theme -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 200 200%22%3E%3Cstyle%3E.i%7Bfill:%23e6e1d6%7D.a%7Bstroke:%23ffb000%7D%40media (prefers-color-scheme: light)%7B.i%7Bfill:%23141210%7D.a%7Bstroke:%23b87800%7D%7D%3C/style%3E%3Crect class=%22i%22 x=%2244%22 y=%2230%22 width=%2220%22 height=%22140%22/%3E%3Crect class=%22i%22 x=%22136%22 y=%2230%22 width=%2220%22 height=%22140%22/%3E%3Cpath class=%22a%22 d=%22M14 132 H106 V68 H186%22 fill=%22none%22 stroke-width=%2216%22/%3E%3C/svg%3E">
 <title>Ticksplitter · the run</title>
 <style>
   /* The palette of index.html (after theotacconi.pages.dev). */
@@ -35,7 +37,7 @@
   #readout { padding: 5px 14px; font: 13px var(--mono); color: var(--muted); border-bottom: 1px solid var(--border);
              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 30px; }
   #readout b { color: var(--text); font-weight: 600; }
-  #readout .run { color: var(--blue); } #readout .wait { color: var(--amber); }
+  #readout .run { color: var(--text); font-weight: 600; } #readout .wait { color: var(--muted); }
   #sel { padding: 5px 14px; font: 13px var(--mono); border-bottom: 1px solid var(--border); background: var(--surface);
          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #sel i { font-style: normal; font-weight: 700; padding: 0 5px; border-radius: 3px; color: #141210; margin-right: 4px; }
@@ -110,7 +112,8 @@ let segs = [], totalU = 1;    // clock -> x: folded stretches are FOLD_U units w
 let uL = 0, scale = 10;       // the view: units at the left edge, px per unit
 let cur = -1, frame = 0, lanes = 4;
 let sel = -1;                 // the selected execution (an index in D.ex): only it lit, with its stages
-const STAGE = { WAIT: "#f59e0b", EX: "#38bdf8", QUEUE: "#a78bfa", ARM: "#e879f9", OUT: "#22c55e", SAMPLE: "#e6e1d6" };
+// the theme of docs/logo: the clock in ink, the signal in amber, warming up from the queue to the pin
+const STAGE = { WAIT: "#9a9388", EX: "#e6e1d6", QUEUE: "#b8862e", ARM: "#ffcf66", OUT: "#ffb000", SAMPLE: "#cfc6b8" };
 const cv = { axis: $("axis"), top: $("top"), bottom: $("bottom") };
 const ctx = {};
 
@@ -305,7 +308,7 @@ function paintTop(cL, cR) {
   }
   const ex = D.ex;
   let i = Math.max(0, lastLE(ex, cL, (e) => e[1]));
-  const waitStyle = "rgba(245, 158, 11, .42)";
+  const waitStyle = "rgba(154, 147, 136, .38)";
   g.font = "bold 10px " + css("--mono"); g.textAlign = "center"; g.textBaseline = "middle";
   for (; i < ex.length && ex[i][1] <= cR + 1; i++) {
     const [pc, c0, c1, , wi] = ex[i], r = rowOf[pc];
@@ -318,7 +321,7 @@ function paintTop(cL, cR) {
     if (wi >= 0) {
       g.fillStyle = COLOURS[wi % COLOURS.length]; cell(g, x0, x1, y - 1, ROW - 4);
       if (x1 - x0 >= 14) { g.fillStyle = "#fff"; g.fillText(String(wi + 1), (x0 + x1) / 2, y + ROW / 2 - 3); }
-    } else { g.fillStyle = C.blue; cell(g, x0, x1, y, ROW - 6); }
+    } else { g.fillStyle = C.text; cell(g, x0, x1, y, ROW - 6); }
   }
   g.globalAlpha = 1;
   if (sel >= 0) {
@@ -352,7 +355,7 @@ function stages(k) {
 function stageBlock(g, [name, a, b, label, t], y, h) {
   const x0 = X(a), x1 = X(b), col = STAGE[name];
   g.fillStyle = C.code; g.fillRect(x0, y - 2, Math.max(2, x1 - x0), h + 4);   // nothing else shows through
-  g.fillStyle = col; g.globalAlpha = name === "WAIT" || name === "QUEUE" ? 0.55 : 0.95;
+  g.fillStyle = col;
   g.beginPath(); g.roundRect(x0 + 0.5, y, Math.max(2, x1 - x0 - 1), h, 3); g.fill(); g.globalAlpha = 1;
   if (t !== undefined) {                          // the instant itself, inside its clock
     const xt = X(t / 256);
@@ -434,7 +437,7 @@ function paintBottom(cL, cR) {
     const y0 = pinY(i), hi = y0 + 3, lo = y0 + PIN_H, ed = p.edges;
     let k = lastLE(ed, cL * 256, (e) => e[0]);
     let lvl = k < 0 ? p.init : ed[k][1];
-    g.strokeStyle = p.input ? C.muted : C.green; g.lineWidth = 2; g.lineJoin = "round";
+    g.strokeStyle = p.input ? C.muted : C.link; g.lineWidth = 2; g.lineJoin = "round";
     g.beginPath(); g.moveTo(0, lvl ? hi : lo);
     for (k = k + 1; k < ed.length && ed[k][0] <= (cR + 1) * 256; k++) {
       const x = X(ed[k][0] / 256);

@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/title-dark.svg">
+    <img src="docs/logo/title-light.svg" alt="Ticksplitter" width="440">
+  </picture>
+</p>
+
 **Ticksplitter** is a small open-source chip that speaks serial protocols with sub-nanosecond timing: UART, SPI, I2C, CAN, USB, 1-Wire and many more, including ones it was never designed for. Its twist is that **time is data**. An output edge carries the instant it must happen at and an input edge comes with the instant it happened at, both in **ticks** of 1/256 of a clock: 78 ps at 50 MHz.
 
 It is built on the IHP 130 nm CMOS5L process through [Tiny Tapeout](https://tinytapeout.com).
