@@ -89,7 +89,7 @@ bit:
 .wrap                               ; back to pull block, for free
 ```
 
-[How a program runs](https://theotacconi.github.io/ticksplitter/uart_tx_run.html) shows exactly this on the model, with the real bit: every instruction in its clock, which ones wait and for how long, and the 4 places of the queue, each change numbered from the clock it enters to the tick it reaches the pin. Each change sits in the queue for about four bits.
+[The debugger](https://theotacconi.github.io/ticksplitter/pipeline.html?example=uart_tx) shows exactly this on the model, with the real bit: every instruction in its clock, which ones wait and for how long, and the 4 places of the queue, each change numbered from the clock it enters to the tick it reaches the pin. Each change sits in the queue for about four bits.
 
 ### Thinking in time
 
@@ -99,7 +99,7 @@ Here the loop needs 3 clocks a bit, and a bit lasts 434: plenty of room. A write
 
 Times are just numbers you add. A bit is 434 clocks and 8 ticks, so each edge falls 8 ticks further into its clock than the one before: the instructions stay on the clock, the edges slide through it, and a byte never drifts.
 
-To see any program run, from the whole run down to the ticks of a single clock, open [the viewer](https://theotacconi.github.io/ticksplitter/uart_tx_pipeline.html) or make your own with [scripts/timeline.py](scripts/timeline.py):
+It does the same for any program, from the whole run down to the ticks of a single clock (below, [Try it](#try-it)). From a terminal, [scripts/timeline.py](scripts/timeline.py) writes the same page for a run, as one file:
 
 ```
 python3 scripts/timeline.py programs/uart/uart_tx.asm --tx 0b11010111 --html uart_tx.html

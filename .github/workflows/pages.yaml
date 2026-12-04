@@ -1,9 +1,5 @@
-# GitHub Pages: the browser simulator at the site's root (web/: index.html writes and runs a
-# program, pipeline.html shows the run clock by clock with scripts/timeline.py; the model in
-# Pyodide), the UART transmitter's pipeline page (docs/uart_tx_pipeline.html) and its run explained
-# (docs/uart_tx_run.html, from docs/run_page.py), and under gds/ the
-# layout of the last gds run with gds and precheck green, opened in a 3D viewer (deployed here, not
-# by tt-gds-action's viewer job, which would replace the whole site).
+# GitHub Pages: the browser debugger, the only page online (web/: index.html, the editor;
+# pipeline.html, the run, on the model in Pyodide). Everything else is in the repository.
 name: pages
 
 on:
@@ -13,15 +9,10 @@ on:
       - 'web/**'
       - 'scripts/timeline.py'
       - 'scripts/runchart.py'
-      - 'docs/uart_tx_pipeline.html'
-      - 'docs/uart_tx_run.html'
       - 'sim/model/**'
       - 'test/shared/bench.py'
       - 'programs/**'
       - '.github/workflows/pages.yaml'
-  workflow_run:
-    workflows: [gds]
-    types: [completed]
   workflow_dispatch:
 
 concurrency:
@@ -32,7 +23,6 @@ jobs:
   pages:
     runs-on: ubuntu-24.04
     permissions:
-      actions: read      # the gds run's artifacts
       pages: write
       id-token: write
     environment:
@@ -42,36 +32,8 @@ jobs:
       - name: checkout repo
         uses: actions/checkout@v6
 
-      - name: The simulator
-        run: |
-          web/build.sh _site
-          cp docs/uart_tx_pipeline.html _site/
-          cp docs/uart_tx_run.html _site/
-
-      - name: The GDS viewer of the last gds run whose gds and precheck jobs passed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          run=""
-          for r in $(gh run list -w gds -b main -L 20 --json databaseId,status \
-                       -q '.[] | select(.status == "completed") | .databaseId'); do
-            if gh run view "$r" --json jobs -q '[.jobs[] | select(.name == "gds" or .name == "precheck")
-                 | .conclusion] | length == 2 and all(. == "success")' | grep -q true; then run=$r; break; fi
-          done
-          [ -n "$run" ] || { echo "no gds run with gds and precheck green"; exit 0; }
-          gh run download "$run" -n tt_submission -D sub
-          mkdir -p _site/gds
-          cp sub/tt_submission/*.gds _site/gds/tinytapeout.gds
-          cp sub/tt_submission/*.oas _site/gds/tinytapeout.oas
-          # Tiny Tapeout Explorer (github.com/znah/tiny_explorer) runs smoother than TT's 3D viewer.
-          # Given ihp-sg13g2, the IHP name its examples use, this CMOS5L layout looked right (2026-12-03).
-          cat > _site/gds/index.html <<'HTML'
-          <!doctype html>
-          <meta charset="utf-8">
-          <title>Ticksplitter: the chip's layout in 3D</title>
-          <script>location.href = "https://znah.net/tiny_explorer/viewer.html?pdk=ihp-sg13g2&file=" + encodeURIComponent(location.href.replace(/[^/]*$/, "") + "tinytapeout.oas");</script>
-          HTML
-          echo "gds run $run" > _site/gds/RUN.txt
+      - name: The debugger
+        run: web/build.sh _site
 
       - uses: actions/upload-pages-artifact@v5
         with:
