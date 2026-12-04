@@ -330,8 +330,12 @@ def data(tr) -> dict:
         pins = [p for p in tr.pins if r.pin_mask >> p & 1] if r.latch == 0 else []
         ws.append([r.pc, r.clk_exec, r.t_target, pins[0] if pins else -1, a, b, lane])
     windex = {id(r): i for i, r in enumerate(writes)}
+    # pc, first clock, the clock it runs (-1: still waiting), why it waits, its timed write (-1),
+    # an untimed write's instant (-1), an @t sample's instant (-1), late
     ex = [[r.pc, r.clk_start, -1 if r.clk_exec is None else r.clk_exec,
-           STALLS.index(r.stall_reason) if r.stall_reason in STALLS else 0, windex.get(id(r), -1)]
+           STALLS.index(r.stall_reason) if r.stall_reason in STALLS else 0, windex.get(id(r), -1),
+           r.t_target if r.write_kind == "immediate" and r.t_target is not None else -1,
+           r.sample_tick if r.sample_tick is not None else -1, int(bool(r.late))]
           for r in tr.exec_rows]
 
     queue, prev = [], None                  # [clock, length] where the length changes
