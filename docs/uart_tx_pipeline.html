@@ -455,6 +455,16 @@ function paintBottom(cL, cR) {
   }
 }
 
+// ---- a run stuck waiting early: say so (a receiver with no edges, a transmitter with no words)
+function idle() {
+  const e = D.ex[D.ex.length - 1];
+  const ran = D.ex.reduce((n, x) => n + (x[2] >= 0), 0);     // it never got through its program once
+  if (!e || e[2] >= 0 || D.end - e[1] < D.end / 2 || ran >= D.lines.length) return "";
+  const line = D.lines.find((l) => l[0] === e[0]);
+  return `<span class="wait">From clock ${e[1]} to the end, <b>${esc(line ? line[2] : "")}</b> ${esc(WAITS[D.stalls[e[3]]] || "waits")}.</span>`
+    + ` Does it need inputs? Give them in the <a href="index.html">editor</a> and Run again.`;
+}
+
 // ---- the cursor and what it reads
 function pcAt(c) {                      // the instruction running or waiting in clock c
   const k = lastLE(D.ex, c, (e) => e[1]);
@@ -464,7 +474,7 @@ function setCursor(c) {
   if (!D) return;
   cur = c;
   for (const el of $("code").querySelectorAll(".on")) el.classList.remove("on");
-  if (c < 0) { $("readout").innerHTML = "Point at a clock to read it. Zoom in to see a single clock and its ticks."; draw(); return; }
+  if (c < 0) { $("readout").innerHTML = idle() || "Point at a clock to read it. Zoom in to see a single clock and its ticks."; draw(); return; }
   const s = segAt("c0", c);
   const k = lastLE(D.ex, c, (e) => e[1]), e = k >= 0 ? D.ex[k] : null;
   const pc = e ? e[0] : null;
