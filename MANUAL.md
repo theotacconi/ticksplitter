@@ -1,14 +1,8 @@
 # Writing programs for Ticksplitter
 
-This is the guide to writing Ticksplitter programs. It opens with a **reference card**, everything
-on one screen to keep at hand. Then it explains the language step by step: how a program file is
-written, how to configure the state machine, how a program loops, how it thinks in time, and three
-real programs read line by line.
+This is the guide to writing Ticksplitter programs. It opens with a **reference card**, everything on one screen to keep at hand. Then it explains the language step by step: how a program file is written, how to configure the state machine, how a program loops, how it thinks in time, and three real programs read line by line.
 
-Every instruction's exact encoding is in the [instruction reference](docs/reference.md). The last
-word is the specification, [sim/model/ISA.md](sim/model/ISA.md) and
-[sim/model/HOST.md](sim/model/HOST.md), which the Python model runs and the chip matches clock for
-clock. How the chip is built is in [ARCHITECTURE.md](ARCHITECTURE.md).
+Every instruction's exact encoding is in the [instruction reference](docs/reference.md). The last word is the specification, [sim/model/ISA.md](sim/model/ISA.md) and [sim/model/HOST.md](sim/model/HOST.md), which the Python model runs and the chip matches clock for clock. How the chip is built is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Reference card
 
@@ -333,7 +327,7 @@ bit:
 - The loop runs in 3 clocks and a bit lasts 434: it runs ahead until the queue is full, then `out`
   waits for a place. Nothing waits on a clock count.
 
-[How a program runs](https://theotacconi.github.io/ticksplitter/uart_tx_run.html) shows it sending a
+[The debugger](https://theotacconi.github.io/ticksplitter/pipeline.html?example=uart_tx) shows it sending a
 byte on the model: which instruction runs in each clock and which waits, and for how long, and
 every queued write from the clock it enters the queue to the tick it reaches the pin.
 
