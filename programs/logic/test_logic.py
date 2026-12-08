@@ -148,14 +148,22 @@ class TwoPins(unittest.TestCase):
     def test_edges_of_two_pins_in_one_stream(self):
         """edges2.asm: random sub-clock edges on pins 0 and 1, some within a clock of each other,
         and a gap of 1000 clocks: every edge in order with its pin and level; the gap reads 16383
-        (or more), and from each end of it every edge's time within 4 ticks (one unit)."""
+        (or more), and from each end of it every edge's time within 4 ticks (one unit). The data
+        keeps to what the program promises: 13 clocks an edge on average (a pair of close edges
+        comes 26 clocks or more after the edge before it), and close edges a unit apart or more
+        (closer, the two pins' instants can read the same, and A is taken first)."""
         rnd = seeded(12)
         edges, t, lv = [], 30 * 256, [0, 0]
         for k in range(100):
-            close = k % 2 and rnd.random() < 0.5         # half the odd edges a clock or less after,
-            t += rnd.randrange(1, 256) if close else rnd.randrange(8 * 256, 40 * 256)
+            if k % 2 == 0:
+                pair = rnd.random() < 0.5                # half the odd edges a clock or less after
+                t += rnd.randrange((26 if pair else 13) * 256, 40 * 256)
+            elif pair:
+                t += rnd.randrange(4, 256)
+            else:
+                t += rnd.randrange(13 * 256, 40 * 256)
             t += 1000 * 256 if k == 50 else 0
-            p = 1 - edges[-1][1] if close else rnd.randrange(2)   # on the other pin
+            p = 1 - edges[-1][1] if k % 2 and pair else rnd.randrange(2)   # on the other pin
             lv[p] ^= 1
             edges.append((t, p, lv[p]))
         bench = Bench()
