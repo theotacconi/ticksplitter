@@ -186,7 +186,10 @@ def run(seed: int, cycles: int) -> None:
             count = rng.randrange(1, 6)
             top.spi(header(OP_RX_POP, h, count), [0] * (count + rng.randrange(3)))
         elif k < .65:
-            host.read(n, rng.choice([rng.randrange(0x2A), rng.randrange(0x30, 0x3E)]), rng.randrange(1, 4))
+            addr, count = rng.choice([rng.randrange(0x2A), rng.randrange(0x30, 0x3E)]), rng.randrange(1, 4)
+            if addr < 0x2A:                              # a burst stops short of REF_RISE and REF_FALL:
+                count = min(count, 0x2A - addr)          # the lines' models have no delays (above)
+            host.read(n, addr, count)
         elif k < .7:
             host.read(n, 0x26)
         elif k < .72:                                    # instructions back through MISO
