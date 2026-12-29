@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 696 369" width="696" height="369" role="img" aria-labelledby="t d" font-family="&#x27;SF Mono&#x27;, Menlo, Monaco, Consolas, &#x27;Courier New&#x27;, monospace">
+<title id="t">How the timed-write queue works</title><desc id="d">Five straight-line out instructions schedule changes on pin 0. The first four run on clocks 0 to 3 and fill the 4-slot queue; the fifth waits while the queue is full until slot 1 fires on pin 0 at tick 1640, then enters slot 1 on clock 7.</desc>
+<rect x="0.5" y="0.5" width="695" height="368" rx="8" fill="#121316" stroke="#282a30" stroke-width="1.0"/>
+<text x="18" y="24" fill="#64748b" font-size="9.5" text-anchor="start" font-weight="700">PROGRAM</text>
+<text x="162" y="24" fill="#64748b" font-size="9.5" text-anchor="end">clock</text>
+<line x1="176" y1="31" x2="176" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="176" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">0</text>
+<line x1="213.04" y1="31" x2="213.04" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="213.04" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">1</text>
+<line x1="250.07" y1="31" x2="250.07" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="250.07" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">2</text>
+<line x1="287.11" y1="31" x2="287.11" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="287.11" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">3</text>
+<line x1="324.15" y1="31" x2="324.15" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="324.15" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">4</text>
+<line x1="361.19" y1="31" x2="361.19" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="361.19" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">5</text>
+<line x1="398.22" y1="31" x2="398.22" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="398.22" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">6</text>
+<line x1="435.26" y1="31" x2="435.26" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="435.26" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">7</text>
+<line x1="472.3" y1="31" x2="472.3" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="472.3" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">8</text>
+<line x1="509.33" y1="31" x2="509.33" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="509.33" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">9</text>
+<line x1="546.37" y1="31" x2="546.37" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="546.37" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">10</text>
+<line x1="583.41" y1="31" x2="583.41" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="583.41" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">11</text>
+<line x1="620.44" y1="31" x2="620.44" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="620.44" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">12</text>
+<line x1="657.48" y1="31" x2="657.48" y2="323" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="657.48" y="24" fill="#64748b" font-size="9.5" text-anchor="middle">13</text>
+<line x1="18" y1="165" x2="676" y2="165" stroke="#334155" stroke-width="0.9"/>
+<text x="20" y="54" fill="#64748b" font-size="9.5" text-anchor="start">#1</text>
+<text x="40" y="54" fill="#e0e0e0" font-size="10.5" text-anchor="start">out 0, 1</text>
+<text x="104" y="54" fill="#38bdf8" font-size="10.5" text-anchor="start" font-weight="700">1640</text>
+<rect x="173" y="42" width="6" height="17" rx="2" fill="#38bdf8"/>
+<line x1="176" y1="59" x2="176" y2="183" stroke="#38bdf8" stroke-width="0.9" stroke-dasharray="2 3" stroke-opacity="0.45"/>
+<text x="20" y="77" fill="#64748b" font-size="9.5" text-anchor="start">#2</text>
+<text x="40" y="77" fill="#e0e0e0" font-size="10.5" text-anchor="start">out 0, 0</text>
+<text x="104" y="77" fill="#22c55e" font-size="10.5" text-anchor="start" font-weight="700">2000</text>
+<rect x="210.04" y="65" width="6" height="17" rx="2" fill="#22c55e"/>
+<line x1="213.04" y1="82" x2="213.04" y2="205" stroke="#22c55e" stroke-width="0.9" stroke-dasharray="2 3" stroke-opacity="0.45"/>
+<text x="20" y="100" fill="#64748b" font-size="9.5" text-anchor="start">#3</text>
+<text x="40" y="100" fill="#e0e0e0" font-size="10.5" text-anchor="start">out 0, 1</text>
+<text x="104" y="100" fill="#a78bfa" font-size="10.5" text-anchor="start" font-weight="700">2400</text>
+<rect x="247.07" y="88" width="6" height="17" rx="2" fill="#a78bfa"/>
+<line x1="250.07" y1="105" x2="250.07" y2="227" stroke="#a78bfa" stroke-width="0.9" stroke-dasharray="2 3" stroke-opacity="0.45"/>
+<text x="20" y="123" fill="#64748b" font-size="9.5" text-anchor="start">#4</text>
+<text x="40" y="123" fill="#e0e0e0" font-size="10.5" text-anchor="start">out 0, 0</text>
+<text x="104" y="123" fill="#f59e0b" font-size="10.5" text-anchor="start" font-weight="700">2750</text>
+<rect x="284.11" y="111" width="6" height="17" rx="2" fill="#f59e0b"/>
+<line x1="287.11" y1="128" x2="287.11" y2="249" stroke="#f59e0b" stroke-width="0.9" stroke-dasharray="2 3" stroke-opacity="0.45"/>
+<rect x="14" y="132" width="662" height="21" rx="3" fill="#fb7185" fill-opacity="0.06"/>
+<text x="20" y="146" fill="#64748b" font-size="9.5" text-anchor="start">#5</text>
+<text x="40" y="146" fill="#e0e0e0" font-size="10.5" text-anchor="start">out 0, 1</text>
+<text x="104" y="146" fill="#fb7185" font-size="10.5" text-anchor="start" font-weight="700">3180</text>
+<rect x="324.15" y="135" width="108.11" height="15" rx="2" fill="#64748b" fill-opacity="0.28"/>
+<rect x="324.15" y="135" width="108.11" height="15" rx="2" fill="none" stroke="#64748b" stroke-width="0.8"/>
+<text x="378.2" y="145.5" fill="#e0e0e0" font-size="9.0" text-anchor="middle" font-weight="700">WAIT (full)</text>
+<rect x="432.26" y="134" width="6" height="17" rx="2" fill="#fb7185"/>
+<line x1="435.26" y1="151" x2="435.26" y2="183" stroke="#fb7185" stroke-width="0.9" stroke-dasharray="2 3" stroke-opacity="0.45"/>
+<text x="162" y="194.5" fill="#64748b" font-size="9.5" text-anchor="end">queue slot 1</text>
+<line x1="176" y1="191" x2="676" y2="191" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="162" y="216.5" fill="#64748b" font-size="9.5" text-anchor="end">queue slot 2</text>
+<line x1="176" y1="213" x2="676" y2="213" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="162" y="238.5" fill="#64748b" font-size="9.5" text-anchor="end">queue slot 3</text>
+<line x1="176" y1="235" x2="676" y2="235" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<text x="162" y="260.5" fill="#64748b" font-size="9.5" text-anchor="end">queue slot 4</text>
+<line x1="176" y1="257" x2="676" y2="257" stroke="rgba(255,255,255,0.06)" stroke-width="1.0"/>
+<line x1="413.27" y1="198" x2="413.27" y2="321" stroke="#38bdf8" stroke-width="1.0" stroke-dasharray="2 3" stroke-opacity="0.65"/>
+<rect x="176" y="183" width="237.27" height="15" rx="4" fill="#38bdf8" fill-opacity="0.25"/>
+<rect x="176" y="183" width="237.27" height="15" rx="4" fill="none" stroke="#38bdf8" stroke-width="1.2"/>
+<text x="184" y="194" fill="#e0e0e0" font-size="9.2" text-anchor="start" font-weight="700">#1 · tick 1640</text>
+<polygon points="413.27,186 417.77,190.5 413.27,195 408.77,190.5" fill="#38bdf8"/>
+<line x1="465.35" y1="220" x2="465.35" y2="321" stroke="#22c55e" stroke-width="1.0" stroke-dasharray="2 3" stroke-opacity="0.65"/>
+<rect x="213.04" y="205" width="252.31" height="15" rx="4" fill="#22c55e" fill-opacity="0.25"/>
+<rect x="213.04" y="205" width="252.31" height="15" rx="4" fill="none" stroke="#22c55e" stroke-width="1.2"/>
+<text x="221.04" y="216" fill="#e0e0e0" font-size="9.2" text-anchor="start" font-weight="700">#2 · tick 2000</text>
+<polygon points="465.35,208 469.85,212.5 465.35,217 460.85,212.5" fill="#22c55e"/>
+<line x1="523.22" y1="242" x2="523.22" y2="321" stroke="#a78bfa" stroke-width="1.0" stroke-dasharray="2 3" stroke-opacity="0.65"/>
+<rect x="250.07" y="227" width="273.15" height="15" rx="4" fill="#a78bfa" fill-opacity="0.25"/>
+<rect x="250.07" y="227" width="273.15" height="15" rx="4" fill="none" stroke="#a78bfa" stroke-width="1.2"/>
+<text x="258.07" y="238" fill="#e0e0e0" font-size="9.2" text-anchor="start" font-weight="700">#3 · tick 2400</text>
+<polygon points="523.22,230 527.72,234.5 523.22,239 518.72,234.5" fill="#a78bfa"/>
+<line x1="573.86" y1="264" x2="573.86" y2="321" stroke="#f59e0b" stroke-width="1.0" stroke-dasharray="2 3" stroke-opacity="0.65"/>
+<rect x="287.11" y="249" width="286.75" height="15" rx="4" fill="#f59e0b" fill-opacity="0.25"/>
+<rect x="287.11" y="249" width="286.75" height="15" rx="4" fill="none" stroke="#f59e0b" stroke-width="1.2"/>
+<text x="295.11" y="260" fill="#e0e0e0" font-size="9.2" text-anchor="start" font-weight="700">#4 · tick 2750</text>
+<polygon points="573.86,252 578.36,256.5 573.86,261 569.36,256.5" fill="#f59e0b"/>
+<line x1="636.07" y1="198" x2="636.07" y2="321" stroke="#fb7185" stroke-width="1.0" stroke-dasharray="2 3" stroke-opacity="0.65"/>
+<rect x="435.26" y="183" width="200.81" height="15" rx="4" fill="#fb7185" fill-opacity="0.25"/>
+<rect x="435.26" y="183" width="200.81" height="15" rx="4" fill="none" stroke="#fb7185" stroke-width="1.2"/>
+<text x="443.26" y="194" fill="#e0e0e0" font-size="9.2" text-anchor="start" font-weight="700">#5 · tick 3180</text>
+<polygon points="636.07,186 640.57,190.5 636.07,195 631.57,190.5" fill="#fb7185"/>
+<text x="162" y="310" fill="#facc15" font-size="11" text-anchor="end" font-weight="700">pin 0</text>
+<line x1="176" y1="319" x2="676" y2="319" stroke="#334155" stroke-width="0.7"/>
+<path d="M176,319 L413.27,319 L413.27,293 L465.35,293 L465.35,319 L523.22,319 L523.22,293 L573.86,293 L573.86,319 L636.07,319 L636.07,293 L676,293 L676,293" fill="none" stroke="#facc15" stroke-width="1.8"/>
+<text x="413.27" y="333" fill="#38bdf8" font-size="9.0" text-anchor="middle" font-weight="700">1640</text>
+<text x="465.35" y="333" fill="#22c55e" font-size="9.0" text-anchor="middle" font-weight="700">2000</text>
+<text x="523.22" y="333" fill="#a78bfa" font-size="9.0" text-anchor="middle" font-weight="700">2400</text>
+<text x="573.86" y="333" fill="#f59e0b" font-size="9.0" text-anchor="middle" font-weight="700">2750</text>
+<text x="636.07" y="333" fill="#fb7185" font-size="9.0" text-anchor="middle" font-weight="700">3180</text>
+<text x="348" y="355" fill="#64748b" font-size="9.5" text-anchor="middle">instructions run on clock edges  ·  pin changes fire on exact ticks (1 clock = 256 ticks)</text>
+</svg>

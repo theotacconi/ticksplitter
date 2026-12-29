@@ -10,8 +10,8 @@ faster chip still fits one, and the reference line's count turns buffers into ti
 """
 from __future__ import annotations
 
-from figures import (BG, BLUE, DIM, GREEN, MUTED, OUT, PURPLE, TEXT, YELLOW, Figure, f, line,
-                     rect, text)
+from figures import (AMBER, BG, BLUE, DIM, GREEN, MUTED, OUT, PURPLE, RAIL, TEXT, YELLOW,
+                     Figure, f, line, rect, text)
 
 W = 696
 BUF_PS = 68          # a buffer on a typical chip
@@ -412,9 +412,118 @@ def cal_figure() -> None:
           "Dividing the two and multiplying by 256 gives 51 ticks on all three.", p, "readme_cal.svg")
 
 
+def queue_figure() -> None:
+    """Simplified debugger view: five straight-line `out` instructions, a 4-slot queue filling up,
+    the fifth `out` waiting until slot 1 fires on its exact sub-clock tick, and the pin waveform."""
+    p: list[str] = []
+    coral = "#fb7185"
+    left, right = 176.0, 676.0
+    max_clk = 13.5
+
+    def xc(clk: float) -> float:
+        return left + (clk / max_clk) * (right - left)
+
+    def xt(tick: float) -> float:
+        return xc(tick / 256.0)
+
+    # (num, value, color, slot_0based, exec_clk, wait_start_clk_or_None, target_tick)
+    ops = [
+        (1, 1, BLUE,   0, 0, None, 1640),
+        (2, 0, GREEN,  1, 1, None, 2000),
+        (3, 1, PURPLE, 2, 2, None, 2400),
+        (4, 0, AMBER,  3, 3, None, 2750),
+        (5, 1, coral,  0, 7, 4,    3180),
+    ]
+
+    ruler_y = 24.0
+    prog_y0 = 42.0
+    prog_step = 23.0
+    div_y = prog_y0 + len(ops) * prog_step + 8.0
+    q_y0 = div_y + 18.0
+    q_step = 22.0
+    pin_y = q_y0 + 4 * q_step + 22.0
+    pin_h = 26.0
+    foot_y = pin_y + pin_h + 36.0
+    h = int(foot_y + 14)
+
+    # Clock grid lines and top clock ruler
+    p.append(text(18, ruler_y, "PROGRAM", MUTED, 9.5, "start", 700))
+    p.append(text(left - 14, ruler_y, "clock", MUTED, 9.5, "end"))
+    for c in range(int(max_clk) + 1):
+        x = xc(c)
+        p.append(line(x, ruler_y + 7, x, pin_y + pin_h + 4, RAIL, 1.0))
+        p.append(text(x, ruler_y, c, MUTED, 9.5, "middle"))
+
+    # Horizontal divider between instructions (clock) and queue (ticks)
+    p.append(line(18, div_y, right, div_y, DIM, 0.9))
+
+    # Band 1: Program instructions
+    for idx, (num, val, color, slot, eclk, wstart, ttick) in enumerate(ops):
+        y = prog_y0 + idx * prog_step
+        cy = y + 8
+        if wstart is not None:
+            p.append(rect(14, y - 2, right - 14, prog_step - 2, color, rx=3, opacity=0.06))
+        p.append(text(20, cy + 4, f"#{num}", MUTED, 9.5))
+        p.append(text(40, cy + 4, f"out 0, {val}", TEXT, 10.5))
+        p.append(text(104, cy + 4, ttick, color, 10.5, weight=700))
+        ex = xc(eclk)
+        if wstart is not None:
+            wx0, wx1 = xc(wstart), ex - 3
+            p.append(rect(wx0, y + 1, wx1 - wx0, 15, MUTED, rx=2, opacity=0.28))
+            p.append(rect(wx0, y + 1, wx1 - wx0, 15, "none", MUTED, rx=2, width=0.8))
+            p.append(text((wx0 + wx1) / 2, cy + 3.5, "WAIT (full)", TEXT, 9.0, "middle", 700))
+        # Execution marker centered on its clock edge
+        p.append(rect(ex - 3, y, 6, 17, color, rx=2))
+        # Subtle vertical drop from instruction execution down to its queue slot
+        qy = q_y0 + slot * q_step
+        p.append(line(ex, y + 17, ex, qy, color, 0.9, "2 3", 0.45))
+
+    # Band 2: 4-slot queue
+    for s in range(4):
+        qy = q_y0 + s * q_step
+        p.append(text(left - 14, qy + 11.5, f"queue slot {s + 1}", MUTED, 9.5, "end"))
+        p.append(line(left, qy + 8, right, qy + 8, RAIL, 1.0))
+
+    for num, _val, color, slot, eclk, _wstart, ttick in ops:
+        qy = q_y0 + slot * q_step
+        x0 = xc(eclk)
+        x1 = xt(ttick)
+        bar_h = 15.0
+        # Dashed drop from queue exit diamond straight to pin 0 transition
+        p.append(line(x1, qy + bar_h, x1, pin_y + pin_h + 2, color, 1.0, "2 3", 0.65))
+        # Queue occupancy pill
+        p.append(rect(x0, qy, x1 - x0, bar_h, color, rx=4, opacity=0.25))
+        p.append(rect(x0, qy, x1 - x0, bar_h, "none", color, rx=4, width=1.2))
+        p.append(text(x0 + 8, qy + 11, f"#{num} · tick {ttick}", TEXT, 9.2, "start", 700))
+        # Diamond at exact firing tick (like the debugger)
+        cy = qy + bar_h / 2
+        pts = f"{f(x1)},{f(cy - 4.5)} {f(x1 + 4.5)},{f(cy)} {f(x1)},{f(cy + 4.5)} {f(x1 - 4.5)},{f(cy)}"
+        p.append(f'<polygon points="{pts}" fill="{color}"/>')
+
+    # Band 3: pin 0 waveform
+    p.append(text(left - 14, pin_y + pin_h / 2 + 4, "pin 0", YELLOW, 11, "end", 700))
+    p.append(line(left, pin_y + pin_h, right, pin_y + pin_h, DIM, 0.7))
+    pts_wave = [(left, 0)] + [(xt(ttick), val) for _, val, _, _, _, _, ttick in ops] + [(right, ops[-1][1])]
+    p.append(wave_path(pts_wave, pin_y, pin_h, YELLOW))
+    for _num, _val, color, _slot, _eclk, _wstart, ttick in ops:
+        x1 = xt(ttick)
+        p.append(text(x1, pin_y + pin_h + 14, ttick, color, 9.0, "middle", 700))
+
+    # Concise bottom footer centered on the panel
+    p.append(text(W / 2, foot_y,
+                  "instructions run on clock edges  ·  pin changes fire on exact ticks (1 clock = 256 ticks)",
+                  MUTED, 9.5, "middle"))
+
+    still(h, "How the timed-write queue works",
+          "Five straight-line out instructions schedule changes on pin 0. The first four run on "
+          "clocks 0 to 3 and fill the 4-slot queue; the fifth waits while the queue is full until "
+          "slot 1 fires on pin 0 at tick 1640, then enters slot 1 on clock 7.", p, "readme_queue.svg")
+
+
 if __name__ == "__main__":
     taps_figure()
     ticks_figure()
+    queue_figure()
     line_figure()
     out_figure()
     in_figure()

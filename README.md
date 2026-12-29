@@ -63,7 +63,9 @@ The out instructions allows to schedule changes.
 
 The hardware pushes this change in a queue of 4, together with its instant, automatically makes it happen on the selected tick and removes it from the queue.
 
-Whenever the queue is full the `out` instruction will wait for a free spot. 
+Whenever the queue is full the `out` instruction will wait for a free spot.
+
+![Five out instructions: the first four fill the 4-slot queue on clocks 0 to 3; the fifth waits until slot 1 fires on pin 0 at tick 1640, then enters the queue on clock 7](docs/figures/readme_queue.svg)
 
 It's important to remark that the advantage of ticksplitter is `precision`, not speed. If the clock is 50Mhz the total throughput (number of instructions per second) will be the same, what changes is the precision at which each change happens.
 
